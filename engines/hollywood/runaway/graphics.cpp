@@ -98,7 +98,7 @@ bool RoomGraphic::loadWideFrame(Common::Array<byte> data, uint runs) {
 
 int RoomGraphic::spanStride(byte mode) const {
 	if (_format == kWideAnimation || _format == kWidePatch) {
-		static const int sizes[] = {2, 3, 0, 0, 1, 4};
+		static const int sizes[] = {2, 3, 0, 0, 1, 4, 3, 4, 0};
 		return mode < ARRAYSIZE(sizes) ? sizes[mode] : -1;
 	}
 	return mode < 2 ? (_format == kMask ? 0 : 2) + mode : -1;
@@ -203,6 +203,19 @@ static void drawSpriteSpan(uint32 *dst, const Graphics::PixelFormat &format, con
 			const byte alpha = mode == 0 ? 255 : *src++;
 			if (alpha)
 				*dst = format.ARGBToColor(alpha, r, g, b);
+		} else if (mode == 6 || mode == 7) {
+			// 24-bit colors are stored as blue, green, red and an optional straight alpha.
+			const byte alpha = mode == 6 ? 255 : src[3];
+			byte under, r, g, b;
+			format.colorToARGB(*dst, under, r, g, b);
+			if (alpha == 255 || (alpha && !under)) {
+				*dst = format.ARGBToColor(alpha, src[2], src[1], src[0]);
+			} else if (alpha) {
+				const uint top = alpha * 255, bottom = (255 - alpha) * under, total = top + bottom;
+				*dst = format.ARGBToColor((total + 127) / 255, (src[2] * top + r * bottom) / total,
+					(src[1] * top + g * bottom) / total, (src[0] * top + b * bottom) / total);
+			}
+			src += mode == 6 ? 3 : 4;
 		}
 	}
 }

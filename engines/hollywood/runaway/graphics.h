@@ -29,6 +29,7 @@ namespace Hollywood {
 
 // Runaway 2 uses 8-bit span lengths for animations and 16-bit lengths for
 // still overlays. Runaway 3 uses 16-bit lengths throughout, including player sprites.
+// The Next BIG Thing adds 24-bit spans to the same layout.
 class RoomGraphic {
 public:
 	enum Format { kAnimation, kPatch, kMask, kPackedAnimation, kGlass, kWideAnimation, kWidePatch };
