@@ -33,6 +33,7 @@
 #include "hollywood/runaway/runaway1/engine.h"
 #include "hollywood/runaway/runaway2/engine.h"
 #include "hollywood/runaway/runaway3/engine.h"
+#include "hollywood/tnbt/engine.h"
 
 namespace Hollywood {
 
@@ -77,11 +78,20 @@ protected:
 	void getSavegameThumbnail(Graphics::Surface &thumb) override;
 
 private:
-	enum Game { kMonsters, kRunaway, kRunaway2, kRunaway3 };
+	enum Game { kMonsters, kRunaway, kRunaway2, kRunaway3, kNextBigThing };
 	mutable Game _game = kMonsters;
 };
 
 Common::Error HollywoodMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
+	if (!strcmp(desc->gameId, "tnbt")) {
+#ifdef USE_JPEG
+		_game = kNextBigThing;
+		*engine = new NextBigThing::NextBigThingEngine(syst);
+		return Common::kNoError;
+#else
+		return Common::Error(Common::kUnsupportedGameidError, _s("The Next BIG Thing requires JPEG support."));
+#endif
+	}
 	if (!strcmp(desc->gameId, "runaway3")) {
 #if defined(USE_BINK) && defined(USE_MAD)
 		_game = kRunaway3;
