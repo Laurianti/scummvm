@@ -38,9 +38,14 @@ public:
 
 private:
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80 };
+	enum { kParkingLot = 101 };
+	enum { kHotspotNames = 99 };
 
 	bool loadScene();
+	Common::U32String hotspotName(byte hotspot) const;
 	bool loadBackground(uint chunk);
+	bool loadMask(uint chunk);
+	byte hotspotAt(Common::Point position) const;
 	bool loadGraphic(uint chunk, RoomGraphic &graphic);
 	void processEvents();
 	void draw();
@@ -48,11 +53,15 @@ private:
 	ChunkArchive _archive;
 	Graphics::ManagedSurface _screen;
 	Graphics::ManagedSurface _background;
+	// Each pixel of the mask is an area. The maps give the walking zone, hotspot, depth and lighting of the areas.
+	Common::Array<uint16> _mask;
+	Common::Array<byte> _maps;
 	TextStore _texts;
 	RoomGraphic _liz;
 	RoomGraphic _foreground;
 	uint32 _gestureStart = 0;
 	bool _gesture = false;
+	byte _hotspot = 0;
 };
 
 } // End of namespace NextBigThing

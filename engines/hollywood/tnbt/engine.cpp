@@ -19,7 +19,9 @@
  *
  */
 
+#include "common/algorithm.h"
 #include "common/debug.h"
+#include "common/endian.h"
 #include "common/events.h"
 #include "common/fs.h"
 #include "common/memstream.h"
@@ -66,9 +68,13 @@ Common::Error NextBigThingEngine::run() {
 }
 
 bool NextBigThingEngine::loadScene() {
-	debugC(1, kDebugScene, "The Next BIG Thing: room 1010");
+	debugC(1, kDebugScene, "The Next BIG Thing: room %d", kParkingLot);
 	return _archive.open("RESOURCE.A01", 13, true) && loadBackground(0) &&
-		loadGraphic(4, _foreground) && loadGraphic(8, _liz);
+		loadMask(1) && loadGraphic(4, _foreground) && loadGraphic(8, _liz);
+}
+
+Common::U32String NextBigThingEngine::hotspotName(byte hotspot) const {
+	return _texts.get(kParkingLot, kHotspotNames, hotspot);
 }
 
 bool NextBigThingEngine::loadBackground(uint chunk) {
@@ -84,6 +90,32 @@ bool NextBigThingEngine::loadBackground(uint chunk) {
 	return _background.w >= kWidth && _background.h >= kHeight && _background.format == _screen.format;
 }
 
+bool NextBigThingEngine::loadMask(uint chunk) {
+	const uint kMapsSize = 9 * 0x10000;
+	Common::Array<byte> packed;
+	if (!_archive.readVariableChunk(chunk, packed) || packed.size() % 4 ||
+			!_archive.readVariableChunk(chunk + 1, _maps) || _maps.size() != kMapsSize)
+		return false;
+	_mask.resize(_background.w * _background.h);
+	uint offset = 0;
+	for (uint i = 0; i < packed.size(); i += 4) {
+		const uint16 area = READ_LE_UINT16(&packed[i]);
+		const uint length = READ_LE_UINT16(&packed[i + 2]);
+		if (length > _mask.size() - offset)
+			return false;
+		Common::fill(_mask.begin() + offset, _mask.begin() + offset + length, area);
+		offset += length;
+	}
+	return offset == _mask.size();
+}
+
+byte NextBigThingEngine::hotspotAt(Common::Point position) const {
+	const uint kHotspotMap = 0x10000;
+	if (position.x < 0 || position.x >= _background.w || position.y < 0 || position.y >= _background.h)
+		return 0;
+	return _maps[kHotspotMap + _mask[position.y * _background.w + position.x]];
+}
+
 bool NextBigThingEngine::loadGraphic(uint chunk, RoomGraphic &graphic) {
 	return graphic.load(_archive, chunk, RoomGraphic::kWideAnimation);
 }
@@ -91,6 +123,10 @@ bool NextBigThingEngine::loadGraphic(uint chunk, RoomGraphic &graphic) {
 void NextBigThingEngine::processEvents() {
 	Common::Event event;
 	while (_eventMan->pollEvent(event)) {
+		if (event.type == Common::EVENT_MOUSEMOVE && hotspotAt(event.mouse) != _hotspot) {
+			_hotspot = hotspotAt(event.mouse);
+			debugC(2, kDebugScene, "Hotspot %d: %s", _hotspot, hotspotName(_hotspot).encode().c_str());
+		}
 		if (event.type == Common::EVENT_LBUTTONDOWN && !_gesture) {
 			_gesture = true;
 			_gestureStart = _system->getMillis();
