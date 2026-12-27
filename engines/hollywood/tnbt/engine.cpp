@@ -51,7 +51,7 @@ Common::Error NextBigThingEngine::run() {
 	if (_system->getScreenFormat() != format)
 		return Common::kUnsupportedColorMode;
 	_screen.create(kWidth, kHeight, format);
-	if (!loadScene())
+	if (!_texts.load() || !loadScene())
 		return Common::Error(Common::kReadingFailed, "Cannot load the first scene");
 
 	Graphics::FrameLimiter limiter(_system, 60);

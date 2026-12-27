@@ -24,6 +24,7 @@
 
 #include "engines/engine.h"
 #include "hollywood/runaway/graphics.h"
+#include "hollywood/tnbt/text.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -47,6 +48,7 @@ private:
 	ChunkArchive _archive;
 	Graphics::ManagedSurface _screen;
 	Graphics::ManagedSurface _background;
+	TextStore _texts;
 	RoomGraphic _liz;
 	RoomGraphic _foreground;
 	uint32 _gestureStart = 0;
