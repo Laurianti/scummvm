@@ -156,3 +156,43 @@ A1D7D2 saveFile       # writes the saved variables as XML
 4014B0 addItem            # (item): puts it in the inventory
 401530 removeItem         # (item): takes it out of the inventory and closes the gap
 40B100 setLight           # (value): PSGFX_LightKnob
+
+# --- the items in close-up and the help
+41FFD0 showItem           # (item, room, group, index, ?, milliseconds): plays the frames of the item in its video, with a line
+41F9A0 takeItem           # ? (item, ?, room, group, index, ...): the close-up where the player gets an item, with a line
+4201D0 waitItemLine       # ? goes on drawing the close-up until the line ends
+41B550 showHelpPicture    # (number): a picture of RESOURCE.G01, counted from the first one of the chapter, over the video VX02
+41B2B0 startHelpLine      # ? (room, group, index): a line of the player over the video VX01
+41B390 waitHelpLine       # ? goes on drawing the help until the line ends
+41B6F0 setHelpStep        # ? (step): how far the help has got in the chapter
+
+# --- names that the functions write in the log of the developers
+405310 InitSpriteCapitulo
+418B40 ReadGameProfiles
+419230 SaveUserProfile
+420410 USR_LoadGameProfiles
+420500 USR_Init
+430BB0 A00_Initialize_Chapter_01_The_Party
+44FCC0 B00_Initialize_Chapter_02_The_Tape
+46BFB0 C00_Initialize_Chapter_03_EGYPT
+486310 D00_Initialize_Chapter_04_Zeppelin
+49DCE0 E00_Initialize_Chapter_05_DREAM
+4CDD90 F00_Initialize_Chapter_06_FINAL
+
+# --- more of the engine, named after what they log
+401E40 initEngine         # log: "PSEngine Init"
+402CB0 finalizeEngine     # log: "PSEngine Finalize"
+402E20 resetEngine        # log: "PSEngine Reset"
+404E10 runAction          # (function): log "< Action: %d >"
+405140 logMouse
+419C60 loadSubtitles      # log: "Loading subtitles..."
+4200C0 showItemStill      # ? (room, group, index): like showItem, on the frame where the video of the items is
+
+# --- C++ library: strings and the map of the saved variables
+42D170 map_insert
+42DCE0 wstring_copy
+42E6A0 pair_copy
+42D3B0 pair_make
+42D3F0 wstring_from       # from a string of the program
+40C4E0 wstring_assign     # (text, length)
+40C5E0 wstring_assign_part
