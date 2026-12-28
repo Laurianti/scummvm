@@ -1333,7 +1333,8 @@ class BlockLifter:
     The registers hold expressions. An instruction that computes something changes the
     expression of a register; only an instruction with an effect, such as a store or a call,
     writes a statement. run() reads the block and step() one instruction. Along the way:
-    - pushes holds what was pushed and not taken by a call yet, as [expression, stack slots];
+    - pushes holds what was pushed and not taken by a call yet, as [expression, stack slots, whether it is
+      only room for a float, that is stored there later];
     - fpu_stack holds the expressions on the stack of the FPU;
     - flags tells what the last comparison was: ('cmp', left, right), ('res', expression) for
       the result of an operation, or ('fcmp', left, right, bits of the status word tested);
@@ -1598,13 +1599,28 @@ class BlockLifter:
         """Take from the pushes the arguments of a call, which fill that many stack slots."""
         arguments = []
         while slots > 0 and self.pushes:
-            expression, size = self.pushes.pop()
+            expression, size, _ = self.pushes.pop()
             arguments.append(expression)
             slots -= size
         while slots > 0:
             arguments.append(self.unknown('?'))
             slots -= 1
         return arguments
+
+    def leaves_slot(self, position, cleanup):
+        """Whether the last argument of the call at this position stays on the stack after the call.
+
+        The compiler does so when the first argument of the next call is a float: it stores the float
+        there, without a push. Then the caller frees one slot less than the arguments of the call."""
+        if len(self.pushes) <= cleanup or self.pushes[-1 - cleanup][2]:
+            return False
+        for address in self.block.addresses[position + 1:]:
+            mnemonic, operands = self.program.instructions[address]
+            if mnemonic in ('fst', 'fstp') and operands == 'dword ptr [esp]':
+                return True
+            if mnemonic in ('push', 'pop', 'call', 'ret', 'sub') or mnemonic[0] == 'j':
+                return False
+        return False
 
     def result_is_used(self, position):
         """Whether the result of the call at this position of the block is read later in the block."""
@@ -1645,6 +1661,9 @@ class BlockLifter:
             cleanup = 1
         else:
             cleanup = None
+        slot_left = self.leaves_slot(position, cleanup or 0)
+        if slot_left:
+            cleanup = (cleanup or 0) + 1
         target = direct_target(operands)
         this = None
         argument_count = None
@@ -1682,8 +1701,10 @@ class BlockLifter:
                 name = '(*%s)' % self.operand_value(parse_operand(operands)).text
                 argument_count = cleanup
             if argument_count is None:
-                argument_count = sum(size for _, size in self.pushes)
+                argument_count = sum(size for _, size, _ in self.pushes)
         arguments = self.take_arguments(argument_count)
+        if slot_left and argument_count == cleanup:
+            self.pushes.append([self.unknown('?'), 1, True])
         if this is not None:
             if this.kind == 'addr':
                 name = '%s.%s' % (program.object_name(this.extra), name)
@@ -1788,7 +1809,7 @@ class BlockLifter:
                 return True
             # a float argument: room was made for it on the stack, and it is stored there
             if parsed[0][3] == 'esp' and self.pushes:
-                self.pushes[-1][0] = value
+                self.pushes[-1][0], self.pushes[-1][2] = value, False
                 return True
             variable = self.memory(parsed[0], is_float=mnemonic in ('fstp', 'fst'))
             if mnemonic.startswith('fi'):
@@ -1908,7 +1929,7 @@ class BlockLifter:
         if mnemonic in ('nop', 'leave', 'cld', 'std', 'int') or mnemonic == 'pop':
             return True
         if mnemonic == 'push':
-            self.pushes.append([self.operand_value(parsed[0]), 1])
+            self.pushes.append([self.operand_value(parsed[0]), 1, operands == 'ecx'])
             return True
         if mnemonic == 'call':
             self.call(position, address, operands)
@@ -2001,7 +2022,7 @@ class BlockLifter:
             if destination[0] == 'reg' and destination[1] == 'esp':
                 # room made on the stack is for an argument passed by value: a draft shows it as stack
                 if mnemonic == 'sub' and source[0] == 'imm':
-                    self.pushes.append([self.unknown('stack'), source[1] // 4])
+                    self.pushes.append([self.unknown('stack'), source[1] // 4, False])
                 return True
             is_pointer = (destination[0] == 'reg' and self.registers.get(destination[1]) is not None
                           and self.registers[destination[1]].kind in ('addr', 'this', 'member'))
