@@ -231,6 +231,7 @@ Everything else is left as `lift.py` wrote it.
 | `SND_ReproducirPasoAni(..., 0, 0.3f, 0.0f);`                        | `playStep(0.3f);`             |
 | `if (A01_incid[6] < 2)` a line and `A01_incid[6]++`, or else one of these lines by chance | `say(2, nextLine(_state.flags[kSeenLamp101], 2));` |
 | `animation12.SetFrame(0);`, then a loop that shows one more frame every time that a timer ends, until 18 | `animate(12, 1, 18);` |
+| the same, with another animation that goes along on a layer of the room | `animate(12, 1, 18, 13);` |
 | `videos.openVideo(videoSlot, "DATAV\\VA02.000")`, with what plays it and closes it | `playMovie("VA02.000");` |
 | `texts.setOption(0, 1, 1, 2, 101, 92, 3, 101, 93, 3, 1, 0, 0, 0);`  | `setOption(0, 1, 1, 2, 92, 3, 93, 3);` |
 | the 40 lines of the loop of a dialogue, that are the same in every room | `do {` `if (!choose()) break;` `sayChosenLine();` `sayAnswer();` `} while (nextMenu());` |
@@ -266,8 +267,13 @@ Everything else is left as `lift.py` wrote it.
   `nextLine(flag, 2, 3)` does the same with 3 and 4.
 - `animate(12, 1, 18)` shows the frames from 1 to 18 of `animation12`, one every 80 ms, in the place
   of the player. What starts with a frame comes just before it: in `animate(12, 1, 8);`
-  `playSound(45, 0.3f);` `animate(12, 9, 18);` the sound starts with frame 9. A loop that does
-  anything else is left as it is.
+  `playSound(45, 0.3f);` `animate(12, 9, 18);` the sound starts with frame 9. When it starts with the
+  first one there is `waitForTick();` before: it waits until it is time for a frame.
+- `animate(12, 1, 18, 13)` also shows the same frames of `animation13`, on its layer. When the numbers
+  are not the same they come after it: in `animate(12, 5, 8, 13, 4, 1)` the other one goes from 4 back
+  to 1. `animateLayer(13, 1, 18)` only shows the one on the layer. `played/animations` tells which
+  layer it is.
+- The loops that do anything else with an animation, in some sixty functions, are left as they are.
 - `playMovie("VA02.000", &playVideoVA02Helper1)` calls that function at every frame of the video.
 - `setOption(0, 1, 1, 2, 92, 3, 93, 3)` puts a line in a dialogue. It is in menu 0, with number 1,
   it can be seen (1), and menu 2 comes after it; 255 would end the dialogue. The player says
@@ -299,6 +305,11 @@ In the Runaway 3 code the closest calls are:
 | `setOption(0, 1, 1, 2, 92, 3)`, for each line of a menu | `options.push_back({row, variant})`       |
 | `if (!choose())`                           | `if (choose(options) < 0)`                                |
 | `hint(3, 12, 4)`, `hint(3, 12, 4, 5)`      | `hint(step, variant, first, repeat)`, `alternate(step, variant, first, second)` in `chapter1Hint()`: there `first` is the picture of the first time, -1 for none |
+
+The classes for the animations of the Hollywood Monsters code take the same numbers:
+`animate(12, 1, 8);` `playSound(45, 0.3f);` `animate(12, 9, 18);` is
+`AnimationFrameRange(1, 18, 80).soundAt(9, 45)`, and the other animation of `animate(12, 1, 18, 13)`
+is what `mappedLayerFrames` wants.
 
 ## The tables
 
@@ -590,7 +601,7 @@ scene_A01.cpp:140 lookLamp101
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3241 of the 3257 functions of the scenes do what the original does, and
-none does something else. The 16 left do not run here: `-v` tells why. 31,535 of the 33,455
+none does something else. The 16 left do not run here: `-v` tells why. 31,333 of the 33,252
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see

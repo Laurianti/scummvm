@@ -1966,60 +1966,174 @@ def tell_choices(lines, chosen, texts):
     return result
 
 
-def read_loop(lines, index):
-    """The loop where the player shows some frames of an animation, that starts with its first frame.
+class NotFolded(Exception):
+    """A loop does something that the numbers of some frames do not tell."""
 
-    Return how many lines it takes and the same as calls of animate(), or None. What the loop does at one of the frames
-    goes between two calls: animate(12, 1, 6); the sound; animate(12, 7, 18);
-    """
-    depth, text = lines[index]
-    start = re.fullmatch(r"(\S+)\.SetFrame\((\d+)\);", text)
-    end = next((number for number in range(index + 1, len(lines)) if lines[number][0] == depth
-                and lines[number][1].startswith("} while (")), 0)
-    if not start or not end or lines[index + 1] != (depth, "do {"):
-        return None
-    name, body = start.group(1), lines[index + 2:end]
-    until = re.fullmatch(r"\} while \(\(int16\)%s\.iFotogramaActual ([<>]) (\d+)\);" % re.escape(name), lines[end][1])
-    timer = re.fullmatch(r"if \((sceneTimers\[\d\]|playerTimer) == 2\) \{", body[0][1])
+
+# An animation, "animation12", "_state.A01_DanAnim" or "animation[13 + a1]", or a pointer to one, "talk104".
+SHOWN = r"([\w.]+(?:\[[^\[\]]*\])?)"
+SHOWS_RE = re.compile(r"drawPlayerAnimation\(&?%s\);|%s(?:\.|->)DrawFrame\(&roomLayer\[(\d+)\], 1, 0, 0\);" % (
+    SHOWN, SHOWN))
+NEXT_TURN = ["sceneAnimate();", "sceneDraw(0, 0);", "updateScreen();"]
+
+
+def block_end(lines, start):
+    """The line that closes the block that a line opens."""
+    return next(index for index in range(start + 1, len(lines)) if lines[index][0] == lines[start][0]
+                and lines[index][1].startswith("}"))
+
+
+def frame_value(text, frames):
+    """The value of an expression where only the frames of some animations change."""
+    text = re.sub(SHOWN + r"(?:\.|->)iFotogramaActual", lambda found: str(frames.get(found.group(1))),
+                  text.replace("(int16)", ""))
+    if re.search(r"[A-Za-z_\[]", text):
+        raise NotFolded(text)
+    text = re.sub(r"!(?!=)", " not ", text.replace("&&", " and ").replace("||", " or ")).replace("/", "//")
+    return int(eval(text))
+
+
+def run_turn(lines, frames):
+    """Run some lines of a loop. Return the animations that they show, as [(name, frame, layer or None for the place of
+    the player)], and the lines that do something else, with how much deeper they are."""
+    shown, others, index = [], [], 0
+    while index < len(lines):
+        depth, text = lines[index]
+        sets, shows = re.fullmatch(SHOWN + r"(?:\.|->)SetFrame\((.+)\);", text), SHOWS_RE.fullmatch(text)
+        if sets:
+            frames[sets.group(1)] = frame_value(sets.group(2), frames)
+        elif shows:
+            name = shows.group(1) or shows.group(2)
+            if name not in frames:
+                raise NotFolded(name)
+            shown.append((name, frames[name], shows.group(3)))
+        elif text.startswith("if (") and "iFotogramaActual" in text:
+            # Only one of its branches runs.
+            start, done = index, False
+            while lines[start][1] != "}":
+                end = block_end(lines, start)
+                condition = re.fullmatch(r"(?:\} else )?if \((.+)\) \{", lines[start][1])
+                if not done and (not condition or frame_value(condition.group(1), frames)):
+                    done, (more, rest) = True, run_turn(lines[start + 1:end], frames)
+                    shown, others = shown + more, others + rest
+                start = end
+            index = start
+        else:
+            end = index
+            while lines[end][1].endswith("{"):
+                end = block_end(lines, end)
+            for level, line in lines[index:end + 1]:
+                if re.search(r"iFotogramaActual|\.changed|SetFrame|DrawFrame|EraseFrame|drawPlayer", line) or re.match(
+                        r"(break|return|continue|goto)\b|do \{|while |for ", line):
+                    raise NotFolded(line)
+                others.append((level - depth, line))
+            index = end
+        index += 1
+    return shown, others
+
+
+def frame_before(lines, name, depth):
+    """The frame of an animation after some lines, or None when it is not sure."""
+    chunk = re.sub(r"^animation(\d+)$", r"\1", name)
+    for level, text in reversed(lines):
+        if level < depth and re.match(r"(do|while|for)\b", text):
+            return None
+        depth = min(depth, level)
+        call = re.fullmatch(r"(?:animate|animateLayer)\((.+)\);", text)
+        numbers = call.group(1).split(", ") if call else []
+        if chunk in numbers[:1] + numbers[3:4]:
+            return int(numbers[5 if chunk in numbers[3:4] and numbers[5:] else 2]) if level == depth else None
+        if not call and re.search(r"(?<![\w.])%s(?!\w)" % re.escape(name), text) and not SHOWS_RE.fullmatch(text):
+            sets = re.fullmatch(re.escape(name) + r"(?:\.|->)SetFrame\((\d+)\);", text)
+            return int(sets.group(1)) if sets and level == depth else None
+    return None
+
+
+def read_loop(lines, index, before):
+    """What the loop that starts at a line shows, turn by turn: [(what run_turn() gives)], or None.
+
+    Every turn must wait for the same timer, and be decided by the frames alone. "before" are the lines before it."""
+    end = block_end(lines, index)
+    until, body = re.fullmatch(r"\} while \((.+)\);", lines[end][1]), lines[index + 1:end]
+    timer = re.fullmatch(r"if \((sceneTimers\[\d\]|playerTimer) == 2\) \{", body[0][1]) if body else None
     if not until or not timer:
         return None
-    step, last = 1 if until.group(1) == "<" else -1, int(until.group(2))
-    head = ["%s.SetFrame((int16)%s.iFotogramaActual %s 1);" % (name, name, "+" if step > 0 else "-"),
-            "drawPlayerAnimation(&%s);" % name]
-    tail = [(depth + 2, timer.group(1) + " = 1;"), (depth + 1, "}"), (depth + 1, "sceneAnimate();"),
-            (depth + 1, "sceneDraw(0, 0);"), (depth + 1, "updateScreen();")]
-    if body[1:3] != [(depth + 2, one) for one in head] or body[-5:] != tail:
+    close = block_end(body, 0)
+    if body[close - 1][1] != timer.group(1) + " = 1;" or [text for _, text in body[close + 1:]] != NEXT_TURN:
         return None
-    # What happens at some frames: {frame: lines}.
-    moments, frame = collections.defaultdict(list), None
-    for level, text in body[3:-5]:
-        at = re.fullmatch(r"(?:\} else )?if \(\(int16\)%s\.iFotogramaActual == (\d+)\) \{" % re.escape(name), text)
-        if level == depth + 2 and (at or frame is not None and text == "}"):
-            frame = int(at.group(1)) if at else None
-        elif level > depth + 2 and frame is not None and name + "." not in text and not re.match(
-                r"(break|return|continue)\b", text):
-            moments[frame].append((level - 3, text))
-        else:
+    names = set(re.findall(SHOWN + r"(?:\.|->)iFotogramaActual", "\n".join(text for _, text in lines[index:end + 1])))
+    frames = {name: frame_before(before, name, lines[index][0]) for name in names}
+    frames = {name: frame for name, frame in frames.items() if frame is not None}
+    turns = []
+    try:
+        while len(turns) < 1000:
+            turns.append(run_turn(body[1:close - 1], frames))
+            if not frame_value(until.group(1), frames):
+                return turns
+    except (NotFolded, SyntaxError):
+        pass
+    return None
+
+
+def tell_turns(turns):
+    """The turns of a loop as calls of animate() and animateLayer(), with the rest between them, or None.
+
+    Each piece is [first frame, last frame] of what is in the place of the player and of what is on a layer."""
+    pieces = []
+    for shown, others in turns:
+        player = [(name, frame) for name, frame, layer in shown if layer is None]
+        layer = [(name, frame) for name, frame, layer in shown if layer is not None]
+        if len(player) > 1 or len(layer) > 1 or not shown:
             return None
-    frame, chunk = int(start.group(2)) + step, re.sub(r"^animation(\d+)$", r"\1", name)
-    # Before the first frame the loop can wait for a turn: what happens there has no place of its own.
-    if (last - frame) * step < 0 or any((one - frame) * step < 1 or (last - one) * step < 0 for one in moments):
+        now = [one[0] if one else None for one in (player, layer)]
+        last = pieces[-1][0] if pieces and not others else [()] * 2
+        if all(one == old or one and old and one[0] == old[0] and one[1] - old[2] in (1, -1) and (
+                old[1] == old[2] or (one[1] > old[2]) == (old[2] > old[1])) for one, old in zip(now, last)):
+            for one, old in zip(now, last):
+                if one:
+                    old[2] = one[1]
+        else:
+            pieces.append(([one and [one[0], one[1], one[1]] for one in now], others))
+    if len(pieces) > 5 + sum(1 for _, others in turns if others):
         return None
     result = []
-    for moment in sorted(moments, reverse=step < 0):
-        result.append((depth, "animate(%s, %d, %d);" % (chunk, frame, moment - step)))
-        result += moments[moment]
-        frame = moment
-    return end + 1 - index, result + [(depth, "animate(%s, %d, %d);" % (chunk, frame, last))]
+    for (player, layer), others in pieces:
+        numbers = [[re.sub(r"^animation(\d+)$", r"\1", name), str(first), str(last)]
+                   for name, first, last in filter(None, (player, layer))]
+        if player and layer and player[1:] == layer[1:]:
+            numbers[1:] = [numbers[1][:1]]
+        call = "%s(%s);" % ("animate" if player else "animateLayer", ", ".join(sum(numbers, [])))
+        result += others + [(0, call)]
+    return result
 
 
 def fold_animations(lines):
-    """Write as animate(12, 1, 18) the loops where the player shows some frames of an animation: 12 is its chunk."""
+    """Write as animate(12, 1, 18) the loops that show some frames of an animation in the place of the player: 12 is its
+    chunk. animate(12, 1, 18, 13) shows the same ones of another animation, on its layer; animateLayer(13, 1, 18) only
+    has that one. What a loop does at one of the frames goes before the call that starts with it."""
     result, index = [], 0
     while index < len(lines):
-        size, calls = read_loop(lines, index) or (1, [lines[index]])
-        result += calls
-        index += size
+        depth, text = lines[index]
+        turns = read_loop(lines, index, result) if text == "do {" else None
+        calls = tell_turns(turns) if turns else None
+        if not calls:
+            result.append(lines[index])
+            index += 1
+            continue
+        # The calls say from which frame to start.
+        for name in {name for shown, _ in turns for name, _, _ in shown}:
+            for place in range(len(result) - 1, -1, -1):
+                if result[place][0] == depth and re.fullmatch(
+                        re.escape(name) + r"(\.|->)SetFrame\(\d+\);", result[place][1]):
+                    del result[place]
+                    break
+                if result[place][0] != depth or re.search(r"(?<![\w.])%s(?!\w)" % re.escape(name), result[place][1]):
+                    break
+        # The lines that go with the first frame wait for it: just after another animation it is already time.
+        if not any(re.match(r"animate(Layer)?\(", one[-1][1]) for one in (calls[:1], result) if one):
+            result.append((depth, "waitForTick();"))
+        result += [(depth + deeper, line) for deeper, line in calls]
+        index = block_end(lines, index) + 1
     return result
 
 

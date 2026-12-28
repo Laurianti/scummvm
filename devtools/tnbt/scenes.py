@@ -531,7 +531,39 @@ SHORT_CALLS = {
             sceneAnimate();
             sceneDraw(0, 0);
             updateScreen();
-        } while ((int16)ANIMATION.iFotogramaActual != LAST);"""}
+        } while ((int16)ANIMATION.iFotogramaActual * STEP < LAST * STEP);""",
+    "animate with another": """
+        ANIMATION.SetFrame(BEFORE);
+        do {
+            if (TIMER == 2) {
+                ANIMATION.SetFrame((int16)ANIMATION.iFotogramaActual + STEP);
+                drawPlayerAnimation(&ANIMATION);
+                OTHER.SetFrame(((int16)ANIMATION.iFotogramaActual - FIRST) * SAME_WAY + START);
+                OTHER.DrawFrame(&roomLayer[LAYER], 1, 0, 0);
+                TIMER = 1;
+            }
+            sceneAnimate();
+            sceneDraw(0, 0);
+            updateScreen();
+        } while ((int16)ANIMATION.iFotogramaActual * STEP < LAST * STEP);""",
+    "waitForTick": """
+        while (TIMER != 2) {
+            sceneAnimate();
+            sceneDraw(0, 0);
+            updateScreen();
+        }""",
+    "animateLayer": """
+        ANIMATION.SetFrame(BEFORE);
+        do {
+            if (TIMER == 2) {
+                ANIMATION.SetFrame((int16)ANIMATION.iFotogramaActual + STEP);
+                ANIMATION.DrawFrame(&roomLayer[LAYER], 1, 0, 0);
+                TIMER = 1;
+            }
+            sceneAnimate();
+            sceneDraw(0, 0);
+            updateScreen();
+        } while ((int16)ANIMATION.iFotogramaActual * STEP < LAST * STEP);"""}
 
 
 # The ones that give a result. WAIT is the function of the room that goes on until the player has chosen.
@@ -710,6 +742,7 @@ class Writer:
     def short_call(self, name, nodes):
         """Write what a shorter call stands for."""
         parse = lambda text: Parser(self.method._replace(text=text))
+        timer = self.scenes.timers.get(self.method.address, ("name", "playerTimer"))
         if name == "playSound":
             values = {"NUMBER": nodes[0], "SIDE": nodes[1], "VOLUME": (nodes[2:] or [("number", "1.0f")])[0]}
         elif name == "playStep":
@@ -730,15 +763,37 @@ class Writer:
         elif name == "playMovie":
             values = {"FILE": ("string", '"DATAV\\\\%s' % nodes[0][1][1:]),
                       "FOLLOWER": (nodes[1:] or [("number", "0")])[0]}
+        elif name == "waitForTick":
+            values = {"TIMER": timer}
         else:
-            first, last = self.constant(nodes[1]), self.constant(nodes[2])
+            # animate(12, 1, 8), animate(12, 1, 8, 13, 4, 11), or animateLayer(13, 1, 8). The number is a chunk.
+            number = lambda value: ("number", str(value))
+            nodes = [("name", "animation" + node[1]) if place in (0, 3) and node[0] == "number" else node
+                     for place, node in enumerate(nodes)]
+            nodes += nodes[1:3] if len(nodes) == 4 else []
+            first, last, *others = (self.constant(node) for node in nodes[1:3] + nodes[4:])
             step = 1 if first <= last else -1
-            values = {"ANIMATION": ("name", "animation" + nodes[0][1]) if nodes[0][0] == "number" else nodes[0],
-                      "BEFORE": ("number", str(first - step)), "STEP": ("number", str(step)), "LAST": nodes[2],
-                      "TIMER": self.scenes.timers.get(self.method.address, ("name", "playerTimer"))}
-        line = self.line
-        for _, _, statement in replace_names(parse(SHORT_CALLS[name]).body(), values):
+            values = {"ANIMATION": nodes[0], "BEFORE": number(first - step), "STEP": number(step), "LAST": nodes[2],
+                      "TIMER": timer}
+            if others:
+                name = "animate with another"
+                values.update(OTHER=nodes[3], FIRST=nodes[1], START=nodes[4],
+                              SAME_WAY=number(step if others[0] <= others[1] else -step))
+            if name != "animate":
+                values["LAYER"] = number(self.layer_of(nodes[3 if others else 0]))
+        text, line = SHORT_CALLS[name], self.line
+        if values.get("ANIMATION", ("name", ""))[1] in {**self.program.pointers, **self.targets}:
+            text = text.replace("&ANIMATION", "ANIMATION").replace("ANIMATION.", "ANIMATION->")
+        for _, _, statement in replace_names(parse(text).body(), values):
             self.statement(line, statement)
+
+    def layer_of(self, node):
+        """The layer where the original draws an animation, in this function or else in its room."""
+        name = node[-2] if node[0] == "field" else node[1]
+        for where in (self.method.address, self.room):
+            if name in self.scenes.layers[where]:
+                return self.scenes.layers[where][name]
+        raise NotUnderstood("%s: the original does not draw it on a layer of this room" % name)
 
     def declare(self, type_name, names):
         for name, value, count, pointer in names:
@@ -1307,6 +1362,7 @@ class Scenes:
         # The drafts tell the room of each function, and which animation is behind the name "animation12".
         self.rooms, self.objects, self.groups = {}, {}, []
         self.timers = {}            # {function: the timer that its animations of the player wait for}
+        self.layers = collections.defaultdict(dict)     # {function, or room: {animation: the layer where it is drawn}}
         self.waits = {}             # {function, or room: what waits there until the player chooses a line}
         self.short = {}             # {(name, what waits): address}, see short_function()
         self.ways = collections.defaultdict(list)               # {function: how it says its lines}
@@ -1329,6 +1385,10 @@ class Scenes:
                 found = re.search(r"if \((sceneTimers)\[(\d)\] == 2\)", "\n".join(text for _, text in function.body))
                 if found:
                     self.timers[address] = "index", ("name", found.group(1)), ("number", found.group(2))
+                for name, layer in re.findall(r"([^\s>]+)(?:\.|->)DrawFrame\(&roomLayer\[(\d+)\], 1, 0, 0\);",
+                                              function.text()):
+                    self.layers[address][scene.objects.rename(name)] = int(layer)
+                    self.layers[function.room].setdefault(scene.objects.rename(name), int(layer))
                 found = re.search(r"\.bPintarTextoPerso = 0;\n(sub_\w+)\(\);\nevent = ", function.text())
                 if found:
                     self.waits[address] = found.group(1)
