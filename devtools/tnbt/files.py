@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+#
+# ScummVM - Graphic Adventure Engine
+#
+# ScummVM is the legal property of its developers, whose names
+# are too numerous to list here. Please refer to the COPYRIGHT
+# file distributed with this source distribution.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/>.
+
+"""Read the data files of The Next BIG Thing: rooms, texts, voices, sounds, video subtitles, archives."""
+
+import argparse
+import glob
+import os
+import re
+import struct
+import sys
+import zlib
+
+
+GAME = r"C:\GOG Games\The Next BIG Thing"
+
+TEXT_RECORD = 403    # 401 bytes of text, the speaker and the colour
+TEXT_SIZE = 401
+NAMED_ENTRY = 49     # offset, size, kind and a name of 20 UTF-16 characters
+HOTSPOT_NAMES = 99   # the group of the texts that holds the names of the objects
+VERBS = {1: "look", 2: "use", 3: "talk", 4: "go"}
+
+# The colours of the objects in the pictures of the rooms.
+OBJECT_COLOURS = [bytes(c) for c in ((230, 25, 75), (60, 180, 75), (255, 225, 25), (0, 130, 200), (245, 130, 48),
+                                      (145, 30, 180), (70, 240, 240), (240, 50, 230), (210, 245, 60), (250, 190, 212),
+                                      (0, 128, 128), (220, 190, 255), (170, 110, 40), (128, 0, 0), (170, 255, 195),
+                                      (128, 128, 0))]
+
+# The chunks that every room archive starts with.
+BACKGROUND_CHUNK = 0
+AREAS_CHUNK = 1
+ROUTES_CHUNK = 3
+
+
+class Reader:
+    """Reads little-endian numbers from a byte string, one after the other."""
+
+    def __init__(self, data, position=0):
+        self.data = data
+        self.position = position
+
+    def take(self, layout):
+        values = struct.unpack_from("<" + layout, self.data, self.position)
+        self.position += struct.calcsize("<" + layout)
+        return values
+
+    def byte(self):
+        return self.take("B")[0]
+
+    def skip(self, size):
+        self.position += size
+
+
+def game_file(game, folder, name):
+    return os.path.join(game, folder, name)
+
+
+def text_id(room, group, index, variant=0):
+    """The number that identifies a text: 10199040 is room 101, group 99, index 4, variant 0."""
+    return room * 100000 + group * 1000 + index * 10 + variant
+
+
+def load_texts(game):
+    """Return {id: (text, speaker, colour)} from RESOURCE.003.
+
+    The file is a count, the sorted ids, and one record of 403 bytes for each text. Every byte of
+    a text is xored with the byte before it; the first one with the low byte of the record number.
+    """
+    data = open(game_file(game, "Resource", "RESOURCE.003"), "rb").read()
+    count = struct.unpack_from("<I", data)[0]
+    ids = struct.unpack_from("<%dI" % count, data, 4)
+    start = 4 + 4 * count
+    if start + count * TEXT_RECORD != len(data):
+        sys.exit("RESOURCE.003: unexpected size")
+    texts = {}
+    for number, identifier in enumerate(ids):
+        record = data[start + number * TEXT_RECORD:start + (number + 1) * TEXT_RECORD]
+        key = number & 0xFF
+        plain = bytearray()
+        for coded in record[:TEXT_SIZE]:
+            if coded == key:
+                break
+            plain.append(coded ^ key)
+            key = coded
+        texts[identifier] = (plain.decode("cp1252"), record[TEXT_SIZE], record[TEXT_SIZE + 1])
+    return texts
+
+
+def load_mouths(game):
+    """Return the mouth frames of every text from RESOURCE.004, in the order of the texts.
+
+    The file is a table of (offset, size) pairs, one for each record of RESOURCE.003, then the
+    frames: one byte for each step of the animation of the mouth while the line is said.
+    """
+    data = open(game_file(game, "Resource", "RESOURCE.004"), "rb").read()
+    count = struct.unpack_from("<I", data)[0] // 8
+    mouths = []
+    for number in range(count):
+        offset, size = struct.unpack_from("<II", data, number * 8)
+        mouths.append(data[offset:offset + size])
+    return mouths
+
+
+def room_archive(room):
+    """Room 101 is in RESOURCE.A01 and room 507 in RESOURCE.E07."""
+    if not 100 <= room < 700:
+        return None
+    return "RESOURCE.%c%02d" % (ord("A") + room // 100 - 1, room % 100)
+
+
+def load_rooms(game):
+    """Return the rooms of RESOURCE.TAB, in the order of the file.
+
+    The file is a count, the ids, the offsets, and for each room: its size, the limits of the
+    scrolling and of the player, two tables for the height of the player, the lights, the objects,
+    what each action on an object runs, and what each inventory item used on an object runs.
+    """
+    data = open(game_file(game, "Resource", "RESOURCE.TAB"), "rb").read()
+    count = data[0]
+    ids = struct.unpack_from("<%dH" % count, data, 1)
+    offsets = struct.unpack_from("<%dI" % count, data, 1 + 2 * count)
+    rooms = []
+    for room, offset in zip(ids, offsets):
+        reader = Reader(data, offset)
+        width, height = reader.take("2H")
+        scroll = reader.take("4H")
+        player = reader.take("4H")
+        for _ in range(2):
+            reader.skip(reader.byte() * 37)    # an id and nine numbers: height and slope
+        for _ in range(reader.byte()):
+            reader.skip(reader.byte() * 29)    # lights
+        objects = []
+        for _ in range(reader.byte()):
+            hotspot, kind, cursor, variant, direction = reader.take("5B")
+            points = reader.take("9H")
+            facing = reader.take("4B")[3]
+            objects.append({"id": hotspot, "kind": kind, "cursor": cursor, "variant": variant, "direction": direction,
+                            "walk": (points[0], points[1]), "icon": (points[4], points[5]),
+                            "name": (points[6], points[7]), "facing": facing})
+        actions = [reader.take("BBHB") for _ in range(reader.byte())]
+        items = [reader.take("BBHB") for _ in range(reader.byte())]
+        rooms.append({"id": room, "width": width, "height": height, "scroll": scroll, "player": player,
+                      "objects": objects, "actions": actions, "items": items, "end": reader.position})
+    return rooms
+
+
+def read_chunk_table(path):
+    """Return the (offset, size) of every chunk of an archive: a table size, the offsets, the sizes."""
+    with open(path, "rb") as archive:
+        count = struct.unpack("<I", archive.read(4))[0] // 4
+        table = archive.read(8 * count)
+    offsets = struct.unpack_from("<%dI" % count, table)
+    sizes = struct.unpack_from("<%dI" % count, table, 4 * count)
+    return list(zip(offsets, sizes))
+
+
+def chunk_kind(head):
+    """Guess what a chunk is from its first bytes."""
+    if not head:
+        return "empty"
+    if head[:2] == b"\xff\xd8":
+        return "JPEG picture"
+    if head[:4] == b"\x89PNG":
+        return "PNG picture"
+    if head[:4] == b"DDS ":
+        return "DDS texture"
+    return "data"
+
+
+def read_frames(data):
+    """Return the (left, right, top, bottom) of every frame of an animation chunk, or None for other chunks.
+
+    An animation is a count of frames, a table with the offset, the rectangle and the number of
+    spans of each frame, and then the spans. An empty frame has its rectangle inside out.
+    """
+    if len(data) < 16:
+        return None
+    count = struct.unpack_from("<H", data)[0]
+    start = 2 + 14 * count
+    if not count or start > len(data) or struct.unpack_from("<I", data, 2)[0] != start:
+        return None
+    return [struct.unpack_from("<4H", data, 6 + 14 * frame) for frame in range(count)]
+
+
+def load_named(path):
+    """Return the (name, offset, size, kind) of a voice or sound archive: a count and its entries.
+
+    The kind is 1 for MP3 and 0 for WAV. Empty slots hold a WAV of 44 bytes called null.wav.
+    """
+    with open(path, "rb") as archive:
+        count = struct.unpack("<I", archive.read(4))[0]
+        entries = []
+        for _ in range(count):
+            entry = archive.read(NAMED_ENTRY)
+            offset, size, kind = struct.unpack_from("<IIB", entry)
+            name = entry[9:].decode("utf-16-le").split("\0")[0]
+            entries.append((name, offset, size, kind))
+    return entries
+
+
+def load_subtitles(path):
+    """Return the (frame, text id, comment) of a .001 file, which goes with the video of the same name.
+
+    The file is text: for each line a comment with the Spanish words, "B" and the frame where the
+    line starts, "F" and the room, the group and the index of the text.
+    """
+    cues = []
+    for block in open(path, "rb").read().decode("cp1252").split("\r\n\r\n"):
+        lines = block.strip().split("\r\n")
+        if len(lines) >= 7 and lines[1] == "B" and lines[3] == "F":
+            cues.append((int(lines[2]), text_id(int(lines[4]), int(lines[5]), int(lines[6])), lines[0][2:]))
+    return cues
+
+
+def object_name(texts, room, hotspot):
+    return texts.get(text_id(room, HOTSPOT_NAMES, hotspot), ("",))[0]
+
+
+def item_name(texts, room, item):
+    """The inventory items of a chapter are named in the texts of its first room: 100, 200..."""
+    return texts.get(text_id(room // 100 * 100, HOTSPOT_NAMES, item), ("item %d" % item,))[0]
+
+
+def print_rooms(game, out):
+    texts = load_texts(game)
+    for room in load_rooms(game):
+        archive = room_archive(room["id"])
+        if archive and not os.path.exists(game_file(game, "Resource", archive)):
+            archive = None
+        out.write("room %d  %s  %dx%d\n" % (room["id"], archive or "no archive", room["width"], room["height"]))
+        if any(room["scroll"]) or any(room["player"]):
+            out.write("  scrolling %d,%d - %d,%d   player %d,%d - %d,%d\n" % (room["scroll"] + room["player"]))
+        for thing in room["objects"]:
+            out.write("  object %2d  %-34s cursor %d  walk to %d,%d facing %d  name at %d,%d\n" % (
+                thing["id"], object_name(texts, room["id"], thing["id"]) or "(no name)", thing["cursor"],
+                thing["walk"][0], thing["walk"][1], thing["facing"], thing["name"][0], thing["name"][1]))
+            for hotspot, verb, function, _ in room["actions"]:
+                if hotspot == thing["id"]:
+                    out.write("      %-36s function %d\n" % (VERBS.get(verb, "action %d" % verb), function))
+            for hotspot, item, function, _ in room["items"]:
+                if hotspot == thing["id"]:
+                    out.write("      %-36s function %d\n" % ("use " + item_name(texts, room["id"], item), function))
+        out.write("\n")
+
+
+def print_rooms_cpp(game, out):
+    """One line for each room, as the Room structure of the Runaway 3 code takes them."""
+    out.write("// id, width, height, chunks, archive, background chunk, mask chunk, route chunk\n")
+    for room in load_rooms(game):
+        archive = room_archive(room["id"])
+        path = game_file(game, "Resource", archive) if archive else None
+        if not path or not os.path.exists(path):
+            continue
+        chunks = read_chunk_table(path)
+        with open(path, "rb") as opened:
+            opened.seek(chunks[BACKGROUND_CHUNK][0])
+            background = chunk_kind(opened.read(4))
+        # The archives of the chapters (RESOURCE.A00...) hold other pictures, not a room.
+        if len(chunks) <= ROUTES_CHUNK or background != "JPEG picture":
+            continue
+        out.write("const Room kRoom%d = {kRoom%d, %d, %d, %d, \"%s\", %d, %d, %d};\n" % (
+            room["id"], room["id"], room["width"], room["height"], len(chunks), archive,
+            BACKGROUND_CHUNK, AREAS_CHUNK, ROUTES_CHUNK))
+
+
+def print_texts(game, out, rooms):
+    for identifier, (text, speaker, colour) in sorted(load_texts(game).items()):
+        if not rooms or identifier // 100000 in rooms:
+            out.write("%8d  speaker %2d  colour %d  %s\n" % (identifier, speaker, colour, text))
+
+
+def print_voices(game, out):
+    texts = load_texts(game)
+    for path in sorted(glob.glob(game_file(game, "Dataa", "DATAA*.000"))):
+        for name, offset, size, _ in load_named(path):
+            match = re.fullmatch(r"(\d{8})\.mp3", name)
+            text = texts.get(int(match.group(1)), ("",))[0] if match else ""
+            out.write("%s  %-14s offset %9d  size %7d  %s\n" % (os.path.basename(path), name, offset, size, text))
+
+
+def print_sounds(game, out):
+    for path in sorted(glob.glob(game_file(game, "Resource", "RESOURCE.S0*"))):
+        for slot, (name, offset, size, kind) in enumerate(load_named(path)):
+            if name != "null.wav":
+                out.write("%s  slot %3d  %-44s %s  offset %9d  size %8d\n" % (
+                    os.path.basename(path), slot, name or "(no name)", "MP3" if kind else "WAV", offset, size))
+
+
+def print_subtitles(game, out):
+    texts = load_texts(game)
+    for path in sorted(glob.glob(game_file(game, "Datav", "*.001"))):
+        video = os.path.basename(path)[:-4] + ".000"
+        for frame, identifier, comment in load_subtitles(path):
+            text = texts.get(identifier, (comment,))[0]
+            out.write("%s  frame %5d  text %8d  %s\n" % (video, frame, identifier, text))
+
+
+def print_mouths(game, out):
+    mouths = load_mouths(game)
+    for number, (identifier, (text, _, _)) in enumerate(sorted(load_texts(game).items())):
+        frames = mouths[number]
+        if frames:
+            out.write("%8d  %3d frames  %s  %s\n" % (identifier, len(frames), frames.hex(), text))
+
+
+def find_archive(game, name):
+    for folder in ("Resource", "Dataa", "Datav", ""):
+        path = game_file(game, folder, name)
+        if os.path.exists(path):
+            return path
+    sys.exit("%s: not found in the game" % name)
+
+
+def print_chunks(game, out, name):
+    path = find_archive(game, name)
+    with open(path, "rb") as archive:
+        for number, (offset, size) in enumerate(read_chunk_table(path)):
+            archive.seek(offset)
+            kind = chunk_kind(archive.read(4) if size else b"")
+            out.write("chunk %3d  offset %9d  size %9d  %s\n" % (number, offset, size, kind))
+
+
+def print_animations(game, out, names):
+    """The animations of the room archives: how many frames, and the part of the room they cover."""
+    rooms = game_file(game, "Resource", "RESOURCE.[A-F][0-9][0-9]")
+    paths = [find_archive(game, name) for name in names] or sorted(glob.glob(rooms))
+    for path in paths:
+        with open(path, "rb") as archive:
+            for number, (offset, size) in enumerate(read_chunk_table(path)):
+                archive.seek(offset)
+                # The table of the frames is at the start: no need to read the pictures.
+                frames = read_frames(archive.read(min(size, 2 + 14 * 4096)))
+                drawn = [frame for frame in frames or [] if frame[0] <= frame[1]]
+                if not drawn:
+                    continue
+                left, top = min(f[0] for f in drawn), min(f[2] for f in drawn)
+                right, bottom = max(f[1] for f in drawn), max(f[3] for f in drawn)
+                empty = "  %d empty" % (len(frames) - len(drawn)) if len(drawn) < len(frames) else ""
+                out.write("%s  chunk %2d  %4d frames  %4d,%-4d - %4d,%-4d%s\n" % (
+                    os.path.basename(path), number, len(frames), left, top, right, bottom, empty))
+
+
+def write_png(path, width, height, rows):
+    """Write rows of RGBA pixels as a PNG picture."""
+    def block(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    pixels = b"".join(b"\0" + row for row in rows)
+    with open(path, "wb") as picture:
+        picture.write(b"\x89PNG\r\n\x1a\n" + block(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)))
+        picture.write(block(b"IDAT", zlib.compress(pixels, 6)) + block(b"IEND", b""))
+
+
+def write_picture(game, out, room, output):
+    """Write a see-through picture of a room: each object in its colour, the walking zones in white.
+
+    Put it over the background (chunk 0 of the archive) to see where the player can click and walk.
+    """
+    path = game_file(game, "Resource", room_archive(room) or "")
+    info = [r for r in load_rooms(game) if r["id"] == room]
+    if not info or not os.path.exists(path):
+        sys.exit("room %d: not found" % room)
+    width, height = info[0]["width"], info[0]["height"]
+    chunks = read_chunk_table(path)
+    with open(path, "rb") as archive:
+        archive.seek(chunks[AREAS_CHUNK][0])
+        areas = archive.read(chunks[AREAS_CHUNK][1])
+        archive.seek(chunks[AREAS_CHUNK + 1][0])
+        maps = archive.read(chunks[AREAS_CHUNK + 1][1])
+    # The areas are runs of (area, length); the maps give the zone and the object of each area.
+    pixels = bytearray()
+    for area, length in struct.iter_unpack("<HH", areas):
+        thing, zone = maps[0x10000 + area], maps[area]
+        if thing:
+            colour = OBJECT_COLOURS[thing % len(OBJECT_COLOURS)] + b"\xa0"
+        else:
+            colour = b"\xff\xff\xff\x50" if zone else b"\0\0\0\0"
+        pixels += colour * length
+        if len(pixels) >= width * height * 4:
+            break
+    rows = [bytes(pixels[y * width * 4:(y + 1) * width * 4]) for y in range(height)]
+    write_png(output or "room%d.png" % room, width, height, rows)
+    texts = load_texts(game)
+    for thing in sorted({maps[0x10000 + area] for area, _ in struct.iter_unpack("<HH", areas)} - {0}):
+        red, green, blue = OBJECT_COLOURS[thing % len(OBJECT_COLOURS)]
+        name = object_name(texts, room, thing) or "(no name)"
+        out.write("object %2d  colour %3d,%3d,%3d  %s\n" % (thing, red, green, blue, name))
+    out.write("walking zones: white\n")
+
+
+def extract_chunk(game, name, number, output):
+    path = find_archive(game, name)
+    offset, size = read_chunk_table(path)[number]
+    with open(path, "rb") as archive:
+        archive.seek(offset)
+        data = archive.read(size)
+    open(output or "%s.%d" % (name, number), "wb").write(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command",
+                        choices=("rooms", "texts", "voices", "mouths", "sounds", "subtitles", "animations", "picture",
+                                 "chunks", "extract"))
+    parser.add_argument("what", nargs="*",
+                        help="rooms for texts; archives for animations; a room for picture; an archive for chunks; "
+                             "an archive and a chunk for extract")
+    parser.add_argument("--game", default=GAME, help="folder of the game")
+    parser.add_argument("--cpp", action="store_true", help="with rooms: write them as lines of C++")
+    parser.add_argument("-o", "--output")
+    args = parser.parse_args()
+
+    if args.command == "extract":
+        if len(args.what) != 2:
+            parser.error("extract takes an archive and a chunk number")
+        extract_chunk(args.game, args.what[0], int(args.what[1]), args.output)
+        return
+    if args.command == "picture":
+        if len(args.what) != 1:
+            parser.error("picture takes the number of a room")
+        write_picture(args.game, sys.stdout, int(args.what[0]), args.output)
+        return
+    out = open(args.output, "w", encoding="utf-8", newline="\n") if args.output else sys.stdout
+    if args.command == "rooms":
+        (print_rooms_cpp if args.cpp else print_rooms)(args.game, out)
+    elif args.command == "texts":
+        print_texts(args.game, out, [int(room) for room in args.what])
+    elif args.command == "voices":
+        print_voices(args.game, out)
+    elif args.command == "mouths":
+        print_mouths(args.game, out)
+    elif args.command == "sounds":
+        print_sounds(args.game, out)
+    elif args.command == "subtitles":
+        print_subtitles(args.game, out)
+    elif args.command == "animations":
+        print_animations(args.game, out, args.what)
+    elif args.command == "chunks":
+        if len(args.what) != 1:
+            parser.error("chunks takes the name of an archive")
+        print_chunks(args.game, out, args.what[0])
+
+
+if __name__ == "__main__":
+    main()
