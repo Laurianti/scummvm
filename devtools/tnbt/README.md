@@ -8,7 +8,7 @@ disassembly.
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
 | `lift.py`   | the program of the game       | a C++-like draft of every function                  |
-| `tables.py` | the drafts and the data files | one C++ file for each scene, and 26 tables          |
+| `tables.py` | the drafts and the data files | one C++ file for each scene, and 28 tables          |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 
 They only work with The Next BIG Thing.
@@ -51,7 +51,8 @@ and `tables` out of git.
 | write a dialogue                               | `tables/choices.txt`: every line to choose, its answer and when it is offered |
 | make the player walk                           | `python files.py routes RESOURCE.A01`, `tables/moves.txt`, `tables/zones.txt` |
 | play voices, sounds and videos                 | `python files.py voices`, `mouths`, `sounds`, `subtitles`; `tables/sounds.txt`, `tables/videos.txt` |
-| know what the engine must offer to the scenes  | `tables/api.h`: the 144 functions that the scenes call, with what is known of each |
+| know what the engine must offer to the scenes  | `tables/api.h`: the 144 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
+| write less                                     | `tables/shapes.txt`: the functions that are the same in many scenes; `tables/unreached.txt`: the ones that nothing calls |
 | test a room                                    | `tables/tests.txt`: every action with the lines it can say |
 | check my reading of a function                 | `python lift.py func 401000`: the draft of the original function |
 | give a name to a function or a variable        | add a line to `symbols.txt` and run the three commands again |
@@ -213,6 +214,10 @@ A01      401000 look LAMP                             -> room 102 way in 1  if !
 - `calls`: every function of every scene: what it is for, who calls it and what it calls.
 - `unreached`: the functions of the scenes that nothing calls, installs or points to: likely
   left over, so not worth writing first.
+- `shapes`: the functions that have the same shape in many scenes, that is, that only differ in
+  numbers, names and texts. Nearly a third of the functions of the scenes are in one of these
+  groups: write each group once, in the engine. The scene files mark them.
+- `needs`: what each scene needs from the engine: the functions it calls, most used first.
 - `interface`: the chunks of `RESOURCE.IFZ`: what they are and which function loads them.
 
 **Testing**
