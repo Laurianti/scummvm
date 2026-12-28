@@ -8,7 +8,7 @@ disassembly.
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
 | `lift.py`   | the program of the game       | a C++-like draft of every function                  |
-| `tables.py` | the drafts and the data files | one C++ file for each scene, and 25 tables          |
+| `tables.py` | the drafts and the data files | one C++ file for each scene, and 26 tables          |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 
 They only work with The Next BIG Thing.
@@ -61,6 +61,8 @@ and `tables` out of git.
 `tables/scenes` holds one file for each scene, in the layout of the Runaway 3 code:
 
 - the `Room` line of each room of the scene;
+- a summary, as comments: the animations that the scene loads, with their chunk, their frames
+  and the part of the room they cover, and the rooms it sends the player to;
 - every function of the scene as a method of the engine, in the order of the original;
 - an enum of the hotspots of each room, and the function that runs the action of the player:
   a `switch` of the hotspot, the verb (`kLook`, `kUse`, `kTalk`, `kGo`: the same numbers as
@@ -111,6 +113,8 @@ A function gets its name from what it is for, with the number of its room:
 | ... to move its animations on              | `animateRoom101`                                     |
 | ... to show its objects in their state     | `showObjectsOfRoom101`                               |
 | opens the archive and loads the room       | `loadRoom101`, called by `enterRoom101`              |
+| places the player when he comes in         | `room101WayIn0`, `room101WayIn1`: one for each way in |
+| frees the room when he goes out            | `leaveRoom101`                                       |
 | installs the functions of the scene        | `installRoom101`                                     |
 | only sets the frame of one animation       | `setLampAnimFrame101`                                |
 | only waits for a variable                  | `waitForUcLampState101`                              |
@@ -118,8 +122,8 @@ A function gets its name from what it is for, with the number of its room:
 | has a name in `symbols.txt`                | that name                                            |
 | anything else                              | `room101_401A30`: its address                        |
 
-About half of the functions still have their address in the name: their shape does not tell
-what they are for. `tables/calls.txt` shows who calls each of them.
+A little less than half of the functions still have their address in the name: their shape
+does not tell what they are for. `tables/calls.txt` shows who calls each of them.
 
 ### The calls
 
@@ -207,6 +211,8 @@ A01      401000 look LAMP                             -> room 102 way in 1  if !
 - `engine`: all the functions of the original engine, object by object.
 - `strings`: the functions that have no name yet, with the strings they use: hints for a name.
 - `calls`: every function of every scene: what it is for, who calls it and what it calls.
+- `unreached`: the functions of the scenes that nothing calls, installs or points to: likely
+  left over, so not worth writing first.
 - `interface`: the chunks of `RESOURCE.IFZ`: what they are and which function loads them.
 
 **Testing**
