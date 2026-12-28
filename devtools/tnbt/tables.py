@@ -1648,7 +1648,21 @@ class Animations:
         """The text with the names of the animations in place of their addresses."""
         def indexed(found):
             chunk, offset = self.element_at(int(found.group(1), 16)) or (0, 1)
-            return "animation[%s]" % plus(chunk, found.group(2)) if offset == 0 else found.group()
+            if offset and offset not in self.FIELDS:
+                return found.group()
+            name = "animation[%s]" % plus(chunk, found.group(2))
+            return "%s.%s" % (name, self.FIELDS[offset]) if offset else name
+
+        def byte_field(found):
+            # "g_1FEE0CC[a1 * 96]" is a byte: the field of an animation, that takes 48 of them.
+            steps, step = linear(found.group(2)), 0
+            chunk, offset = self.element_at(int(found.group(1), 16)) or (0, 0)
+            if steps and len(steps) == 1:
+                (index, step), = steps.items()
+            if offset not in self.FIELDS or not step or step % self.SIZE:
+                return found.group()
+            index = index if step == self.SIZE else "%s * %d" % (index, step // self.SIZE)
+            return "animation[%s].%s" % (plus(chunk, index), self.FIELDS[offset])
 
         def field(found):
             index, step = found.group(2), int(found.group(3))
@@ -1660,6 +1674,7 @@ class Animations:
 
         if self.groups:
             text = re.sub(r"\bW\(&g_([0-9A-F]+) \+ ([\w.\[\]]+) \* (\d+)\)", field, text)
+            text = re.sub(r"\bg_([0-9A-F]+)\[([\w.]+(?:\[\d+\])? \* \d+)\]", byte_field, text)
             text = re.sub(r"\bg_([0-9A-F]+)\[([^\[\]]+(?:\[\d+\][^\[\]]*)?)\]", indexed, text)
         return re.sub(r"\bg_[0-9A-F]+\b", lambda found: self.names.get(found.group(), found.group()), text)
 
@@ -1676,7 +1691,7 @@ def linear(text):
     """
     parts = collections.Counter()
     for sign, term in re.findall(r"(^| [+-] )([^+-]+?)(?= [+-] |$)", text):
-        match = re.fullmatch(r"(\w+)(?: \* (\d+))?", term.strip())
+        match = re.fullmatch(r"([\w.]+(?:\[\d+\])?)(?: \* (\d+))?", term.strip())
         if not match:
             return None
         factor = -1 if "-" in sign else 1
