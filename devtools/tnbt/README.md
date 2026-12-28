@@ -155,7 +155,7 @@ draft with the game before trusting a detail.
 
 | Table       | What it holds                                                                              |
 |-------------|--------------------------------------------------------------------------------------------|
-| `skeleton`  | For every room: its `Room` line, an enum of its hotspots, and a `switch` of hotspot, verb and item with the draft of the original function inside each case |
+| `skeleton`  | One C++ file for each scene, in the layout of the Runaway 3 code: every function with a name and with the calls that could be translated. See below |
 | `graphics`  | What each scene loads from the archive of its room: background, areas, maps, routes, alpha layers and animations, with the object that holds each animation and the condition, if any |
 | `exits`     | Where each scene sends the player: the room and the way in                                 |
 | `choices`   | The dialogue menus: every line the player can choose, the answer, and when it is offered   |
@@ -178,6 +178,9 @@ draft with the game before trusting a detail.
 | `puzzles`   | What opens what, as a graph for Graphviz: an action changes a variable that another reads  |
 | `calls`     | Every function of every scene: what it is for, who calls it and what it calls              |
 | `engine`    | The functions of the original engine, object by object, with how often they are called     |
+| `api`       | The functions of the original engine that the scenes call, as C++ declarations with the note of `symbols.txt`: what an engine needs for the scenes |
+| `strings`   | The functions of the original engine that have no name yet, with the strings they use: hints for a name |
+| `check`     | What the scenes do, compared with the files of the game. See below                         |
 
 Three of them are guesses to check, not facts: `unused` (a line can be said in a way the table
 does not see), `speakers` (the colours are matched to the speakers by their number) and the
@@ -194,11 +197,28 @@ still zero. (The names in this example are invented.)
 
 ### The skeleton
 
-It follows the layout of the Runaway 3 code: one action function per room, with the hotspot,
-the verb (`kLook`, `kUse`, `kTalk`, `kGo`: the same numbers as `RESOURCE.TAB`) and the item.
+`python tables.py skeleton -o FOLDER` writes one file for each scene, in the layout of the
+Runaway 3 code (`all` puts them in `tables/scenes`). A file holds:
+
+- the `Room` line of each room of the scene;
+- every function of the scene as a method of the engine, in the order of the original;
+- an enum of the hotspots of each room, and the function that runs the action of the player:
+  a `switch` of the hotspot, the verb (`kLook`, `kUse`, `kTalk`, `kGo`: the same numbers as
+  `RESOURCE.TAB`) and the item.
 
 ```cpp
 const Room kRoom101 = {kRoom101, 1920, 1080, 12, "RESOURCE.A01", 0, 1, 3};
+
+// 401000 in the original: look LAMP
+void NextBigThingEngine::lookLamp101() {
+	if (!_state.A01_incid[3]) {
+		say(2, 0); // "It gives a warm light."
+	} else {
+		setLampAnimFrame101(4);
+		waitForUcLampState101(1);
+		say(2, 1); // "Too warm, in fact."
+	}
+}
 
 enum Room101Spot {
 	kLamp101 = 1, // LAMP
@@ -209,8 +229,7 @@ void NextBigThingEngine::room101Action(byte spot, Verb verb, byte item) {
 	case kLamp101:
 		switch (verb) {
 		case kLook:
-			// function 201, at 401000 in the original
-			engine.say(101, 2, 0); // "It gives a warm light."
+			lookLamp101();
 			break;
 		}
 		break;
@@ -218,23 +237,48 @@ void NextBigThingEngine::room101Action(byte spot, Verb verb, byte item) {
 }
 ```
 
-The body of each case is the draft of the original function: it is there to be rewritten with
-the calls of the engine, not to be compiled. (This example is invented too.)
+The functions are drafts to rewrite with the calls of the engine, not code to compile. (This
+example is invented too.)
 
-The calls that always have the same shape in the original are already written as calls of the
-engine. Everything else is left as `lift.py` wrote it.
+**The names.** A function gets its name from what it is for, with the number of its room:
+
+| The function                                  | Its name                          |
+|-----------------------------------------------|-----------------------------------|
+| runs an action of the player                  | `lookLamp101`, `talkToGuard101`, `goToHall101`, `useKeyWithDoor101` |
+| is installed by the scene to draw the room    | `drawRoom101`                     |
+| ... to move its animations on                 | `animateRoom101`                  |
+| ... to show its objects in their state        | `showObjectsOfRoom101`            |
+| opens the archive and loads the room          | `loadRoom101`, called by `enterRoom101` |
+| installs the functions of the scene           | `installRoom101`                  |
+| only sets the frame of one animation          | `setLampAnimFrame101`             |
+| only waits for a variable                     | `waitForUcLampState101`           |
+| starts the line of another character          | `otherLine101`                    |
+| anything else                                 | `room101_401A30`: its address     |
+
+A scene that shares its first room with another one takes the number of its next room.
+
+**The calls.** The calls that always have the same shape in the original are written as calls
+of the engine. Everything else is left as `lift.py` wrote it.
 
 | In the drafts                                                      | In the skeleton               |
 |--------------------------------------------------------------------|-------------------------------|
 | `engine.say(101, 2, 0);` then `(*waitPlayerLine)(1, 1, 1, 1);`     | `say(2, 0);`                  |
 | `engine.say(101, 2, 0);` as the last thing the function does       | `say(2, 0);`                  |
+| `engine.say(101, 2, 0);` anywhere else                             | `startLine(2, 0);`            |
+| `sub_401A80(101, 3, 0);` then `(*waitLine)(1, 1, 1, 1, &sub_401AC0);`, where the first only starts the line of another character | `say(3, 0);` |
+| `(*sceneAnimate)();` `(*sceneDraw)(0, 1);` `engine.updateScreen();` | `nextFrame();`               |
 | `engine.goToRoom(1021, 0);`                                        | `goToRoom(kRoom102, 1);`      |
 | `engine.walkTo(camAct[3], camAct[5], 630, 890, 3, 0, 1);`          | `walkTo(630, 890, 3);`        |
 | `(*wait)(160, 0);`                                                 | `wait(160);`                  |
 | `chapter.addItem(5);`                                              | `addItem(kPigment);`          |
 | `randomNumber() % 100`                                             | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                     | `_state.A01_incid[6]`         |
+| `engine.updateScreen()`, `(*sceneDraw)(0, 1)`                      | `updateScreen()`, `sceneDraw(0, 1)` |
+| `sub_401000()`, a function of the scene                            | `lookLamp101()`               |
 
+- `say` waits for the line; `startLine` does not. The speaker of a line is in its text, so the
+  same `say` stands for the player and for the others; the function that the original passes
+  to draw the mouth of the other character is dropped.
 - A line of another room keeps the room: `say(0, 1, 0);`.
 - The number of `goToRoom` is room × 10 + the way in. A second argument that is not 0 is kept.
 - `walkTo` is only translated in this shape, which is 224 of the 231 calls of the game.
@@ -246,6 +290,18 @@ for `goToRoom`, `walkTo(x, y, facing)`, `take(item, speech)` and `removeItem(ite
 `playMovie("DATAVB06.000")` for the videos, `choose(options)` for the menus of the table
 `choices`, and `animate(chunk, first, last, ...)` for the frames of the tables `graphics` and
 `frames`.
+
+### The check
+
+`python tables.py check` compares what the scenes do with the files of the game: every
+animation that a scene loads must be an animation chunk, every alpha layer a DDS chunk, and
+every room, line, item and sound that a scene names must exist. It prints how many it checked
+of each kind, then what does not match.
+
+What does not match is either a mistake of the tools or one of the original. A line whose text
+does not exist is one of the original: the game shows nothing there. When the room of the line
+is a number from 1 to 6, the check also shows the text of the same group under room 100,
+200..., which is where the lines of that chapter are.
 
 ## files.py
 
@@ -259,6 +315,10 @@ for `goToRoom`, `walkTo(x, y, facing)`, `take(item, speech)` and `removeItem(ite
 | `sounds`                | The sounds of the `RESOURCE.S0x` archives, slot by slot                      |
 | `subtitles`             | The lines of every video, with the frame where each one starts               |
 | `animations [ARCHIVE...]` | The animations of the room archives: frames and the part of the room they cover |
+| `frame ARCHIVE CHUNK FRAME` | Writes one frame of an animation of a room as a PNG picture                |
+| `routes [ARCHIVE...]`   | The walking routes of the room archives: where the zones touch, and the way from each zone to the others |
+| `sprites`               | The sprites of the player in the `RESOURCE.SPn` archives: banks and frames in each direction |
+| `sprite ARCHIVE BANK DIRECTION FRAME` | Writes one frame of the player as a PNG picture, with its shadow  |
 | `picture ROOM`          | Writes a see-through PNG of a room: every object in its colour, the walking zones in white. Put it over the background (`extract RESOURCE.A01 0`) |
 | `chunks ARCHIVE`        | The chunks of an archive, with their kind                                    |
 | `extract ARCHIVE CHUNK` | Writes one chunk to a file                                                   |
@@ -271,8 +331,10 @@ for `goToRoom`, `walkTo(x, y, facing)`, `take(item, speech)` and `removeItem(ite
 - **Texts** (`RESOURCE.003`): a count, the sorted ids, and one record of 403 bytes for each text:
   401 bytes of text, the speaker and the colour. Every byte of a text is xored with the byte
   before it; the first one with the low byte of the record number. An id is
-  room × 100000 + group × 1000 + index × 10 + variant; group 99 holds the names of the objects,
-  and the rooms 100, 200... hold the names of the inventory items of their chapter.
+  room × 100000 + group × 1000 + index × 10 + variant. The variants 1, 2... are the next parts
+  of a long line: the original shows them one after the other. Group 99 holds the names of the
+  objects, where a variant is another name for the same object, and the rooms 100, 200... hold
+  the lines and the names of the inventory items of their chapter.
 - **Rooms** (`RESOURCE.TAB`): a count, the ids, the offsets, and for each room its size, the
   limits of the scrolling and of the player, two tables for the height of the player, the
   lights, the objects (27 bytes each: id, kind, cursor, variant, direction, the points where the
@@ -288,6 +350,18 @@ for `goToRoom`, `walkTo(x, y, facing)`, `take(item, speech)` and `removeItem(ite
 - **Subtitles** (`Datav/*.001`, next to the video of the same name): text. For each line a
   comment with the Spanish words, `B` and the frame where it starts, `F` and the room, the group
   and the index of the text.
+- **Walking routes** (chunk 3 of a room archive): two tables for 32 zones. The first gives, for
+  a zone and the one next to it, up to 20 points where the player can cross from one to the
+  other (x and y as 32-bit numbers; the list ends at x = 65535): the original takes the nearest.
+  The second gives, for any two zones, up to 30 bytes: the zones to go through, in order. Zone
+  0 is where the player cannot walk.
+- **Pictures of the help** (`RESOURCE.G01`): JPEG pictures of 500 × 325. The original shows
+  the picture "first of the chapter + number", and the chapters start at 0, 25, 137, 50, 72 and
+  151.
+- **Sprites of the player** (`RESOURCE.SP1`..., one for each chapter): four banks of nine
+  chunks. A bank is a table of 8 directions by 123 frames, with 44 bytes for each frame (offset,
+  spans of the body, spans of the shadow and two rectangles), and one chunk of spans for each
+  direction.
 - **Animations**: a count of frames, a table of 14 bytes for each frame (offset, left, right,
   top, bottom, number of spans), then the spans: x, y, mode, count and the pixels. Mode 6 is
-  BGR, 7 is BGR with alpha, 8 is a shadow without pixels.
+  BGR, 7 is BGR with alpha, 8 is a shadow without pixels, 4 a shadow with one byte of alpha.
