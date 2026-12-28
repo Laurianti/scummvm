@@ -333,6 +333,23 @@ def print_mouths(game, out):
             out.write("%8d  %3d frames  %s  %s\n" % (identifier, len(frames), frames.hex(), text))
 
 
+def check_game(game):
+    """Stop with a clear message when the folder of the game is not the right one."""
+    if not os.path.exists(game_file(game, "Resource", "RESOURCE.TAB")):
+        sys.exit("%s: The Next BIG Thing is not in this folder. Name its folder with --game" % game)
+
+
+def read_chunk(game, name, number):
+    """Return the bytes of a chunk of an archive of the game."""
+    path = find_archive(game, name)
+    chunks = read_chunk_table(path)
+    if not 0 <= number < len(chunks):
+        sys.exit("%s has the chunks from 0 to %d, not %d" % (name, len(chunks) - 1, number))
+    with open(path, "rb") as archive:
+        archive.seek(chunks[number][0])
+        return archive.read(chunks[number][1])
+
+
 def find_archive(game, name):
     for folder in ("Resource", "Dataa", "Datav", ""):
         path = game_file(game, folder, name)
@@ -486,11 +503,7 @@ def draw_spans(data, position, count, pixels, width, left, top):
 
 def write_frame(game, name, chunk, frame, output):
     """Write one frame of an animation of a room archive as a PNG picture, cut to its rectangle."""
-    path = find_archive(game, name)
-    offset, size = read_chunk_table(path)[chunk]
-    with open(path, "rb") as archive:
-        archive.seek(offset)
-        data = archive.read(size)
+    data = read_chunk(game, name, chunk)
     frames = read_frames(data)
     if not frames or frame >= len(frames) or frames[frame][0] > frames[frame][1]:
         sys.exit("%s chunk %d frame %d: not a frame of an animation, or an empty one" % (name, chunk, frame))
@@ -508,6 +521,11 @@ def write_sprite(game, name, bank, direction, frame, output):
     """Write one frame of the player as a PNG picture: the body and, under it, the shadow."""
     path = find_archive(game, name)
     chunks = read_chunk_table(path)
+    banks = [number for number in range(len(chunks) // SPRITE_BANK)
+             if chunks[number * SPRITE_BANK][1] == SPRITE_DIRECTIONS * SPRITE_FRAMES * SPRITE_FRAME]
+    if bank not in banks or not 0 <= direction < SPRITE_DIRECTIONS or not 0 <= frame < SPRITE_FRAMES:
+        sys.exit("%s has the banks %s, with the directions 0-%d and the frames 0-%d" % (
+            name, ", ".join(str(number) for number in banks) or "none", SPRITE_DIRECTIONS - 1, SPRITE_FRAMES - 1))
     with open(path, "rb") as archive:
         archive.seek(chunks[bank * SPRITE_BANK][0] + (direction * SPRITE_FRAMES + frame) * SPRITE_FRAME)
         start, body, shadow, *edges = struct.unpack("<11I", archive.read(SPRITE_FRAME))
@@ -567,12 +585,7 @@ def write_picture(game, out, room, output):
 
 
 def extract_chunk(game, name, number, output):
-    path = find_archive(game, name)
-    offset, size = read_chunk_table(path)[number]
-    with open(path, "rb") as archive:
-        archive.seek(offset)
-        data = archive.read(size)
-    open(output or "%s.%d" % (name, number), "wb").write(data)
+    open(output or "%s.%d" % (name, number), "wb").write(read_chunk(game, name, number))
 
 
 def main():
@@ -588,6 +601,16 @@ def main():
     parser.add_argument("--cpp", action="store_true", help="with rooms: write them as lines of C++")
     parser.add_argument("-o", "--output")
     args = parser.parse_args()
+    check_game(args.game)
+    # The words of a command are numbers, but for the archive that some commands start with.
+    if args.command in ("animations", "routes", "chunks"):
+        numbers = []
+    elif args.command in ("texts", "picture"):
+        numbers = args.what
+    else:
+        numbers = args.what[1:]
+    if not all(word.isdigit() for word in numbers):
+        parser.error("%s: these must be numbers: %s" % (args.command, " ".join(numbers)))
 
     if args.command == "extract":
         if len(args.what) != 2:
