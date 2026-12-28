@@ -120,11 +120,10 @@ bool NextBigThingEngine::loadMask(uint chunk) {
 		return false;
 	_mask.resize(_background.w * _background.h);
 	uint offset = 0;
-	for (uint i = 0; i < packed.size(); i += 4) {
+	// Some rooms have more rows of areas than the background: like the original, stop at the last row.
+	for (uint i = 0; i < packed.size() && offset < _mask.size(); i += 4) {
 		const uint16 area = READ_LE_UINT16(&packed[i]);
-		const uint length = READ_LE_UINT16(&packed[i + 2]);
-		if (length > _mask.size() - offset)
-			return false;
+		const uint length = MIN<uint>(READ_LE_UINT16(&packed[i + 2]), _mask.size() - offset);
 		Common::fill(_mask.begin() + offset, _mask.begin() + offset + length, area);
 		offset += length;
 	}
