@@ -1,11 +1,11 @@
 # Tools for The Next BIG Thing
 
-The game keeps the logic of its scenes inside its program, not in script files. These seven
+The game keeps the logic of its scenes inside its program, not in script files. These eight
 scripts take out of the program and of the data files everything that can be taken out
 automatically, so that writing a scene starts from named functions and tables instead of a
-disassembly. The last four also run the code of the original, without pictures and sounds: they
-tell what an action has to do, how the characters move, and whether a function that you have
-changed still does what the original does.
+disassembly. The last five also run the code of the original, without its library of pictures: they
+tell what an action has to do, how the characters move, how a room has to look, and whether a
+function that you have changed still does what the original does.
 
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
@@ -15,11 +15,12 @@ changed still does what the original does.
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
 | `animations.py` | the scene files and the program | where the animations of each room are drawn and how they move, as tables |
 | `audio.py`  | the scene files and the program | the music and the noises of each room              |
+| `picture.py` | the program and the data files | a picture of each room as the original draws it, with the player |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
 They only work with The Next BIG Thing.
 
-## In seven commands
+## In eight commands
 
 ```
 python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
@@ -28,10 +29,11 @@ python files.py rooms             the rooms, their objects and what the player c
 python play.py game               plays the original from the start to the credits, in played/
 python animations.py              the layers of the rooms and how they move, in played/animations/
 python audio.py                   what one hears in each room, in played/audio.txt
+python picture.py                 how each room looks, in played/pictures/
 python compare.py                 runs the scene files and the original side by side
 ```
 
-`play.py` and `compare.py` take a minute or two each, the others less than half a minute. You need:
+`play.py` and `compare.py` take a minute or two each, the others about half a minute. You need:
 
 - the game without copy protection, which is the GOG release: the program of the Steam release
   is encrypted;
@@ -52,6 +54,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 |------------------------------------------------|---------------------------------------------------|
 | write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
 | change a function, and be sure that it still works | `python compare.py useLamp101`: runs it and the original, and tells the first thing that is different |
+| see how a room has to look                     | `played/pictures/room104.png`, or `python picture.py 104 --at 560 800 2` with the player at a point: put it next to yours |
 | draw the animations of a room                  | `played/animations/scene_A01.cpp`: which ones are behind the player, in front or in the place of the player, and what fades |
 | make the characters move                       | the same file: for each state of a character its frames, its sounds and the state that comes after |
 | know what the original does for an action      | `python play.py room 101 look trunk`: lines, walks, items, sounds, changes, one after the other |
@@ -593,6 +596,38 @@ room 101
 - A music fades out, and in when it goes on, in two seconds.
 - What also depends on the place of the player in the room is not there: see `playRandomSound100`.
 
+## picture.py
+
+```
+python picture.py                       every room at the start of its chapter, in played/pictures
+python picture.py 104                   one room, by the way in 1
+python picture.py 1043 kTookKey104=1    by the way in 3, with this value in the story
+python picture.py 104 --after 2         with the story as it is after goal 2: see play.py
+python picture.py 104 --at 560 800 2    with the player at this point, facing right
+python picture.py 102 --screen          only what is on the screen, 1920 by 1080
+```
+
+It goes into the room as `play.py` does and stops when the player can act there. The code of the
+original says which frame is on each layer and where the player is; the pixels come from the
+archives. Compare these pictures with the ones of your engine: something that is on the wrong
+layer, or a player of the wrong size, is seen at once.
+
+There are no words, no icons and no inventory in them. The player stands still, and the other
+characters are at the frame where they happen to be.
+
+### How the original draws the player
+
+- A picture of the player is 1080 pixels large and tall. Its point at 541, 890 is where the player is.
+- Its size is the height that map 7 gives there, divided by 1000.
+- When map 8 gives an angle the player leans: what is above the feet goes to the right by its distance
+  from them, multiplied by the tangent of the angle.
+- Maps 2 to 5 choose four lights for the place. Their colours, each divided by 255, multiplied by one
+  another, multiply the ones of the picture, and change smoothly from a corner to the others.
+- The shadow goes under the body, with the colour that the last three lights give it. Its alpha is
+  160 when they say 100: nearly everywhere they say from 60 to 80.
+- The masks take away what they cover, shadow included. Then all this goes over the layer that
+  `playerLayerOfRoom104` says.
+
 ## compare.py
 
 `compare.py` runs the functions of the scene files and the ones of the original from the same point
@@ -679,6 +714,8 @@ Do not write these as they are:
 - **The party can play a noise in place of the music.** `playRandomSound100Helper1` (433B00) takes
   seven numbers from lists of six. After the last list it finds 0, which is the noise of the night, or
   the number of the last sound that came from the doghouse.
+- **Room 108 asks for sprites that are not there.** `loadPlayerSprites(1, 1, 0)` is for a bank of
+  `RESOURCE.SP1` that is empty: the original leaves the ones of the room before.
 - **Some lines have no text**: see `tables/check.txt`.
 
 ## files.py
