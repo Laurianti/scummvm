@@ -32,6 +32,7 @@ import struct
 import sys
 
 import files
+import lift
 
 
 # lift.py writes its drafts in the folder "out", next to the scripts.
@@ -1159,11 +1160,22 @@ def print_calls(functions, out, game, drafts=DRAFTS):
         out.write("\n")
 
 
+def saved_fields(symbols, name):
+    """What symbols.txt knows of the inside of a saved variable: ": 1 Step of 17 bytes: 0 zone, 1 direction..."."""
+    if name not in symbols.variables:
+        return ""
+    _, count, _, type_name = symbols.variables[name]
+    structure = symbols.structures[type_name]
+    fields = ", ".join("%d %s" % (offset, field[0]) for offset, field in sorted(structure.fields.items()))
+    return ": %s %s of %d bytes: %s" % (count or 1, type_name, structure.size, fields)
+
+
 def print_state(functions, out, game, drafts=DRAFTS):
     """The variables that the original saves, as a C++ structure."""
     path = os.path.join(drafts, "saved_names.txt")
     if not os.path.exists(path):
         sys.exit("%s: not found. Make it with: python lift.py scene all" % path)
+    symbols = lift.Symbols(os.path.join(lift.TOOL_FOLDER, "symbols.txt"))
     out.write("// The variables that the original saves, sorted by address.\nstruct State {\n")
     used = collections.Counter()
     for line in open(path, encoding="utf-8"):
@@ -1176,7 +1188,7 @@ def print_state(functions, out, game, drafts=DRAFTS):
         if used[short] > 1:
             short = re.sub(r"\W", "_", name)
         kind = {1: "byte %s;", 2: "uint16 %s;", 4: "uint32 %s;"}.get(size, "byte %%s[%d];" % size) % short
-        out.write("\t%-40s // %s\n" % (kind, name))
+        out.write("\t%-40s // %s%s\n" % (kind, name, saved_fields(symbols, name)))
     out.write("};\n")
 
 
