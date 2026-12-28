@@ -672,9 +672,26 @@ class Game(Machine):
             self.playing[kind, channel] = self.frames
         if kind:
             name = self.sound_name(number) if kind == 2 else ""
-            self.note("sound", "SND_Reproducir(%d, %d, %d, %d, ...);%s" % (
-                kind, signed(channel, 1), number, loops, name and " // " + name))
+            call = "SND_Reproducir(%d, %d, %d, %d, ...);" % (kind, signed(channel, 1), number, loops)
+            side, *zeros, volume, other = (self.single_argument(one) for one in range(5, 11))
+            if (kind, channel, loops, self.argument(4)) == (2, 255, 1, 0) and not any(zeros) and volume == other:
+                call = "playSound(%d, %s%s);" % (number, side, "" if volume == "1.0f" else ", " + volume)
+            self.note("sound", call + (name and " // " + name))
         return 0
+
+    def single_argument(self, number):
+        """An argument that is a number with a point, as the scene files write it, or nothing for 0."""
+        value = struct.unpack("<f", struct.pack("<I", self.argument(number)))[0]
+        return lift.float_text(value, True) if value else ""
+
+    def library_SND_ReproducirPasoAni(self):
+        """A step of an animation. The scene files tell what is under the feet only when it is not the floor there."""
+        place = self.names["gameEngine.Sprite.camAct"]
+        floor = self.call(self.names["mapValue"], 6, self.read(place + 3, 2), self.read(place + 5, 2),
+                          this=self.names["engine"]) & 0xFF
+        ground = self.argument(0, 1)
+        self.note("sound", "playStep(%s%s);" % (
+            self.single_argument(2) or "0.0f", "" if ground == floor else ", %d" % ground))
 
     def sound_name(self, number):
         chapter = self.memory[self.names["chapter"] - self.BASE]

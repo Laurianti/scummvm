@@ -1276,6 +1276,11 @@ WALK = re.compile(r"engine\.walkTo\(gameEngine\.Sprite\.camAct\.x, gameEngine\.S
 PLACE = re.compile(r"engine\.placePlayer\((.+), (.+), (.+), 0, 255\);$")
 TO_OBJECT = re.compile(r"(walkTo|placePlayer)\(objects\[(\d+)\]\.walkX, objects\[\2\]\.walkY, (.+)\);$")
 GO = re.compile(r"engine\.goToRoom\((\d+), (.+)\);$")
+# The sounds, and the steps of an animation: from which side they come, and how loud. What sounds under the feet of the
+# player is in map 6.
+SOUND = re.compile(r"SND_Reproducir\(2, -1, (.+), 1, 0, ([^,]+), 0\.0f, 0\.0f, 0\.0f, ([^,]+), \3, 0, 0, 1\);")
+STEP = re.compile(r"SND_ReproducirPasoAni\((.+), 0, ([^,]+), 0\.0f\);")
+UNDER_THE_PLAYER = "mapValue(6, gameEngine.Sprite.camAct.x, gameEngine.Sprite.camAct.y)"
 RANDOM = re.compile(r"randomNumber\(\) % (\d+)")
 NEXT_FRAME = ["(*sceneAnimate)();", "(*sceneDraw)(0, 1);", "engine.updateScreen();"]
 LOOPS = ("while", "for", "do", "switch")
@@ -1472,6 +1477,10 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
             VERB_NAMES[int(found.group(1))]), code_part)
         # The functions of the engine are methods of the same object, and its callbacks are called by name.
         code_part = re.sub(r"\(\*(\w+)\)\(", r"\1(", code_part.replace("engine.", ""))
+        code_part = SOUND.sub(lambda found: "playSound(%s, %s%s);" % (
+            found.group(1), found.group(2), "" if found.group(3) == "1.0f" else ", " + found.group(3)), code_part)
+        code_part = STEP.sub(lambda found: "playStep(%s%s);" % (
+            found.group(2), "" if found.group(1) == UNDER_THE_PLAYER else ", " + found.group(1)), code_part)
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
     return drop_unused(lines)
 

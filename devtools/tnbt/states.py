@@ -57,10 +57,7 @@ Run = collections.namedtuple("Run", "pieces sounds after turns others chance")
 
 
 class Game(compare.Game):
-    """The game of compare.py, that also writes down the steps."""
-
-    def library_SND_ReproducirPasoAni(self):
-        self.note("sound", "step")
+    """The game of compare.py, where nobody opens the mouth."""
 
     # The mouth stays shut: what is left is the first of the frames where somebody talks.
     def on_mouthFrame(self):
@@ -394,10 +391,14 @@ def span(first, last):
 
 def name_sound(text):
     """What a line of the diary plays: "sound 50 (D04_Door.wav)"."""
-    match = re.match(r"SND_Reproducir\((\d+), -?\d+, (\d+), .*?\);(?: // (.*))?$", text)
+    if text.startswith("playStep"):
+        return "step"
+    match = re.match(r"(?:SND_Reproducir\((\d+), -?\d+|playSound\(?), *(\d+), .*?\);(?: // (.*))?$",
+                     text.replace("playSound(", "playSound(, "))
     if not match:
         return text
     kind, number, name = match.groups()
+    kind = kind or "2"
     return "%s %s%s" % ({"1": "music", "2": "sound"}.get(kind, "background"), number, " (%s)" % name if name else "")
 
 

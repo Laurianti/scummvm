@@ -190,7 +190,8 @@ Everything else is left as `lift.py` wrote it.
 | `(*wait)(160, 0);`                                                  | `wait(160);`                  |
 | `chapter.addItem(5);`                                               | `addItem(kKey);`              |
 | `takeItem(5, 1, 101, 4, 0, 3, 0, 0, 0);`, `showItem(5, 101, 4, 0, 0, 500);` | `takeItem(kKey, 4, 0);`, `showItem(kKey, 4, 0);` |
-| `SND_Reproducir(2, -1, 45, ...);`                                   | the same, with the name of the sound as a comment |
+| `SND_Reproducir(2, -1, 45, 1, 0, 0.3f, ...);`                       | `playSound(45, 0.3f);`, with the name of the sound as a comment |
+| `SND_ReproducirPasoAni(..., 0, 0.3f, 0.0f);`                        | `playStep(0.3f);`             |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                      | `_state.A01_incid[6]`         |
 | `engine.updateScreen()`, `(*sceneDraw)(0, 1)`                       | `updateScreen()`, `sceneDraw(0, 1)` |
@@ -207,13 +208,25 @@ Everything else is left as `lift.py` wrote it.
   uses another one it comes after the object, `walkTo(objects[kLamp101], 5)`.
 - `changeZone(4, 0)` turns a walking zone into another one, or into 0, where the player cannot walk.
   `changeObject` does the same with the hotspots.
+- The second number of `playSound` and the first one of `playStep` are the place of the sound, from 0
+  on the left to 1 on the right. `playSound(45, 0.3f, 0.8f)` has a volume too, when it is not 1.
+  `playStep` is a step on the ground where the player is, `playStep(0.3f, 2)` one on ground 2. The
+  sounds that keep a channel are left as they are.
 - The names of the items are the ones of `tables/items.txt`, and the saved variables are the
   fields of `tables/state.cpp`.
 
-In the Runaway 3 code the closest calls are `say(row, variant)`, `enter(room, position, facing)`
-for `goToRoom`, `walkTo(x, y, facing)`, `take(item, speech)` and `showItem(item, speech)` for
-`takeItem` and `showItem`, `removeItem(item)`, `playMovie("DATAVB06.000")` for the videos, and
-`choose(options)` for the menus of `tables/choices.txt`.
+In the Runaway 3 code the closest calls are:
+
+| In these files                             | In the Runaway 3 code                                     |
+|--------------------------------------------|-----------------------------------------------------------|
+| `say(2, 0)`                                | `say(row, variant)`                                       |
+| `goToRoom(kRoom102, 1)`                    | `enter(room, position, facing)`                           |
+| `walkTo(630, 890, 3)`                      | `walkTo(x, y, facing)`                                    |
+| `playSound(45, 0.3f)`, `playStep(0.3f)`    | `playEffect(sample)`, `playFootstep()`                    |
+| `videos.openVideo(videoSlot, "DATAV\\VA02.000")` | `playMovie("DATAVB06.000")`                         |
+| `takeItem(kKey, 4, 0)`, `showItem(kKey, 4, 0)` | `take(item, speech)`, `showItem(item, speech)`        |
+| `removeItem(kKey)`                         | `removeItem(item)`                                        |
+| the menus of `tables/choices.txt`          | `choose(options)`                                         |
 
 ## The tables
 
@@ -446,7 +459,7 @@ scene_A01.cpp:140 lookLamp101
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3275 of the 3294 functions of the scenes do what the original does, and
-none does something else. The 19 left do not run here: `-v` tells why. 34,015 of the 36,017
+none does something else. The 19 left do not run here: `-v` tells why. 34,019 of the 36,017
 statements have run, and the 4,502 actions of the third step have the same results.
 
 ### What it does not see

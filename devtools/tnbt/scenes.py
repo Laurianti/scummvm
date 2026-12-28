@@ -479,6 +479,21 @@ def walk(node):
             yield from walk(one)
 
 
+# What the shorter calls of the scene files stand for in the original. The names in capitals are the arguments.
+SHORT_CALLS = {
+    "playSound": "SND_Reproducir(2, -1, NUMBER, 1, 0, SIDE, 0.0f, 0.0f, 0.0f, VOLUME, VOLUME, 0, 0, 1);",
+    "playStep": "SND_ReproducirPasoAni(GROUND, 0, SIDE, 0.0f);"}
+
+
+def replace_names(node, values):
+    """The same statements with something else in the place of some names."""
+    if isinstance(node, tuple):
+        if node[:1] == ("name",) and node[1] in values:
+            return values[node[1]]
+        return tuple(replace_names(one, values) for one in node)
+    return [replace_names(one, values) for one in node] if isinstance(node, list) else node
+
+
 class Writer:
     """Writes a function of a scene file in Python.
 
@@ -578,7 +593,9 @@ class Writer:
             self.jump(*node)
             return
         self.add("AT(%d)" % line)
-        if kind == "do it":
+        if kind == "do it" and node[1][0] == "call" and node[1][1][0] == "name" and node[1][1][1] in SHORT_CALLS:
+            self.short_call(node[1][1][1], node[1][2])
+        elif kind == "do it":
             if last and node[1][:2] == ("call", ("name", "say")) and not self.scenes.waits(
                     self.method.address, self.line_of(node[1][2])):
                 node = "do it", ("call", ("name", "startLine"), node[1][2])
@@ -606,6 +623,17 @@ class Writer:
             self.switch(node[1], node[2])
         else:
             raise NotUnderstood("a %s" % kind)
+
+    def short_call(self, name, nodes):
+        """Write what a shorter call stands for."""
+        parse = lambda text: Parser(self.method._replace(text=text))
+        if name == "playSound":
+            values = {"NUMBER": nodes[0], "SIDE": nodes[1], "VOLUME": (nodes[2:] or [("number", "1.0f")])[0]}
+        else:
+            values = {"SIDE": nodes[0], "GROUND": (nodes[1:] or [parse(tables.UNDER_THE_PLAYER).expression()])[0]}
+        line = self.line
+        for _, _, statement in replace_names(parse(SHORT_CALLS[name]).body(), values):
+            self.statement(line, statement, False)
 
     def declare(self, type_name, names):
         for name, value, count, pointer in names:
