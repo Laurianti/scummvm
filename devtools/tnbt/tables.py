@@ -314,9 +314,31 @@ def identifier(name):
     return "k" + "".join(word.capitalize() for word in words) if words else "kNoName"
 
 
+def item_frames(functions):
+    """Return {(chapter, item): (picture, first frame, last frame, icon)} from the calls of chapter.setItem.
+
+    Each chapter sets its items when it starts. The frames are the ones of the close-up of the
+    item in the video of the items of the chapter (VA00.000, VB00.000...).
+    """
+    frames = {}
+    # The code of a chapter starts at the function that the log calls X00_Initialize_Chapter_NN.
+    starts = sorted((int(function.address, 16), int(match.group(1))) for function in functions
+                    for match in [re.match(r"[A-F]00_Initialize_Chapter_(\d+)", function.name)] if match)
+    for function in functions:
+        before = [chapter for address, chapter in starts if address <= int(function.address, 16)]
+        chapter = before[-1] if before else 1
+        for _, text in function.statements():
+            call = arguments(text, "chapter.setItem")
+            if call and len(call) == 5 and all(number(part) is not None for part in call):
+                values = [number(part) for part in call]
+                frames[(chapter, values[0])] = tuple(values[1:])
+    return frames
+
+
 def print_items(functions, out, game):
     """The inventory items of every chapter, and where the player gets and loses them."""
     texts = files.load_texts(game)
+    frames = item_frames(functions)
     for chapter in range(1, 7):
         items = {}
         for identifier_, (text, _, _) in texts.items():
@@ -324,9 +346,13 @@ def print_items(functions, out, game):
                 items[identifier_ % 1000 // 10] = text
         if not items:
             continue
-        out.write("// Chapter %d\nenum Item%d {\n" % (chapter, chapter))
+        video = "V%c00.000" % (ord("A") + chapter - 1)
+        out.write("// Chapter %d. The close-ups are frames of %s.\nenum Item%d {\n" % (chapter, video, chapter))
         for item, name in sorted(items.items()):
-            out.write("\t%s = %d, // %s\n" % (identifier(name), item, name))
+            shown = ""
+            if (chapter, item) in frames:
+                shown = ": picture %d, close-up in frames %d-%d, icon %d" % frames[(chapter, item)]
+            out.write("\t%s = %d, // %s%s\n" % (identifier(name), item, name, shown))
         out.write("};\n\n")
     for function in functions:
         for conditions, text in function.statements():
@@ -744,7 +770,8 @@ def print_check(functions, out, game):
 
     An animation must be an animation chunk and an alpha layer a DDS chunk; a room, a line, an
     item, a sound and a video that a scene names must exist; a frame must be one of the frames
-    of its animation; a point where the player is sent or placed must be in a walking zone.
+    of its animation; a point where the player is sent or placed must be in a walking zone; the
+    close-up of an item must be inside the video of the items.
     """
     texts = files.load_texts(game)
     rooms = {room["id"] for room in files.load_rooms(game)}
@@ -875,6 +902,26 @@ def print_check(functions, out, game):
                     good = good or (0 <= slot < len(banks[chapter]) and banks[chapter][slot][0] != "null.wav")
                 archives = " or ".join("RESOURCE.S%02d" % chapter for chapter in chapters)
                 expect("sound", good, function, "slot %d of %s is empty" % (slot, archives))
+    # The close-up of an item must be inside a video of the items of its chapter: the ones that
+    # the original opens in slot 0. An item without a close-up has frames 0-0.
+    videos = collections.defaultdict(dict)
+    for function in functions:
+        for _, text in function.statements():
+            match = re.search(r'openVideo\(0, "DATAV\\\\(V([A-F])\d\d\.000)"', text)
+            path = files.game_file(game, "Datav", match.group(1)) if match else ""
+            if os.path.exists(path):
+                with open(path, "rb") as opened:
+                    length = struct.unpack_from("<I", opened.read(12), 8)[0]
+                videos[ord(match.group(2)) - ord("A") + 1][match.group(1)] = length
+    for (chapter, item), (_, first, last, _) in sorted(item_frames(functions).items()):
+        if not first and not last:
+            continue
+        counts["close-up"] += 1
+        # The frames of a video are counted from 1.
+        if not any(1 <= first <= last <= length for length in videos[chapter].values()):
+            have = ", ".join("%s has %d" % pair for pair in sorted(videos[chapter].items()))
+            problems.append("%-10s chapter %d item %d: frames %d-%d, but %s" % (
+                "close-up", chapter, item, first, last, have or "the chapter has no video of the items"))
     for kind in sorted(counts):
         wrong = sum(1 for problem in problems if problem.startswith(kind))
         out.write("%-10s %5d checked, %d do not match\n" % (kind, counts[kind], wrong))
@@ -1352,6 +1399,7 @@ def main():
     parser.add_argument("-o", "--output", help="a file, or a folder for all and for skeleton")
     args = parser.parse_args()
 
+    files.check_game(args.game)
     functions = read_drafts(args.drafts)
     if args.table == "all":
         folder = args.output or "tables"

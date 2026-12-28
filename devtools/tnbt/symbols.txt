@@ -99,7 +99,7 @@ A1D7D2 saveFile       # writes the saved variables as XML
 418550 chosenOption
 
 # --- inventory
-401660 setItem        # (item, picture, ...)
+401660 setItem        # (item, picture, first frame, last frame, icon): the close-up of the item in the video of the items
 
 # --- the character
 406970 placePlayer    # (x, y, direction, pose, zone): the log calls it "PosicionarSprite"
