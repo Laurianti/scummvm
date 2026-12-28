@@ -60,7 +60,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | know what the player can do in a room          | `python files.py rooms`: every object, where the player stands to use it, what each verb and each item runs; `tables/tests.txt` for the lines |
 | see an animation, the player or the hotspots   | `python files.py sheets RESOURCE.A01 RESOURCE.SP1` for all the frames, `frame RESOURCE.A01 8 0` and `sprite RESOURCE.SP1 1 0 1` for one, `picture 101` for the hotspots |
 | find where a line is said                      | `tables/lines.txt`                                |
-| find the lines that the game never says        | `tables/check.txt` (a wrong number in the original) and `tables/unused.txt` (candidates) |
+| find the lines that the game never says        | `tables/check.txt` (a wrong number or a wrong variable in the original) and `tables/unused.txt` (candidates) |
 | give a name to a flag                          | `tables/flags.txt`: who changes it, who reads it and which goal it closes; `tables/puzzles.dot` for the whole picture |
 | write the inventory                            | `tables/items.txt`: an enum for each chapter, the frames of each close-up, where items come and go; `scene_A00.cpp` for what the items do |
 | write a dialogue                               | `tables/choices.txt`: every line to choose, its answer and when it is offered |
@@ -327,13 +327,19 @@ gives to the functions without a player action.
 - every room, line, option, item, sound and video that a scene names must exist;
 - every point where the player is sent or placed must be in a walking zone;
 - the close-up of every item must be inside the video of the items of its chapter;
-- the items of room 510 must have the names that the program gives them.
+- the items of room 510 must have the names that the program gives them;
+- something must change every variable of the story that a scene looks at;
+- every condition on one of these variables must be true for some of the numbers that it can have.
 
-It prints how many it checked of each kind, then what does not match. Today that is 45 out of
-5893, and what does not match is either a mistake of the tools or one of the original. A line
-whose text does not exist is one of the original: the game shows nothing there. When the room
-of such a line is a number from 1 to 6, the check also shows the text of the same group under
-room 100, 200..., which is where the lines of that chapter are.
+It prints how many it checked of each kind, then what does not match: today 66 out of 10,322. Most
+are mistakes of the original:
+
+- A `line` whose text does not exist: the game shows nothing there. When the room of such a line is a
+  number from 1 to 6, the check also shows the text of the same group under room 100, 200..., which
+  is where the lines of that chapter are.
+- A `variable` that nothing changes, or a `condition` that is never true: the scene counts with a
+  variable and looks at another one, or it waits for a number that does not come. What is behind it
+  is never seen.
 
 ## play.py
 
@@ -501,6 +507,15 @@ Do not write these as they are:
 - **Rooms 206 and 516 can change a zone or an object by chance.** `showObjectsOfRoom206` and
   `showObjectsOfRoom516` count more changes than they list, and the others are what is left on the
   stack. The scene files and `play.py` only have the ones that are listed.
+- **The player runs out of words.** After a few times there is no line left for the KITCHEN KNIVES of
+  room 406: the function counts to 3 and waits for 4. For the BALE OF HAY of room 505 it counts with
+  `E05_incid[14]` and looks at `E05_incid[19]`. The BAG of room 517 has the same counter as the boxes
+  around it, `E17_incid[20]`. To find more of them, look for `// nothing` in `played/rooms`.
+- **Two items have the same counter.** The CAVIAR takes its line from `A00_incid[33]`, that nothing
+  changes, and counts with `A00_incid[23]`, the one of the GLASSES.
+- **Some lines are never said.** In room 607 the function of the dialogue counts the pairs of lines
+  from 20 to 29 with `F07_incid[10]`, but takes them from `F08_incid[10]`: it says the first pair
+  five times. The others are in `tables/check.txt`, under `variable` and `condition`.
 - **A line of room 515 is never offered.** `setUpDialogue515` looks for item 23, that is not in that
   inventory: 23 is the number of the name of the PIECE OF APRON, and its item is 8.
 - **A saved game forgets goal 23.** Its variable, `g_1FF0D50`, is not among the ones that are saved.

@@ -40,6 +40,8 @@ DRAFTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 ROLES = {0: "background", 1: "areas", 2: "maps", 3: "routes"}
 VERB_NAMES = {1: "kLook", 2: "kUse", 3: "kTalk", 4: "kGo"}
 FLAG = re.compile(r"\b[A-F]\d\d_(?!Initialize_)\w+(?:\[\d+\])?")
+STORY = re.compile(r"(?<!&)\b[A-F]\d\d_incid\[\d+\]")
+CHANGE = re.compile(r"(%s)(?: ([-+|&]?=) |(\+\+|--))(.*);" % STORY.pattern)
 VIDEO = re.compile(r'openVideo\([^,]+, "DATAV\\\\(\w+\.000)"')
 
 
@@ -539,6 +541,82 @@ def reaches(condition, value):
             ">": value > other, ">=": value >= other}[match.group(2)]
 
 
+def split_outside(text, sign):
+    """Split a condition at a sign, "&&" or "||", but not inside brackets."""
+    parts = [""]
+    for part in text.split(sign):
+        whole = parts[-1].count("(") == parts[-1].count(")")
+        parts = parts + [part] if whole else parts[:-1] + [parts[-1] + sign + part]
+    return [part.strip() for part in parts[1:]]
+
+
+def truth(condition, flag, value):
+    """Return (it can be true, it can be false) for a condition: a variable has this value, the others have any."""
+    for sign, true, false in (("||", any, all), ("&&", all, any)):
+        parts = split_outside(condition, sign)
+        if len(parts) > 1:
+            found = [truth(part, flag, value) for part in parts]
+            return true(one for one, _ in found), false(other for _, other in found)
+    if condition.startswith("!"):
+        return truth(condition[1:], flag, value)[::-1]
+    if condition.startswith("("):
+        return truth(condition[1:-1], flag, value)
+    match = re.fullmatch(re.escape(flag) + r"(?: == (\d+(?: or \d+)*)| [=!<>]+ \d+)?", condition)
+    if not match:
+        return True, True
+    good = str(value) in match.group(1).split(" or ") if match.group(1) else reaches(condition, value)
+    return good, not good
+
+
+class Story:
+    """The values that the variables of the story can have: they start from 0, then the functions change them."""
+
+    def __init__(self, functions):
+        self.changes = collections.defaultdict(list)  # {variable: [(conditions, sign, value)]}
+        self.computed = {}                            # {array: the first index that a computed number can reach}
+        self.known = {}
+        for function in functions:
+            for conditions, text in function.statements():
+                match = CHANGE.match(text)
+                if match:
+                    self.changes[match.group(1)].append((conditions, match.group(2) or match.group(3), match.group(4)))
+                match = re.match(r"(\w+_incid)\[(?:(\d+) \+ )?[a-z].*\] [-+|&]?= ", text)
+                if match:
+                    index = int(match.group(2) or 0)
+                    self.computed[match.group(1)] = min(index, self.computed.get(match.group(1), index))
+
+    def values(self, flag):
+        """Return the values that a variable can have, or None when the functions do not tell them."""
+        if flag not in self.known:
+            self.known[flag] = None
+            name, index = flag[:-1].split("[")
+            if int(index) < self.computed.get(name, int(index) + 1):
+                self.known[flag] = self.follow(flag)
+        return self.known[flag]
+
+    def follow(self, flag):
+        """Start from 0 and make every change whose conditions can be true, until there is no new value."""
+        found, new = {0}, {0}
+        while new:
+            last, new = new, set()
+            for conditions, sign, value in self.changes[flag]:
+                own = [condition for condition in conditions if flag in condition]
+                before = [one for one in last if all(truth(condition, flag, one)[0] for condition in own)]
+                if not before:
+                    continue
+                if sign in ("++", "--"):
+                    new.update((one + (1 if sign == "++" else -1)) & 0xFF for one in before)
+                elif sign == "=" and value.isdigit():
+                    new.add(int(value))
+                elif sign == "=" and STORY.fullmatch(value) and self.values(value):
+                    new |= self.values(value)
+                else:
+                    return None
+            new -= found
+            found |= new
+        return found
+
+
 def print_goals(functions, out, game):
     """The goals of the summary that the game shows to the player: when each one is found and when it is reached.
 
@@ -955,7 +1033,8 @@ def print_check(functions, out, game):
     An animation must be an animation chunk and an alpha layer a DDS chunk; a room, a line, an
     item, a sound and a video that a scene names must exist; a frame must be one of the frames
     of its animation; a point where the player is sent or placed must be in a walking zone; the
-    close-up of an item must be inside the video of the items.
+    close-up of an item must be inside the video of the items. Something must change a variable of the
+    story that a scene looks at, and a condition on it must be true at some time.
     """
     texts = files.load_texts(game)
     rooms = {room["id"]: room for room in files.load_rooms(game)}
@@ -1094,6 +1173,24 @@ def print_check(functions, out, game):
                 if not 1 <= first <= last <= length:
                     problems.append("%-10s room %d item %d: frames %d-%d, but %s has %d" % (
                         "close-up", inventory, item, first, last, item_video(inventory), length))
+    # Where these do not match, the original counts with a variable and looks at another one, or waits for a wrong
+    # number: there is something that the player never sees.
+    story = Story(functions)
+    for function in functions:
+        seen = set()
+        for conditions, text in function.statements() if function.scene else ():
+            change = CHANGE.match(text)
+            for flag in STORY.findall(" ".join(conditions + [text[change.end(1):] if change else text])):
+                if flag not in seen:
+                    seen.add(flag)
+                    expect("variable", story.values(flag) != {0}, function, "nothing changes %s" % flag)
+            for condition in conditions:
+                for flag in STORY.findall(condition):
+                    values = story.values(flag)
+                    if values and values != {0} and condition not in seen:
+                        seen.add(condition)
+                        expect("condition", any(truth(condition, flag, value)[0] for value in values), function,
+                               "%s, but it can only be %s" % (condition, ", ".join(map(str, sorted(values)))))
     # The program names the items of the second inventory of chapter 5: files.py has a copy of that list.
     for function in functions:
         for conditions, text in function.statements() if function.name == "nameItemsOf510" else ():
