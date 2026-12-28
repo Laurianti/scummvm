@@ -1181,7 +1181,7 @@ def action_name(note):
     return camel({"talk": "talk to", "go": "go to"}.get(verb, verb) + " " + thing)
 
 
-def method_names(functions, installed, number):
+def method_names(functions, installed, number, numbered=None):
     """Return {address: name} for the functions of a scene, and the addresses that say a line of another character.
 
     An action of the player gives its name to its function; the functions that the scene installs
@@ -1216,6 +1216,10 @@ def method_names(functions, installed, number):
             name = callbacks.get(purpose, "room%%d_%s" % purpose) % number
         elif not purpose and called & loaders:
             name = "enterRoom%d" % number
+        elif function.address in (numbered or {}).values():
+            # Installed with a number that no object of the room uses.
+            slot = min(slot for slot, address in numbered.items() if address == function.address)
+            name = "room%dFunction%d" % (number, slot)
         elif purpose == "loads the room":
             name = "loadRoom%d" % number
         elif purpose == "installs the functions of the scene":
@@ -1248,6 +1252,23 @@ def method_names(functions, installed, number):
             name = "room%d_%s" % (number, function.address)
         used[name] += 1
         names[function.address] = name if used[name] == 1 else "%s_%s" % (name, function.address)
+    # A function that still has no name, and that only one named function uses, is its helper.
+    users = collections.defaultdict(set)
+    for function in functions:
+        if role(function, installed) == "installs the functions of the scene":
+            continue
+        for _, text in function.body:
+            for found in re.findall(r"\bsub_([0-9A-F]{6})\b", text):
+                if found in names and found != function.address:
+                    users[found].add(function.address)
+    helpers = collections.Counter()
+    for function in functions:
+        nameless = names[function.address].endswith(function.address)
+        if nameless and len(users[function.address]) == 1:
+            user = names[next(iter(users[function.address]))]
+            if not user.endswith(tuple(names)) and "Helper" not in user:
+                helpers[user] += 1
+                names[function.address] = "%sHelper%d" % (user, helpers[user])
     return names, others
 
 
@@ -1270,7 +1291,7 @@ def name_methods(functions, game, drafts):
         # Scenes that share their first room take the next one, so that the names stay different.
         first = ([number_ for number_ in numbers if number_ not in taken] + numbers + [0])[0]
         taken.add(first)
-        names, others = method_names(scene_functions, named, first)
+        names, others = method_names(scene_functions, named, first, numbered)
         for function in scene_functions:
             function.method = names[function.address]
         scenes[scene] = (scene_functions, numbers, first, names, others, numbered)
@@ -1464,7 +1485,7 @@ def print_needs(functions, out, game):
         out.write("    %s\n\n" % ", ".join("%s (%d)" % pair for pair in calls.most_common()))
 
 
-def print_unreached(functions, out, game):
+def print_unreached(functions, out, game, drafts=DRAFTS):
     """The functions of the scenes that nothing calls, installs or points to: likely left over.
 
     Before writing one of these, look for its address in the drafts: a table of pointers that
@@ -1472,13 +1493,18 @@ def print_unreached(functions, out, game):
     """
     referred = set()
     for function in functions:
-        for _, text in function.statements():
+        for _, text in function.body:
             referred.update(found for found in re.findall(r"\bsub_([0-9A-F]{6})\b", text) if found != function.address)
+    installed = {}
     for function in functions:
+        if function.scene and function.scene not in installed:
+            numbered, named = read_installed(os.path.join(drafts, "scene_%s.cpp" % function.scene))
+            installed[function.scene] = set(numbered.values()) | set(named.values())
         if function.scene and not function.notes and function.address not in referred:
-            # The functions that a scene installs are named after what they are installed for.
-            if function.method.endswith(function.address) or not function.method:
-                out.write("%-12s %s  %4d lines\n" % (function.scene, function.address, len(function.body)))
+            # The first function of a scene is the one that the engine calls to enter it.
+            enters = function.method.startswith("enterRoom") or not function.name.startswith("sub_")
+            if function.address not in installed[function.scene] and not enters:
+                out.write("%-12s %s  %4d lines\n" % (function.scene, function.label(), len(function.body)))
 
 
 def print_tests(functions, out, game, drafts=DRAFTS):
@@ -1575,7 +1601,7 @@ TABLES = collections.OrderedDict([
     ("tests", print_tests),
     ("interface", print_interface),
 ])
-NEED_DRAFTS = (print_state, print_tests, print_calls)
+NEED_DRAFTS = (print_state, print_tests, print_calls, print_unreached)
 
 
 def run(table, functions, out, args):
