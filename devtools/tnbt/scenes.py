@@ -496,6 +496,11 @@ SHORT_CALLS = {
             videos.closeVideo(videoSlot);
         }
         videoPlaying = 0;""",
+    "sayChosenLine": "say(texts.chosenOption()->room, texts.chosenOption()->group, texts.chosenOption()->index);",
+    "sayAnswer": """
+        if (texts.chosenOption()->answerGroup || texts.chosenOption()->answerIndex) {
+            say(texts.chosenOption()->answerRoom, texts.chosenOption()->answerGroup, texts.chosenOption()->answerIndex);
+        }""",
     "animate": """
         ANIMATION.SetFrame(BEFORE);
         do {
@@ -508,6 +513,43 @@ SHORT_CALLS = {
             sceneDraw(0, 0);
             updateScreen();
         } while ((int16)ANIMATION.iFotogramaActual != LAST);"""}
+
+
+# The ones that give a result. WAIT is the function of the room that goes on until the player has chosen.
+SHORT_FUNCTIONS = {
+    "choose": """
+        texts.prepareChoices();
+        if (rowCount <= 1) {
+            chosenRow = 0;
+            return 1;
+        }
+        input.enableInput();
+        previousRow = 255;
+        choiceMade = 0;
+        gameEngine.Sprite.bPintarTextoSprite = 0;
+        gameEngine.textControl.bPintarTextoPerso = 0;
+        WAIT();
+        event = texts.chosenOption()->event;
+        eventDelay = texts.chosenOption()->delay;
+        input.disableInput();
+        if (escapePressed) {
+            escapePressed = 0;
+            return 0;
+        }
+        return 1;""",
+    "nextMenu": """
+        if (texts.chosenOption()->onlyOnce == 1) {
+            texts.chosenOption()->visible = 0;
+        }
+        if (rowCount == 1 && currentMenu == texts.chosenOption()->nextMenu) {
+            texts.chosenOption()->visible = 0;
+            currentMenu = 0;
+        } else if (texts.chosenOption()->nextMenu == 255) {
+            return 0;
+        } else {
+            currentMenu = texts.chosenOption()->nextMenu;
+        }
+        return 1;"""}
 
 
 def replace_names(node, values):
@@ -660,6 +702,8 @@ class Writer:
             values = dict(zip(("MENU", "OPTION", "SHOWN", "NEXT", "ROW", "LINE", "OTHER_ROW", "OTHER_LINE", "ONCE",
                                "SILENT", "DELAY", "EVENT"), nodes))
             values.update(ROOM=room, OTHER_ROOM=usual[0] if nodes[6:8] == usual[:2] else room)
+        elif name in ("sayChosenLine", "sayAnswer"):
+            values = {}
         elif name == "playMovie":
             values = {"FILE": ("string", '"DATAV\\\\%s' % nodes[0][1][1:]),
                       "FOLLOWER": (nodes[1:] or [("number", "0")])[0]}
@@ -1091,6 +1135,8 @@ class Writer:
                 return "%s(%s)" % (name.lower(), ", ".join(text for text, _ in values)), values[0][1]
             if name in ("pow", "acos", "sqrt"):
                 return "%s(%s)" % (name.upper(), ", ".join(self.value(node)[0] for node in nodes)), DOUBLE
+            if name in SHORT_FUNCTIONS and name not in self.scenes.helpers:
+                return "CALL(%d, 0, )" % self.scenes.short_function(name, self.method.address), INT
             shorter = getattr(self, "call_" + name, None)
             text = shorter and shorter(nodes)
             if text:
@@ -1223,7 +1269,7 @@ class Scenes:
         self.libraries = collections.defaultdict(list)
         for address, imported in self.program.imports.items():
             self.libraries[imported.name].append((address, imported))
-        self.methods, self.named, self.constants = {}, {}, {}
+        self.methods, self.named, self.constants = {}, {}, {"": {}}
         self.helpers = {}           # the functions that are not in the original, by name
         # The names of the variables of the story: a folder with only some scene files can do without them.
         game.name_flags(os.path.join(folder, tables.FLAGS))
@@ -1238,6 +1284,8 @@ class Scenes:
         # The drafts tell the room of each function, and which animation is behind the name "animation12".
         self.rooms, self.objects, self.groups = {}, {}, []
         self.timers = {}            # {function: the timer that its animations of the player wait for}
+        self.waits = {}             # {function, or room: what waits there until the player chooses a line}
+        self.short = {}             # {(name, what waits): address}, see short_function()
         self.ways = collections.defaultdict(list)               # {function: how it says its lines}
         self.voices = collections.defaultdict(collections.Counter)      # {(room, speaker): how it says its lines}
         scenes = tables.name_methods(tables.read_drafts(drafts), drafts)
@@ -1253,6 +1301,10 @@ class Scenes:
                 found = re.search(r"if \((sceneTimers)\[(\d)\] == 2\)", "\n".join(text for _, text in function.body))
                 if found:
                     self.timers[address] = "index", ("name", found.group(1)), ("number", found.group(2))
+                found = re.search(r"\.bPintarTextoPerso = 0;\n(sub_\w+)\(\);\nevent = ", function.text())
+                if found:
+                    self.waits[address] = found.group(1)
+                    self.waits.setdefault(function.room, found.group(1))
                 for starter, line, wait in tables.spoken_lines(function.body, speech):
                     self.ways[address].append((starter, line, wait))
                     if all(number.isdigit() for number in line):
@@ -1280,6 +1332,16 @@ class Scenes:
         near = next(one.address for one in self.methods.values() if one.file == method.file)
         self.rooms[address], self.objects[address] = self.rooms[near], self.objects[near]
         self.game.replace(address, Function(self, method._replace(address=address)))
+
+    def short_function(self, name, near):
+        """The address of one of SHORT_FUNCTIONS, for the function at an address."""
+        wait = self.waits.get(near) or self.waits.get(self.rooms[near], "")
+        if (name, wait) not in self.short:
+            address = self.short[name, wait] = self.named[name, wait] = 0x1000 + len(self.named)
+            self.rooms[address], self.objects[address] = self.rooms[near], self.objects[near]
+            text = SHORT_FUNCTIONS[name].replace("WAIT", wait)
+            self.game.replace(address, Function(self, Method(address, name, "int", [], text, "", 0)))
+        return self.short[name, wait]
 
     def imported(self, name, count, structure=None):
         """The function of a library with a name: two classes can have one with the same name."""
@@ -1501,7 +1563,9 @@ class Function:
         writer = Writer(scenes, method)
         self.source = writer.write()
         self.game = scenes.game
-        scope = dict(scenes.scope, AT=self.follower(scenes.trail, scenes.reached[method.file]))
+        # Nobody follows the ones that are not in a file.
+        at = self.follower(scenes.trail, scenes.reached[method.file]) if method.file else lambda line: None
+        scope = dict(scenes.scope, AT=at)
         exec(compile(self.source, "%s: %s" % (method.file, method.name), "exec"), scope)
         self.run, self.compared = scope["run"], scope["COMPARED"]
         self.lines = {int(line) for line in re.findall(r" AT\((\d+)\)", self.source)}     # the ones with a statement

@@ -1821,6 +1821,105 @@ def fold_movies(lines, silent):
     return result
 
 
+def lines_like(text):
+    """Some lines of code for match_lines(): a star is any name."""
+    lines = [line for line in text.split("\n") if line.strip()]
+    return [(len(line) - len(line.lstrip("\t")), re.escape(line.strip()).replace(r"\*", r"\w+")) for line in lines]
+
+
+# The parts of the loop that is in all the dialogues: the player chooses a line, says it and gets the answer; then
+# comes the next menu.
+CHOOSE = lines_like("""
+texts.prepareChoices();
+if (rowCount > 1) {
+	input.enableInput();
+	previousRow = 255;
+	choiceMade = 0;
+	gameEngine.Sprite.bPintarTextoSprite = 0;
+	gameEngine.textControl.bPintarTextoPerso = 0;
+	*();
+	event = texts.chosenOption()->event;
+	eventDelay = texts.chosenOption()->delay;
+	input.disableInput();
+	if (escapePressed) {
+		escapePressed = 0;
+""")
+CHOSEN_LINE = lines_like("""
+int * = texts.chosenOption();
+int * = texts.chosenOption();
+say(texts.chosenOption()->room, *->group, *->index);
+""")
+ANSWER = lines_like("""
+if (texts.chosenOption()->answerGroup || texts.chosenOption()->answerIndex) {
+	int * = texts.chosenOption();
+	int * = texts.chosenOption();
+	say(texts.chosenOption()->answerRoom, *->answerGroup, *->answerIndex);
+}
+""")
+NEXT_MENU = lines_like("""
+if (texts.chosenOption()->onlyOnce == 1) {
+	texts.chosenOption()->visible = 0;
+}
+if (rowCount == 1 && currentMenu == texts.chosenOption()->nextMenu) {
+	texts.chosenOption()->visible = 0;
+	currentMenu = 0;
+} else if (texts.chosenOption()->nextMenu == 255) {
+	* = 1;
+} else {
+	currentMenu = texts.chosenOption()->nextMenu;
+}
+""")
+
+
+def fold_dialogue(lines):
+    """Write the parts of the loop of a dialogue as choose(), sayChosenLine(), sayAnswer() and nextMenu()."""
+    result = list(lines)
+    for index in range(len(result) - 1, -1, -1):
+        depth = result[index][0]
+        if match_lines(result, index, CHOOSE):
+            start = index + len(CHOOSE)
+            end = result.index((depth + 1, "}"), start)
+            if result[end + 1:end + 4] == [(depth, "} else {"), (depth + 1, "chosenRow = 0;"), (depth, "}")]:
+                # What is said when the player leaves with Escape.
+                leaving = [(level - 1, text) for level, text in result[start:end]]
+                result[index:end + 4] = [(depth, "if (!choose()) {")] + leaving + [(depth, "}")]
+        elif match_lines(result, index, CHOSEN_LINE):
+            result[index:index + len(CHOSEN_LINE)] = [(depth, "sayChosenLine();")]
+        elif match_lines(result, index, ANSWER):
+            result[index:index + len(ANSWER)] = [(depth, "sayAnswer();")]
+        elif match_lines(result, index, NEXT_MENU):
+            after = index + len(NEXT_MENU)
+            over = next(text.split(" ")[0] for _, text in result[index:after] if text.endswith(" = 1;"))
+            start = (depth - 1, "%s = 0;" % over)
+            uses = sum(over in text for _, text in result if not re.match(r"\w+ local_", text))
+            if uses == 3 and start in result and result[after:after + 1] == [(depth - 1, "} while (!%s);" % over)]:
+                result[index:after + 1] = [(depth - 1, "} while (nextMenu());")]
+                result.remove(start)
+            else:
+                result[index:after] = [(depth, "if (!nextMenu()) {"), (depth + 1, "%s = 1;" % over), (depth, "}")]
+    return result
+
+
+def tell_choices(lines, chosen, texts):
+    """Write next to each case of a dialogue the words that the player has chosen."""
+    result, menu, menus, choices = [], 0, None, None
+    for depth, text in lines:
+        case = re.fullmatch(r"case (\d+):", text)
+        if text == "switch (currentMenu) {":
+            menus = depth
+        elif text == "switch (optionOfRow[chosenRow]) {":
+            choices = depth
+        elif depth == menus and case:
+            menu = int(case.group(1))
+        elif depth == choices and case and (menu, int(case.group(1))) in chosen:
+            words = texts.get(files.text_id(*chosen[menu, int(case.group(1))]))
+            text += ' // "%s"' % words[0] if words else ""
+        elif text == "}":
+            menus, choices = menus if depth != menus else None, choices if depth != choices else None
+        result.append((depth, text))
+    return result
+
+
 def read_loop(lines, index):
     """The loop where the player shows some frames of an animation, that starts with its first frame.
 
@@ -1990,7 +2089,7 @@ def translate(body, room, texts, names=None, speech=None, sounds=None, objects=N
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
     waits = dict(WAITS, **{names.get(address, address): who for address, who in speech.items()})
     lines = fold_waits(fold_next_lines(fold_waits(lines, waits), counters), waits, True)
-    return drop_unused(fold_animations(fold_movies(lines, silent)))
+    return drop_unused(fold_animations(fold_movies(fold_dialogue(lines), silent)))
 
 
 def camel(words):
@@ -2615,7 +2714,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     silent = {function.method for function in functions if [text for _, text in function.body] == ["return 0;"]
               and re.search(r"playVideo\(\w+, &sub_%s," % function.address, everything)}
     counters = find_counters(functions)
-    named = name_flags(functions, texts)
+    named, chosen = name_flags(functions, texts), chosen_lines(functions)
     with open(os.path.join(folder, FLAGS), "w", encoding="utf-8", newline="\n") as out:
         write_flags(out, functions, named)
     for scene, parts in scenes.items():
@@ -2649,6 +2748,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                 spots = spot_names(rooms.get(function.room), texts)
                 lines = translate(function.body, function.room, texts, everywhere, speech, sounds, parts.objects,
                                   spots, reached, silent, counters)
+                lines = tell_choices(lines, chosen.get(function.address, {}), texts)
                 write_function(out, function, parts.names[function.address], lines, alike.get(function.address, 1))
             for number_, installed in parts.installed.items():
                 data = rooms.get(number_)

@@ -230,6 +230,7 @@ Everything else is left as `lift.py` wrote it.
 | `animation12.SetFrame(0);`, then a loop that shows one more frame every time that a timer ends, until 18 | `animate(12, 1, 18);` |
 | `videos.openVideo(videoSlot, "DATAV\\VA02.000")`, with what plays it and closes it | `playMovie("VA02.000");` |
 | `texts.setOption(0, 1, 1, 2, 101, 92, 3, 101, 93, 3, 1, 0, 0, 0);`  | `setOption(0, 1, 1, 2, 92, 3, 93, 3);` |
+| the 40 lines of the loop of a dialogue, that are the same in every room | `do {` `if (!choose()) break;` `sayChosenLine();` `sayAnswer();` `} while (nextMenu());` |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                      | `_state.flags[kSeenLamp101]`  |
 | `A01_ucLampState`, another variable of the saved games              | `_state.A01_ucLampState`      |
@@ -268,6 +269,10 @@ Everything else is left as `lift.py` wrote it.
   it can be seen (1), and menu 2 comes after it; 255 would end the dialogue. The player says
   `say(92, 3)` and gets the answer `say(93, 3)`: without an answer the last two numbers are not there.
   When four more come after them, they are the last ones of `struct Option` in `symbols.txt`.
+- `choose()` shows the lines of the menu and waits until the player has chosen one; it is false when
+  the player leaves with Escape. `sayChosenLine()` says it and `sayAnswer()` answers. `nextMenu()`
+  goes on to the menu that comes next, and is false at the end of the dialogue. What only happens
+  with some lines is in a function of the room, that has the words of the player next to each `case`.
 - The names of the items are the ones of `tables/items.txt`, and the saved variables are the
   fields of `tables/state.cpp`.
 
@@ -284,7 +289,8 @@ In the Runaway 3 code the closest calls are:
 | `playMovie("VA02.000")`                    | `playMovie("DATAVB06.000")`                               |
 | `takeItem(kKey, 4, 0)`, `showItem(kKey, 4, 0)` | `take(item, speech)`, `showItem(item, speech)`        |
 | `removeItem(kKey)`                         | `removeItem(item)`                                        |
-| `setOption(0, 1, 1, 2, 92, 3)`, for each line of a menu | `choose(options)`, where each one is a `Choice(row, variant)` |
+| `setOption(0, 1, 1, 2, 92, 3)`, for each line of a menu | `options.push_back({row, variant})`       |
+| `if (!choose())`                           | `if (choose(options) < 0)`                                |
 
 ## The tables
 
@@ -530,7 +536,7 @@ scene_A01.cpp:140 lookLamp101
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3232 of the 3249 functions of the scenes do what the original does, and
-none does something else. The 17 left do not run here: `-v` tells why. 31,755 of the 33,596
+none does something else. The 17 left do not run here: `-v` tells why. 31,177 of the 32,942
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see
