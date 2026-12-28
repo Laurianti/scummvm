@@ -309,6 +309,57 @@ def print_exits(functions, out, game):
             out.write("%-8s %-44s -> %s%s\n" % (function.scene or "", function.label()[:44], where, join(conditions)))
 
 
+def actions_behind(functions):
+    """Return {address: [what the player does]}: the actions that end up in a function, also through others."""
+    callers = collections.defaultdict(set)
+    for function in functions:
+        for _, text in function.body:
+            for address in re.findall(r"\bsub_([0-9A-F]{6})\(", text):
+                callers[address].add(function)
+    found = {}
+    for function in functions:
+        seen, work, actions = {function.address}, [function], []
+        while work:
+            one = work.pop(0)
+            if one.notes:
+                actions += [note for note in one.notes if note not in actions]
+            else:
+                work += [caller for caller in callers[one.address] if caller.address not in seen]
+                seen.update(caller.address for caller in callers[one.address])
+        found[function.address] = actions
+    return found
+
+
+def print_map(functions, out, game):
+    """The rooms and the ways from one to another, as a graph for Graphviz: what the player does to get there.
+
+    The ways that do not start from an action of the player are dashed: the story moves on by itself.
+    """
+    behind = actions_behind(functions)
+    ways = collections.OrderedDict()
+    for function in functions:
+        for conditions, text in function.statements() if function.scene else ():
+            call = arguments(text, "engine.goToRoom")
+            # The codes below 1000 are not rooms: 254 is the end, 255 the menu.
+            if call and (number(call[0]) or 0) >= 1000:
+                start = scene_room(function.scene)
+                actions = ways.setdefault((start, number(call[0]) // 10), [])
+                actions += [action for action in behind[function.address] if action not in actions]
+    out.write("digraph rooms {\n\trankdir=LR;\n\tnode [shape=box];\n")
+    rooms = sorted({room for way in ways for room in way})
+    for chapter in sorted({room // 100 for room in rooms}):
+        out.write("\tsubgraph cluster_%d {\n\t\tlabel=\"chapter %d\";\n" % (chapter, chapter))
+        for room in rooms:
+            if room // 100 == chapter:
+                name = files.room_archive(room) if room % 100 else "any room of the chapter"
+                out.write("\t\t%d [label=\"%d\\n%s\"];\n" % (room, room, name))
+        out.write("\t}\n")
+    for (start, end), actions in ways.items():
+        label = "\\n".join(actions[:4] + (["..."] if len(actions) > 4 else [])).replace('"', "'")
+        out.write("\t%d -> %d [label=\"%s\"%s];\n" % (start, end, label, "" if actions else ", style=dashed"))
+    out.write("}\n")
+
+
 def video_functions(functions):
     """Return {address: file} for the functions that play one video."""
     videos = {}
@@ -1976,6 +2027,7 @@ def print_interface(functions, out, game):
 TABLES = collections.OrderedDict([
     ("graphics", print_graphics),
     ("exits", print_exits),
+    ("map", print_map),
     ("videos", print_videos),
     ("sounds", print_sounds),
     ("items", print_items),
@@ -2056,7 +2108,7 @@ def main():
             if table is print_skeleton:
                 print_skeleton(functions, os.path.join(folder, "scenes"), args.game, args.drafts)
                 continue
-            extension = {"state": ".cpp", "api": ".h", "puzzles": ".dot"}.get(name, ".txt")
+            extension = {"state": ".cpp", "api": ".h", "map": ".dot", "puzzles": ".dot"}.get(name, ".txt")
             with open(os.path.join(folder, name + extension), "w", encoding="utf-8", newline="\n") as out:
                 run(table, functions, out, args)
         return

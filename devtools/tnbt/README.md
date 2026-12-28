@@ -8,7 +8,7 @@ disassembly.
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
 | `lift.py`   | the program of the game       | a C++-like draft of every function                  |
-| `tables.py` | the drafts and the data files | one C++ file for each room, and 29 tables           |
+| `tables.py` | the drafts and the data files | one C++ file for each room, and 30 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 
 They only work with The Next BIG Thing.
@@ -42,6 +42,7 @@ and `tables` out of git.
 |------------------------------------------------|---------------------------------------------------|
 | write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
 | follow the story                               | `tables/goals.txt`: the 35 goals of the summary that the game shows to the player, how each one is reached, in the words of the game, and the variables that tell it |
+| see how the rooms are connected                | `tables/map.dot`, a graph for Graphviz: what the player does to go from one to another |
 | know what a room loads                         | `tables/graphics.txt`, then `python files.py animations RESOURCE.A01` for the frames and the place of each animation |
 | know what the player can do in a room          | `python files.py rooms`: every object, where the player stands to use it, what each verb and each item runs; `tables/tests.txt` for the lines |
 | see an animation, the player or the hotspots   | `python files.py sheets RESOURCE.A01 RESOURCE.SP1` for all the frames, `frame RESOURCE.A01 8 0` and `sprite RESOURCE.SP1 1 0 1` for one, `picture 101` for the hotspots |
@@ -224,6 +225,8 @@ The condition holds everything that leads there: the `if`s around, and the ones 
 - `zones`: when a scene changes a walking zone or an object of its room.
 - `moves`: where the player walks and is placed, at which object, and how long the scenes wait.
 - `exits`: where each scene sends the player: the room and the way in.
+- `map`: the same as a graph for Graphviz, with what the player does to go from a room to another.
+  The dashed ways are the ones that the story takes by itself.
 
 **What a scene says and plays**
 
