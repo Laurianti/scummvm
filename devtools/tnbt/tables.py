@@ -2326,7 +2326,9 @@ class Animations:
                         self.names[target] = name
                         used.add(name)
                 elif number(chunk) is None:
-                    self.add_group(function, chunk, target)
+                    group = self.find_group(function, chunk, target)
+                    if group and group not in self.groups:
+                        self.groups.append(group)
         for target, name in list(self.names.items()):
             for offset, field in self.FIELDS.items():
                 self.names["g_%X" % (int(target[2:], 16) + offset)] = "%s.%s" % (name, field)
@@ -2338,7 +2340,7 @@ class Animations:
                     for offset, field in self.FIELDS.items():
                         self.names.setdefault("g_%X" % (place + offset), "%s.%s" % (name, field))
 
-    def add_group(self, function, chunk, target):
+    def find_group(self, function, chunk, target):
         """Work out which animations a loop loads: chunk "local_20 + 19" into "g_1FEE4E0[local_20]"."""
         match = re.fullmatch(r"g_([0-9A-F]+)\[(.+)\]", target)
         if match:
@@ -2348,23 +2350,33 @@ class Animations:
             address, _, offset = target.partition(" + ")
             address, element = int(address[2:], 16), linear(offset)
             if not element or any(factor % self.SIZE for factor in element.values()):
-                return
+                return None
             element = {name: factor // self.SIZE for name, factor in element.items()}
         source = linear(chunk)
         if not source or not element:
-            return
+            return None
         first = source.pop("", 0) - element.get("", 0)
         lowest = highest = element.pop("", 0)
         if source != element:
-            return
+            return None
         for _, text in function.body:
             loop = re.match(r"for \((\w+) = (\d+); \1 (<|<=) (\d+); \1\+\+\) \{", text)
             if loop and loop.group(1) in element:
                 lowest += element[loop.group(1)] * int(loop.group(2))
                 highest += element[loop.group(1)] * (int(loop.group(4)) - (loop.group(3) == "<"))
-        group = (address, first, lowest, highest)
-        if group not in self.groups:
-            self.groups.append(group)
+        return address, first, lowest, highest
+
+    def loads(self, function):
+        """The animations that a function loads, one by one: [(chunk, name, conditions)]."""
+        found = []
+        for chunk, kind, target, conditions in room_loads(function)[1]:
+            if kind == "animation" and number(chunk) is not None:
+                found.append((number(chunk), self.names.get(target, target), conditions))
+            elif kind == "animation" and target.startswith("g_"):
+                address, first, lowest, highest = self.find_group(function, chunk, target)
+                found += [(first + element, self.names["g_%X" % (address + element * self.SIZE)], conditions)
+                          for element in range(lowest, highest + 1)]
+        return found
 
     def element_at(self, address):
         """Return (chunk of the animation, offset inside it) for an address of a group, or None."""
@@ -2421,7 +2433,7 @@ def linear(text):
     """
     parts = collections.Counter()
     for sign, term in re.findall(r"(^| [+-] )([^+-]+?)(?= [+-] |$)", text):
-        match = re.fullmatch(r"([\w.]+(?:\[\d+\])?)(?: \* (\d+))?", term.strip())
+        match = re.fullmatch(r"([\w.]+(?:\[\w+\])?)(?: \* (\d+))?", term.strip())
         if not match:
             return None
         factor = -1 if "-" in sign else 1
@@ -2709,27 +2721,25 @@ def write_actions(out, room, spots, actions, installed, names):
 def write_summary(out, game, scene_functions, objects):
     """Write, as comments, what the scene loads and where it sends the player."""
     for function in scene_functions:
-        archive, loads = room_loads(function)
-        animations = [load for load in loads if load[1] == "animation" and number(load[0]) is not None]
+        archive, animations = room_loads(function)[0], objects.loads(function)
         path = files.game_file(game, "Resource", archive or "")
         if not animations or not os.path.exists(path):
             continue
         chunks = files.read_chunk_table(path)
         out.write("// %s loads these animations from %s:\n" % (function.method, archive))
         with open(path, "rb") as opened:
-            for chunk, _, target, conditions in animations:
+            for chunk, name, conditions in animations:
                 frames = []
-                if number(chunk) < len(chunks):
-                    opened.seek(chunks[number(chunk)][0])
-                    frames = files.read_frames(opened.read(min(chunks[number(chunk)][1], 2 + 14 * 4096))) or []
+                if chunk < len(chunks):
+                    opened.seek(chunks[chunk][0])
+                    frames = files.read_frames(opened.read(min(chunks[chunk][1], 2 + 14 * 4096))) or []
                 drawn = [frame for frame in frames if frame[0] <= frame[1]]
                 where = ""
                 if drawn:
                     where = "%3d frames at %d,%d - %d,%d" % (
                         len(frames), min(f[0] for f in drawn), min(f[2] for f in drawn),
                         max(f[1] for f in drawn), max(f[3] for f in drawn))
-                name = objects.names.get(target, target)
-                out.write("//   chunk %-3s %-26s %s%s\n" % (chunk, name, where, join(conditions)))
+                out.write("//   chunk %-3d %-26s %s%s\n" % (chunk, name, where, join(conditions)))
     exits = []
     for function in scene_functions:
         for _, text in function.statements():
