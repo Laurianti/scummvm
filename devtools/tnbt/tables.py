@@ -1243,10 +1243,12 @@ def name_methods(functions, game, drafts):
     return scenes
 
 
-def write_function(out, function, name, lines):
+def write_function(out, function, name, lines, alike=1):
     """Write a function of a scene as a method of the engine."""
     purpose = "; ".join(function.notes)
     out.write("// %s in the original%s\n" % (function.address, ": " + purpose if purpose else ""))
+    if alike > 2:
+        out.write("// %d functions of the game have this shape: see tables/shapes.txt\n" % alike)
     out.write("%s NextBigThingEngine::%s(%s) {\n" % (function.result, name, function.parameters))
     for depth, text in lines:
         out.write("%s%s\n" % ("\t" * depth if text else "", text))
@@ -1338,6 +1340,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     rooms = {room["id"]: room for room in files.load_rooms(game)}
     os.makedirs(folder, exist_ok=True)
     taken = set()
+    alike, _ = find_shapes(functions)
     for scene, parts in name_methods(functions, game, drafts).items():
         scene_functions, numbers, number_, names, others, numbered = parts
         with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as out:
@@ -1360,7 +1363,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                         sounds[slot] = entry[0]
             for function in scene_functions:
                 lines = translate(function.body, number_, texts, names, others, sounds)
-                write_function(out, function, names[function.address], lines)
+                write_function(out, function, names[function.address], lines, alike.get(function.address, 1))
             for room in numbers:
                 actions = [action for action in room_actions(rooms[room], texts) if action[5] in numbered]
                 if actions:
@@ -1369,6 +1372,59 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     name = name if name not in taken else "%sOfScene%s" % (name, scene.replace("_", ""))
                     taken.add(name)
                     write_actions(out, room, actions, numbered, names, name)
+
+
+def shape(function):
+    """The lines of a function without what changes from a scene to another: numbers, names and texts."""
+    lines = []
+    for _, text in function.body:
+        text = text.split(" // ")[0]
+        text = re.sub(r'L?"(?:[^"\\]|\\.)*"', "S", text)
+        text = re.sub(r"\b(sub_[0-9A-F]{6}|g_[0-9A-F]+|local_[0-9A-F]+|[A-F]\d\d_\w+)\b", "V", text)
+        lines.append(re.sub(r"\b\d+(\.\d+f?)?\b", "N", text))
+    return "\n".join(lines)
+
+
+def find_shapes(functions):
+    """Return {address: how many functions of the scenes have the same shape}, counting itself."""
+    groups = collections.defaultdict(list)
+    for function in functions:
+        if function.scene and len(function.body) > 1:
+            groups[shape(function)].append(function)
+    return {function.address: len(group) for group in groups.values() for function in group}, groups
+
+
+def print_shapes(functions, out, game):
+    """The functions that have the same shape in many scenes: write them once, in the engine.
+
+    Two functions have the same shape when they only differ in numbers, names and texts.
+    """
+    _, groups = find_shapes(functions)
+    for group in sorted(groups.values(), key=lambda members: -len(members)):
+        if len(group) < 3:
+            break
+        scenes = len({function.scene for function in group})
+        out.write("%d functions in %d scenes, %d lines each, like %s %s:\n" % (
+            len(group), scenes, len(group[0].body), group[0].scene, group[0].label()))
+        for _, text in group[0].body[:12]:
+            out.write("    %s\n" % text.split(' // "')[0])
+        if len(group[0].body) > 12:
+            out.write("    ...\n")
+        out.write("\n")
+
+
+def print_needs(functions, out, game):
+    """What each scene needs from the engine: the functions it calls, most used first."""
+    engine = {function.name for function in functions if not function.scene}
+    by_scene = collections.OrderedDict()
+    for function in functions:
+        if function.scene:
+            calls = by_scene.setdefault(function.scene, collections.Counter())
+            for _, text in function.statements():
+                calls.update(name for name in re.findall(r"(\w+)\(", text) if name in engine)
+    for scene, calls in by_scene.items():
+        out.write("scene %s: %d functions of the engine\n" % (scene, len(calls)))
+        out.write("    %s\n\n" % ", ".join("%s (%d)" % pair for pair in calls.most_common()))
 
 
 def print_unreached(functions, out, game):
@@ -1474,6 +1530,8 @@ TABLES = collections.OrderedDict([
     ("strings", print_strings),
     ("calls", print_calls),
     ("unreached", print_unreached),
+    ("shapes", print_shapes),
+    ("needs", print_needs),
     ("check", print_check),
     ("state", print_state),
     ("skeleton", print_skeleton),
