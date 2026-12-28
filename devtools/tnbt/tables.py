@@ -1308,31 +1308,63 @@ def ends_function(body, index):
 
 
 def fold_changes(body):
-    """Write changeMaps, and the list that it gets on the stack, as changeZone(4, 0) and changeObject(2, 0)."""
-    result = []
+    """Write changeMaps, and the list that it gets on the stack, as changeZone(4, 0) and changeObject(2, 0).
+
+    Twice the original counts more changes than it lists, and takes the others from what is left on the
+    stack: a mistake, that becomes a comment.
+    """
+    sets = collections.defaultdict(list)        # {place of a local variable: the values that the function gives it}
+    for _, text in body:
+        match = re.match(r"local_([0-9A-F]+) = ([^;]+);$", text)
+        if match:
+            sets[int(match.group(1), 16)].append(match.group(2))
+    result, folded = [], set()
     for depth, text in body:
         call = re.match(r"engine\.changeMaps\((\w+), &local_([0-9A-F]+)\);$", text)
-        values = []
-        while call and len(values) < len(result):
-            match = re.match(r"local_([0-9A-F]+) = (\d+);$", result[-1 - len(values)][1])
-            if not match or result[-1 - len(values)][0] != depth:
-                break
-            values.append((int(match.group(1), 16), int(match.group(2))))
-        known = dict(reversed(values))
-        count = number(call.group(1)) if call else None
-        if call and count is None:
-            count = known.get(int(call.group(1)[6:], 16), 0)
-        # The list has three bytes for each change: the map, the old value and the new one.
-        places = [int(call.group(2), 16) - offset for offset in range(3 * count)] if count else []
-        own = set(places) | ({int(call.group(1)[6:], 16)} if places and not call.group(1).isdigit() else set())
-        if places and own <= set(known) and {place for place, _ in values[:len(own)]} == own:
-            del result[-len(own):]
-            for first in range(0, 3 * count, 3):
-                kind, old, new = (known[place] for place in places[first:first + 3])
-                result.append((depth, "%s(%d, %d);" % ("changeObject" if kind else "changeZone", old, new)))
-        else:
+        if not call:
             result.append((depth, text))
-    return result
+            continue
+        # What fills the list: the statements just before the call, or the ones before it in the blocks around it
+        # that set a variable once and for all.
+        known, near, level = {}, True, depth
+        for before, other in reversed(result):
+            match = re.match(r"local_([0-9A-F]+) = ([^;]+);$", other)
+            near, level = near and bool(match) and before == depth, min(level, before)
+            if match and before == level and (near or len(sets[int(match.group(1), 16)]) == 1):
+                known.setdefault(int(match.group(1), 16), match.group(2))
+        count, counter = number(call.group(1)), None
+        if count is None:
+            counter = int(call.group(1)[6:], 16)
+            count = number(known.get(counter) or (sets[counter][0] if len(sets[counter]) == 1 else "")) or 0
+        # The list has three bytes for each change: the map, the old value and the new one.
+        first = int(call.group(2), 16)
+        places = [[first - 3 * one - offset for offset in range(3)] for one in range(count)]
+        listed = [one for one in places if set(one) <= set(known) and known[one[0]] in ("0", "1")]
+        if not listed or any(sets.get(one[0]) for one in places if one not in listed):
+            result.append((depth, text))
+            continue
+        note = "" if len(listed) == count else (
+            " // the original counts %d changes here, and lists only %d" % (count, len(listed)))
+        for kind, old, new in listed:
+            change = "changeZone" if known[kind] == "0" else "changeObject"
+            result.append((depth, "%s(%s, %s);%s" % (change, known[old], known[new], note)))
+            folded.update("local_%X" % place for place in (kind, old, new))
+        folded.add(call.group(1))
+    return drop_unread(result, folded)
+
+
+def drop_unread(body, names):
+    """Take out the statements that set some local variables, when nothing reads them any more, and the ones that
+    only keep the place of the stack."""
+    text = "\n".join(one for _, one in body)
+    uses = collections.Counter(re.findall(r"\blocal_[0-9A-F]+\b", text))
+    declared = collections.Counter(name for line in re.findall(r"^(?:int|byte|uint16) local_.*;$", text, re.MULTILINE)
+                                   for name in re.findall(r"local_[0-9A-F]+", line))
+    sets = collections.Counter(re.findall(r"^(local_[0-9A-F]+) = [^;()]+;$", text, re.MULTILINE))
+    unread = {name for name in sets if uses[name] == sets[name] + declared[name]}
+    return [(depth, one) for depth, one in body
+            if not (re.match(r"local_[0-9A-F]+ = [^;()]+;$", one) and one.split(" ")[0] in unread
+                    and (one.split(" ")[0] in names or one.endswith("= esp;")))]
 
 
 def drop_unused(lines):

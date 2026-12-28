@@ -73,6 +73,9 @@ class Game(Machine):
     # How many bytes the functions of Windows and of DirectX take off the stack.
     WINDOWS = {"GetTickCount": 0, "SetRect": 20, "PtInRect": 12, "IntersectRect": 12, "CopyRect": 8, "OffsetRect": 12,
                "D3DXVec2Normalize": 8, "D3DXLoadSurfaceFromFileInMemory": 40}
+    # Rooms 206 and 516 count more changes of the maps than they list, and the original takes the others from what is
+    # left on the stack: {where changeMaps returns to: how many are listed}.
+    SHORT_LISTS = {0x4664C8: 1, 0x4C5D11: 1}
     STEPS = 6           # how many turns of the game a walk takes
     MUSIC = 2000        # how many turns a music lasts
     TIMERS = """timer10ms timer20ms timer30ms timer40ms sceneTimer40ms sceneTimer40ms2 timer70ms playerTimer
@@ -487,9 +490,11 @@ class Game(Machine):
     def on_changeMaps(self):
         """Change walking zones and objects."""
         base, names = self.BASE, self.names
-        for number in range(self.argument(0, 1)):
+        for number in range(self.SHORT_LISTS.get(self.read(self.registers[4])) or self.argument(0, 1)):
             place = self.argument(1) + number * 3 - base
             kind, old, new = self.memory[place:place + 3]
+            if kind > 1:
+                continue
             self.note("zone", "%s(%d, %d);" % ("changeObject" if kind else "changeZone", old, new))
             source, target = ((names["loadedObjects"], names["maps"] + 0x10000) if kind
                               else (names["maps"], names["changedZones"]))
