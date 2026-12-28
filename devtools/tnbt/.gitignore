@@ -1,0 +1,5 @@
+cache/
+out/
+tables/
+*.png
+__pycache__/

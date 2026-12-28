@@ -1,0 +1,158 @@
+# Names for the addresses of the original program: "address name  # note".
+# This file is meant to grow by hand, as the meaning of functions and variables is understood.
+# "name[count*size]" is an array. Names that start with @ are handled by the tool itself.
+# A question mark in the note means that the name is a guess from the code, not checked.
+
+4ED130 @ftol      # float to int: called after the value has been loaded on the FPU stack
+4ECA6C @cookie    # stack check added by the compiler
+4ED460 @chkstk    # stack probe of the functions with a large frame
+
+# --- C library
+4ECB96 operator_new
+4ECB78 operator_delete
+4ECCF9 malloc
+4ECA80 memset
+4ECDC0 memcpy
+4ED63F memcpy_s
+4ECC00 swprintf_s
+4EE65F itow_s
+4EE1E2 fclose
+4EE2E5 fseek
+4EE502 ftell
+4ED9F2 rand_s
+40D290 openFile
+40D330 readFile       # (buffer, size, count, file), like fread
+40CEB0 randomNumber   # rand_s without arguments
+
+# --- log of the developers, it names many things
+40DCC0 logText
+40DCD0 logNumber
+40DCF0 logString
+40DD10 logNumbers
+
+# --- objects
+52CCA0 engine         # the game object: most engine functions are its methods
+1660C60 input         # keys and buttons, *input is 1 when the player can act
+1660CB1 mouse         # gameEngine.ctrlInterface.mouseControl
+1661465 texts         # texts, fonts and dialogue options
+165F80A videos        # Bink videos, by slot
+A1D7D2 saveFile       # writes the saved variables as XML
+1FAA1A9 room          # data of the room, from RESOURCE.TAB
+1F078AB chapter       # chapter number, then the data of the objects of the inventory
+1FAF27F player        # ? the 3D-like sprite of the character that walks
+52CCC2 functions[300*4]  # functions[k] is called for an object and an action, see RESOURCE.TAB
+
+# --- archives
+40F540 ResourceFile   # (name, mode): opens an archive, mode 2 is for RESOURCE.TAB
+40F470 deleteResourceFile
+40F880 readChunk      # (chunk, buffer, maximum size)
+40FAA0 readChunkInTwo # (chunk, buffer, size, buffer, size)
+40FB60 chunkSize      # (chunk)
+40FB80 readRoom       # (room, data): one room of RESOURCE.TAB
+4105E0 loadAnimation  # (chunk, buffer, used bytes, animation)
+40A510 decodeAreas    # run length encoded areas of the room, chunk 1
+
+# --- rooms
+401D10 goToRoom       # (code, ...): the log calls it "Ir a Pantalla", the code is room * 10 + entrance
+401D70 isInRoom       # (code)
+403240 loadRoom       # log: "Cargada Info Pantalla"
+403490 loadChapter    # log: "Cargado Capitulo"
+403780 startRoom      # log: "Inicializada Pantalla"
+401DC0 areaAt         # (x, y)
+401E00 mapValue       # (map, x, y): 0 zone, 1 object, 2-5 light, 6 step sound?
+403390 changeMaps     # (count, {map, from, to}): changes zones or objects while the game runs
+
+# --- each turn of the main loop
+40C050 processMessages
+403100 updateScreen   # messages, then shows the frame every 40 ms or so?
+403140 presentFrame
+403D60 drawScene      # (redraw, with the character, ...)
+
+# --- input and cursor
+401800 clearInput
+4018F0 enableInput
+401930 disableInput
+401960 skipPressed    # ? the player wants to skip a line
+404430 findObject     # (x, y): sets gameEngine.Screen.ucObjetoPanta
+404F70 updateCursor   # (look for objects)
+40E490 setCursorIcon
+40E5E0 holdItem       # (item, picture): an object of the inventory on the cursor
+40E6C0 moveObjectName
+
+# --- texts
+407910 say            # (room, group, index): shows the line with text id room*100000 + group*1000 + index*10.
+4173B0 startLine      # shows a line and plays its voice
+4177D0 drawText       # (font, room, group, index, variant, ...)
+417910 findText       # (id, result)
+417A70 wrapText
+416370 textWidth      # (text, font, end character)
+415010 drawLines
+414C60 maxTextWidth   # (font height)
+414D10 fontHeight     # 0 the main font, 1 the smaller one
+4073D0 drawObjectName # (object): the name next to the cursor
+407270 placeObjectName # (x, y): on which side of the cursor the name goes
+407240 clearObjectName
+
+# --- dialogues
+4182E0 setOption      # (menu, option, visible, ?, room, group, index of the short text, room, group, index of the line...)
+4184F0 showOption     # (menu, option, visible)
+418550 chosenOption
+
+# --- inventory
+401660 setItem        # (item, picture, ...)
+
+# --- the character
+406970 placePlayer    # (x, y, direction, pose, zone): the log calls it "PosicionarSprite"
+406C50 walkTo         # (from x, y, to x, y, direction, pose, wait): the log calls it "IrA"
+413E10 startPlayerAnimation  # clears the surface where the animation is drawn in place of the character
+405BC0 drawPlayerAnimation   # (animation)
+4055D0 endPlayerAnimation    # (redraw the character)
+405610 drawPlayer
+
+# --- videos
+4196D0 openVideo      # (slot, name)
+419A10 closeVideo     # (slot)
+4040C0 playVideo      # (slot, function that can stop it, first frame, last frame)
+
+# --- saved games
+4109F0 saveVariable   # (address, size, name)
+
+# --- actions, loading and the room
+40B0A0 beginAction        # ? the player cannot act until endAction: sets the busy flag and clears the input
+40B0C0 endAction          # ? clears the busy flag and draws the scene again
+40E690 resetCursor        # no icon and no item on the cursor
+40AE90 beginLoading       # blanks the screen while a room is loaded
+40AFB0 endLoading
+403320 keepLoadedMaps     # ? copies of the zone and object maps as loaded, before the scene changes them
+40D540 nothing            # empty function, called after the animations of a room are loaded
+40C370 wstring_tidy       # std::wstring of the C++ library
+40D6F0 randomBlink        # (counter): 1 while the eyes are closed; they close for 2 frames, one time in 75
+40BF20 nearestWalkable    # (x, y, minX, maxX, minY, maxY): moves the point up or down to the walking zone
+40C0A0 startPlayerLine    # (room, group, index)
+412CC0 setPlayerState     # ?
+407A40 updateLine         # one step of a spoken line: skip, state of the voice, end
+40A570 loadAlphaLayer     # ? (archive, chunk, layer, buffer): a DDS chunk with 8 bits of alpha, layer 0 or 1
+403AB0 endRoom            # frees the graphics of the room; log: "Finalizada Pantalla"
+
+# --- callbacks: the engine and the scenes call each other through these pointers
+1FAC98F waitPlayerLine     # (1, 1, 1, 1): goes on drawing until the line of the player ends; set to 40B890
+1FAC993 waitLine           # the same for the line of another character; set to 40B8E0
+1FAC997 wait               # (milliseconds, function or 0); set to 40B950
+1FAC99B waitPlayerState    # (state): until the player is in that state; set to 40B840
+1FAC987 waitPlayerStill    # ? while the state of the player is 4; set to 40B800
+1FAC983 updateLines        # one step of the lines being said; a scene can replace it, the default is 40B9D0
+1FAC99F sceneDraw          # of the scene (redraw, player): draws the room with its animations
+1FAC9A7 sceneAnimate       # of the scene: the next frame of its animations
+1FAC9AB sceneObjects       # of the scene (object, or 255 for all): shows the objects in their current state
+
+# --- talking, dialogues, inventory
+40D7B0 mouthFrame         # (character): the next frame of the mouth while it talks, one more when the eyes blink
+40D740 playerMouthFrame   # (silent): the same for the player
+418870 setLineColor       # ? (character, blue, green, red): colour of the lines of a character
+418260 resetDialogue      # empties the list of the lines to choose from
+418590 prepareChoices     # ? wraps the lines to choose from (up to 20) and counts their rows
+418800 runChoice          # ? (counter, function): calls the function with the line that was chosen
+407E20 updateChoices      # ? the mouse over the lines to choose from
+4014B0 addItem            # (item): puts it in the inventory
+401530 removeItem         # (item): takes it out of the inventory and closes the gap
+40B100 setLight           # (value): PSGFX_LightKnob
