@@ -535,6 +535,9 @@ FOLDING = {'+': lambda a, b: a + b, '-': lambda a, b: a - b, '*': lambda a, b: a
 
 def binary(operator, left, right, precedence):
     """The expression of a binary operation, computed or simplified when its sides are numbers."""
+    # the sign of x is 0 or -1: (x ^ sign) - sign is how the compiler writes its absolute value
+    if operator == '-' and right.text == 'sign' and left.text.endswith(' ^ sign'):
+        return Expression('abs(%s)' % left.text[:-7], 1)
     if operator not in ('+', '-'):
         left, right = as_number(left), as_number(right)
     if left.value is not None and right.value is not None and operator in FOLDING:
