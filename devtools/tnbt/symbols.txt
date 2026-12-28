@@ -213,3 +213,16 @@ A1D7D2 saveFile       # writes the saved variables as XML
 41B050 openHelp           # ? gets the screen ready for the help: a picture of 500 x 325 at 1150, 287
 41B0F0 closeHelp          # ?
 431040 setChapter1Items   # (item, or 255 for all): the close-up of the items of chapter 1 that change
+
+# --- walking, the lines of the others, the cursor and the saved file
+408C40 nearestCrossing    # (x, y, result x, result y, zone, next zone): the nearest point where the two zones touch
+408900 bestCrossing       # ? the same, with the goal too: (x, y, goal x, goal y, result x, result y, zone, next zone)
+40C180 waitLineOfOther    # (1, 1, 1, 1): waitLine with the function that draws nobody talking
+418490 showOptions        # ? (menu, count, ?, list): shows the lines of a menu
+403720 refreshScreen      # draws the scene and shows it
+40E320 cursorSheet        # (size, or 0 for the current one): which of the five cursor sheets, from 52 to 96 pixels
+412C90 nextStep           # ? (step): the step after, from 1 to 12 and round again
+410B00 beginBlock         # ? (name, number): a block of the saved file
+410BA0 endBlock           # ?
+401160 setControlState    # ? (state): the frame of a button of the interface
+401310 drawControl        # ?
