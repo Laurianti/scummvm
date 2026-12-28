@@ -81,7 +81,9 @@ characters that turn up in more than one room. They follow the layout of the Run
 - the `Room` line;
 - a summary, as comments: the animations that the scene loads, with their chunk, their frames
   and the part of the room they cover, and the rooms it sends the player to;
-- every function as a method of the engine, in the order of the original;
+- every function as a method of the engine, in the order of the original. A comment stands for the
+  ones that nobody needs: what a video calls at every frame and does nothing, and what only gives
+  their names to the saved variables;
 - an enum of the hotspots of the room, and the function that runs the action of the player:
   a `switch` of the hotspot, the verb (`kLook`, `kUse`, `kTalk`, `kGo`: the same numbers as
   `RESOURCE.TAB`) and the item.
@@ -156,7 +158,7 @@ A function gets its name from what it is for, with the number of its room:
 | has a name in `symbols.txt`                | that name                                            |
 | anything else                              | `room101_401A30`: its address                        |
 
-About one function in eight still has its address in the name: neither its shape nor who uses it
+About one function in nine still has its address in the name: neither its shape nor who uses it
 tells what it is for. `tables/calls.txt` shows who calls each of them.
 
 An animation that the original does not save has no name in the program: it is named after the
@@ -193,6 +195,7 @@ Everything else is left as `lift.py` wrote it.
 | `SND_Reproducir(2, -1, 45, 1, 0, 0.3f, ...);`                       | `playSound(45, 0.3f);`, with the name of the sound as a comment |
 | `SND_ReproducirPasoAni(..., 0, 0.3f, 0.0f);`                        | `playStep(0.3f);`             |
 | `if (A01_incid[6] < 2)` a line and `A01_incid[6]++`, or else one of these lines by chance | `say(2, nextLine(_state.A01_incid[6], 2));` |
+| `videos.openVideo(videoSlot, "DATAV\\VA02.000")`, with what plays it and closes it | `playMovie("VA02.000");` |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                      | `_state.A01_incid[6]`         |
 | `engine.updateScreen()`, `(*sceneDraw)(0, 1)`                       | `updateScreen()`, `sceneDraw(0, 1)` |
@@ -215,6 +218,7 @@ Everything else is left as `lift.py` wrote it.
   sounds that keep a channel are left as they are.
 - `nextLine(flag, 2)` gives 0 and 1, once each, and then one of them by chance.
   `nextLine(flag, 2, 3)` does the same with 3 and 4.
+- `playMovie("VA02.000", &playVideoVA02Helper1)` calls that function at every frame of the video.
 - The names of the items are the ones of `tables/items.txt`, and the saved variables are the
   fields of `tables/state.cpp`.
 
@@ -227,7 +231,7 @@ In the Runaway 3 code the closest calls are:
 | `goToRoom(kRoom102, 1)`                    | `enter(room, position, facing)`                           |
 | `walkTo(630, 890, 3)`                      | `walkTo(x, y, facing)`                                    |
 | `playSound(45, 0.3f)`, `playStep(0.3f)`    | `playEffect(sample)`, `playFootstep()`                    |
-| `videos.openVideo(videoSlot, "DATAV\\VA02.000")` | `playMovie("DATAVB06.000")`                         |
+| `playMovie("VA02.000")`                    | `playMovie("DATAVB06.000")`                               |
 | `takeItem(kKey, 4, 0)`, `showItem(kKey, 4, 0)` | `take(item, speech)`, `showItem(item, speech)`        |
 | `removeItem(kKey)`                         | `removeItem(item)`                                        |
 | the menus of `tables/choices.txt`          | `choose(options)`                                         |
@@ -462,8 +466,8 @@ scene_A01.cpp:140 lookLamp101
 3. It plays the chapters once more with the functions of the scene files in the place of the original
    ones: every action must give the same result.
 
-As `tables.py` writes them, 3275 of the 3294 functions of the scenes do what the original does, and
-none does something else. The 19 left do not run here: `-v` tells why. 33,424 of the 35,422
+As `tables.py` writes them, 3230 of the 3249 functions of the scenes do what the original does, and
+none does something else. The 19 left do not run here: `-v` tells why. 33,107 of the 35,105
 statements have run, and the 4,502 actions of the third step have the same results.
 
 ### What it does not see

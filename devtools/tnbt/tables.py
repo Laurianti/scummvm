@@ -1445,6 +1445,33 @@ def fold_next_lines(lines, counters):
     return result
 
 
+def fold_movies(lines, silent):
+    """Write as playMovie("VA02.000", &function) what the original does to play a video from the start to the end.
+
+    "silent" holds the functions that a video calls at each frame, and that do nothing."""
+    result = list(lines)
+    for index in range(len(result) - 1, -1, -1):
+        if not match_lines(result, index, [
+                (0, r'if \(videos\.openVideo\(videoSlot, "DATAV\\\\[^"]+"\)\) \{'),
+                (1, r"playVideo\(videoSlot, &\w+, 1, 0\);"), (1, r"videos\.closeVideo\(videoSlot\);"), (0, r"\}")]):
+            continue
+        depth = result[index][0]
+        around = [(depth, text) for text in ("input.clearInput();", "choicesLayer.FillTexture(0, 0);",
+                                             "videoPlaying = 1;", "videoSlot = 1;")]
+        if not all(line in result[:index] for line in around) or (depth, "videoPlaying = 0;") not in result[index:]:
+            continue
+        movie = re.search(r'DATAV\\\\([^"]+)', result[index][1]).group(1)
+        follower = re.search(r"&(\w+)", result[index + 1][1]).group(1)
+        result[index:index + 4] = [(depth, 'playMovie("%s"%s);' % (
+            movie, "" if follower in silent else ", &" + follower))]
+        result.reverse()
+        result.remove((depth, "videoPlaying = 0;"))
+        for line in around:
+            result.remove(line)
+        result.reverse()
+    return result
+
+
 def drop_unused(lines):
     """Take out of the declarations of a function the variables that its translation does not use any more."""
     used = collections.Counter(name for _, text in lines for name in re.findall(r"\blocal_[0-9A-F]+\b", text))
@@ -1462,15 +1489,15 @@ def drop_unused(lines):
 
 
 def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None, spots=None, reached=None,
-              counters=()):
+              silent=(), counters=()):
     """Rewrite the calls of a draft that always have the same shape as calls of the engine.
 
     A line that is said and waited for becomes say(group, index), whoever says it; a line of the
     player that the function does not wait for becomes startLine(group, index), unless it ends
     the function. The other rules only shorten or name: nextFrame, goToRoom, walkTo, wait, the
     items, the sounds, the random numbers, the saved variables, and the names given to the
-    functions of the scene. Then comes nextLine, a habit of the original that takes many lines.
-    Everything else stays as lift.py wrote it.
+    functions of the scene. Then come the habits of the original that take many lines: nextLine,
+    playMovie. Everything else stays as lift.py wrote it.
     """
     names = names or {}
     sounds = sounds or {}
@@ -1557,7 +1584,7 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         code_part = STEP.sub(lambda found: "playStep(%s%s);" % (
             found.group(2), "" if found.group(1) == UNDER_THE_PLAYER else ", " + found.group(1)), code_part)
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
-    return drop_unused(fold_next_lines(lines, counters))
+    return drop_unused(fold_movies(fold_next_lines(lines, counters), silent))
 
 
 def camel(words):
@@ -1951,7 +1978,11 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     scenes = name_methods(functions, drafts)
     # A scene can call a function that sits in the file of another one.
     everywhere = {function.address: function.method for function in functions if function.scene}
+    everything = "\n".join(text for function in functions for _, text in function.body if "playVideo(" in text)
     reached = goal_variables(functions)
+    # What a video calls at each of its frames: most of these functions do nothing.
+    silent = {function.method for function in functions if [text for _, text in function.body] == ["return 0;"]
+              and re.search(r"playVideo\(\w+, &sub_%s," % function.address, everything)}
     counters = find_counters(functions)
     for scene, parts in scenes.items():
         room, chapter = scene_room(scene), scene_room(scene) // 100
@@ -1977,9 +2008,13 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     out.write("// %s in the original: only gives the saved games the names of the variables, "
                               "that are in tables/state.cpp\n\n" % function.address)
                     continue
+                if function.method in silent:
+                    out.write("// %s in the original: a video calls it at every frame, and it does nothing\n\n"
+                              % function.address)
+                    continue
                 spots = spot_names(rooms.get(function.room), texts)
                 lines = translate(function.body, function.room, texts, everywhere, parts.others, sounds, parts.objects,
-                                  spots, reached, counters)
+                                  spots, reached, silent, counters)
                 write_function(out, function, parts.names[function.address], lines, alike.get(function.address, 1))
             for number_, installed in parts.installed.items():
                 data = rooms.get(number_)

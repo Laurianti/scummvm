@@ -80,8 +80,8 @@ def read_scene(path):
                 method.text.append(line)
             continue
         found = ADDRESS_RE.match(line)
-        if found:
-            address = int(found.group(1), 16)
+        if found or not line.strip():
+            address = int(found.group(1), 16) if found else None
         found = METHOD_RE.match(line)
         if found:
             result, name, words = found.groups()
@@ -482,7 +482,17 @@ def walk(node):
 # What the shorter calls of the scene files stand for in the original. The names in capitals are the arguments.
 SHORT_CALLS = {
     "playSound": "SND_Reproducir(2, -1, NUMBER, 1, 0, SIDE, 0.0f, 0.0f, 0.0f, VOLUME, VOLUME, 0, 0, 1);",
-    "playStep": "SND_ReproducirPasoAni(GROUND, 0, SIDE, 0.0f);"}
+    "playStep": "SND_ReproducirPasoAni(GROUND, 0, SIDE, 0.0f);",
+    "playMovie": """
+        input.clearInput();
+        choicesLayer.FillTexture(0, 0);
+        videoPlaying = 1;
+        videoSlot = 1;
+        if (videos.openVideo(videoSlot, FILE)) {
+            playVideo(videoSlot, FOLLOWER, 1, 0);
+            videos.closeVideo(videoSlot);
+        }
+        videoPlaying = 0;"""}
 
 
 def replace_names(node, values):
@@ -629,8 +639,11 @@ class Writer:
         parse = lambda text: Parser(self.method._replace(text=text))
         if name == "playSound":
             values = {"NUMBER": nodes[0], "SIDE": nodes[1], "VOLUME": (nodes[2:] or [("number", "1.0f")])[0]}
-        else:
+        elif name == "playStep":
             values = {"SIDE": nodes[0], "GROUND": (nodes[1:] or [parse(tables.UNDER_THE_PLAYER).expression()])[0]}
+        else:
+            values = {"FILE": ("string", '"DATAV\\\\%s' % nodes[0][1][1:]),
+                      "FOLLOWER": (nodes[1:] or [("number", "0")])[0]}
         line = self.line
         for _, _, statement in replace_names(parse(SHORT_CALLS[name]).body(), values):
             self.statement(line, statement, False)
