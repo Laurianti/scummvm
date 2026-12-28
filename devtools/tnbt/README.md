@@ -453,6 +453,7 @@ void sub_401000() {
 - `B(...)`, `W(...)`, `D(...)` read a byte, a word or a double word at a computed address:
   `W(&g_5A0000 + a1 * 48)` is a word in an array of things of 48 bytes that has no name yet.
 - `m_2E` is the field at offset 0x2E of an object that has no description yet.
+- `byte local_C[8]` is a list that the function keeps on the stack.
 
 ### symbols.txt
 
@@ -493,10 +494,10 @@ struct Object 161
 
 ### How much it gets right
 
-On the game code (3570 functions, 232,000 instructions): 99.3% of the functions are fully
+On the game code (3570 functions, 232,000 instructions): 99.5% of the functions are fully
 understood, and 7 functions still need a `goto`.
 
-`stats` also checks every draft against the original: each of the 28,632 calls and of the 40,305
+`stats` also checks every draft against the original: each of the 28,632 calls and of the 40,294
 statements must be written exactly once. What the compiler adds is then folded: `switch (x)` for a
 copy of `x` in a variable of its own, `new ResourceFile(...)` for the memory and the constructor, one
 line for the copy of a structure.

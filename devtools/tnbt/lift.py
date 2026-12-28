@@ -2704,7 +2704,8 @@ def render(function):
             if name in function.float_locals:
                 type_name = 'float'
             else:
-                type_name = {1: 'byte', 2: 'int16', 8: 'double'}.get(function.locals[name], 'int')
+                # a cast tells where a word is read with its sign: the variable has none
+                type_name = {1: 'byte', 2: 'uint16', 8: 'double'}.get(function.locals[name], 'int')
             by_type[type_name].append(name)
     for type_name, names in by_type.items():
         draft.append('\t%s %s;' % (type_name, ', '.join(names)))
@@ -2722,7 +2723,8 @@ def render(function):
     numbers = range(1, function.statement_count + 1)
     function.lost_statements = sum(1 for number in numbers if written_statements[number] == 0)
     function.repeated_statements = sum(1 for number in numbers if written_statements[number] > 1)
-    return fold_switches(fold_new(fold_copies(STATEMENT_MARK_RE.sub('', CALL_MARK_RE.sub('', text)))))
+    text = fold_switches(fold_new(fold_copies(STATEMENT_MARK_RE.sub('', CALL_MARK_RE.sub('', text)))))
+    return fold_arrays(text, function)
 
 
 NEW_RE = re.compile(r'\n(\t*)(local_[0-9A-F]+) = operator_new\(\d+\);\n\1if \(\2\) \{\n'
@@ -2786,6 +2788,125 @@ def undeclare(text, name):
 
 
 COPY_RE = re.compile(r'(\t*)(\S+?)(\.|->)m_4 = (.+?)(\.|->)m_4;')
+
+
+INDEXED_LOCAL_RE = re.compile(r'(byte|word|dword) ptr \[ebp\+e\w\w(?:\*\d)?-([0-9A-F]+)h?\]')
+SET_LOCAL_RE = re.compile(r'\n(\t+)local_([0-9A-F]+) = [^;]+;')
+LOCAL_SIZES = {'byte': 1, 'uint16': 2, 'int': 4, 'float': 4, 'double': 8}
+
+
+def filled_in_a_row(text, name):
+    """The variables that the statements after the first one that sets a variable set, one after the other."""
+    places, match = [], re.compile(r'\n(\t+)local_(%s) = [^;]+;' % name).search(text)
+    depth = match and match.group(1)
+    while match and match.group(1) == depth:
+        places.append(int(match.group(2), 16))
+        match = SET_LOCAL_RE.match(text, match.end())
+    return places
+
+
+def find_lists(text, function):
+    """The lists that a function keeps on the stack: {how far below ebp the list is: the size of an element}."""
+    program, lists = function.program, {}
+    for address in program.addresses_between(function.start, program.next_function(function.start)):
+        match = INDEXED_LOCAL_RE.search(program.instructions[address][1])
+        if match:
+            lists[int(match.group(2), 16)] = {'byte': 1, 'word': 2, 'dword': 4}[match.group(1)]
+    # a list that is only given to a function has no index: more than three statements in a row fill it. The
+    # ones of changeMaps are left as they are: tables.py turns them into the changes that they stand for
+    given = '\n'.join(line for line in text.split('\n') if 'changeMaps(' not in line)
+    for name in sorted(set(re.findall(r'&local_([0-9A-F]+)\b', given))):
+        places = filled_in_a_row(text, name)[:4]
+        steps = {one - other for one, other in zip(places, places[1:])}
+        if len(places) == 4 and len(steps) == 1 and steps <= {1, 2, 4}:
+            lists.setdefault(places[0], steps.pop())
+    return lists
+
+
+def join_lists(lists, types, alone):
+    """The lists that are a part of another one, that the function reaches from an element that is not the first.
+
+    types holds the size of each local variable, alone the ones that are also used without an index. The result
+    is {how far below ebp the part is: the same for the whole list}."""
+    parts = {}
+    for offset, element in sorted(lists.items(), reverse=True):
+        if offset in alone:
+            continue
+        near = [one for one in lists if one != offset and abs(one - offset) <= 2 * element and one not in parts]
+        if set(near) & alone or any(one > offset for one in near):
+            parts[offset] = max(set(near) & alone or near)
+        elif any(0 < offset - one <= element for one in types if one not in lists):
+            # another variable is in its place: it is a list of bytes that is filled as one number, further on
+            parts[offset] = next(one for one in sorted(alone, reverse=True) if one < offset and types[one] > element
+                                 and types.get(one - element) == element)
+    return parts
+
+
+def fold_arrays(text, function):
+    """Write the lists that a function keeps on the stack as arrays: "byte local_C[8]".
+
+    The original fills a list one element at a time, and each of them looks like a variable of its
+    own: local_C, local_B, local_A... The instructions that use an index tell which ones are lists."""
+    lists = find_lists(text, function)
+    if not lists:
+        return text
+    types = {int(name[6:], 16): LOCAL_SIZES[line.split()[0]] for line in text.split('\n')
+             if re.match(r'\t(?:%s) local_[0-9A-F]+[,;]' % '|'.join(LOCAL_SIZES), line)
+             for name in re.findall(r'local_[0-9A-F]+', line)}
+    head, body = text[:text.index('{\n') + 1], text[text.index('{\n') + 1:]
+    if types:
+        head, body = text[:text.index('\n\n')], text[text.index('\n\n'):]
+    alone = {offset for offset in types if re.search(r'\blocal_%X\b(?!\[)' % offset, body)}
+    parts = join_lists(lists, types, alone)
+    for part, whole in parts.items():
+        lists.setdefault(whole, lists[part])
+    declared = {}
+    for offset, element in sorted(lists.items(), reverse=True):
+        if offset in parts:
+            continue
+        # how large it is: as far as the statements that fill it go, or else as far as the next variable
+        size, filled = 0, filled_in_a_row(body, '%X' % offset)
+        for number, place in enumerate(filled, 1):
+            step = place - filled[number] if number < len(filled) else 0
+            size += step if step in (1, 2, 4) else types.get(place, element)
+            if step not in (1, 2, 4):
+                filled = filled[:number]
+                break
+        if size <= element:
+            size = offset - max((one for one in types if one < offset and one not in parts), default=0)
+        name = 'local_%X' % offset
+        if filled and len(filled) < size // element:
+            # it starts with zeros, some of them set together
+            zeros = ''.join(r'\n%slocal_%X = 0;' % ('\\1' if number else r'(\t+)', place)
+                            for number, place in enumerate(filled))
+            body = re.sub(zeros, r'\n\1memset(LIST, 0, %d);' % size, body)
+
+        def member(match, name=name, offset=offset, element=element):
+            """An element of the list, for a variable that is one: with its address, its index or a new value."""
+            address, place, index, assigned = match.groups()
+            number = (offset - int(place, 16)) // element
+            if index:
+                index = index[1:-1]
+                if number:
+                    index = '%s %s %d' % (index, '+' if number > 0 else '-', abs(number))
+                return '%s%s[%s]' % (address, name, index)
+            if address:
+                return '&%s[%d]' % (name, number) if number else name
+            text_, size = '%s[%d]' % (name, number), types.get(int(place, 16), element)
+            if size > element and not assigned:
+                text_ = '%s(&%s)' % (ACCESS_NAMES[size], text_)
+            return text_ + (assigned or '')
+
+        members = {offset} | {one for one in alone if offset - size < one <= offset}
+        members |= {part for part, whole in parts.items() if whole == offset}
+        body = re.sub(r'(&?)\blocal_(%s)\b(?:(\[(?:[^\[\]]|\[[^\[\]]*\])*\])|( = (?!=))?)' % '|'.join(
+            '%X' % one for one in sorted(members)), member, body).replace('(LIST,', '(%s,' % name)
+        for one in members:
+            head = undeclare(head + '\n', 'local_%X' % one)[:-1]
+        declared.setdefault({1: 'byte', 2: 'uint16', 4: 'int'}[element], []).append(
+            '%s[%d]' % (name, size // element))
+    lines = ''.join('\n\t%s %s;' % (type_name, ', '.join(names)) for type_name, names in declared.items())
+    return head + lines + (body if types else '\n' + body)
 
 
 def fold_copies(text):

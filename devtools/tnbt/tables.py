@@ -1340,7 +1340,7 @@ def drop_unused(lines):
     used = collections.Counter(name for _, text in lines for name in re.findall(r"\blocal_[0-9A-F]+\b", text))
     result = []
     for depth, text in lines:
-        match = re.match(r"(int|byte|int16|float|double) (local_[0-9A-F]+(?:, local_[0-9A-F]+)*);$", text)
+        match = re.match(r"(int|byte|uint16|float|double) (local_[0-9A-F]+(?:, local_[0-9A-F]+)*);$", text)
         if match and depth == 1:
             kept = [name for name in match.group(2).split(", ") if used[name] > 1]
             if not kept:
