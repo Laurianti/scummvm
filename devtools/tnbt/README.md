@@ -15,7 +15,7 @@ function that you have changed still does what the original does.
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
 | `animations.py` | the scene files and the program | where the animations of each room are drawn, how they move and what each action shows, for the classes of the engine |
 | `audio.py`  | the scene files and the program | the music and the noises of each room              |
-| `picture.py` | the program and the data files | a picture of each room as the original draws it, with the player |
+| `picture.py` | the program and the data files | a picture of each room as the original draws it, with the player, and a film of any action |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
 They only work with The Next BIG Thing.
@@ -58,6 +58,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | draw the animations of a room                  | `played/animations/scene_A01.cpp`: which ones are behind the player, in front or in the place of the player, and what fades |
 | make the characters move                       | the same file: for each state of a character its frames, its sounds and the state that comes after |
 | play the animations of an action               | the end of the same file: the frames, the layers and the sounds of each one, ready for `runActorReplacement()` |
+| see how an action has to look                  | `python picture.py useLampWithDoor101`: a film of it, with the times of the original |
 | know what the original does for an action      | `python play.py room 101 look trunk`: lines, walks, items, sounds, changes, one after the other |
 | see whether the game can be completed          | `played/walkthrough.txt`: the actions from the start to the credits, tried on the code of the original |
 | start from any point of the game               | `played/stories.cpp`: for each goal, a function that sets the variables, the items and the room |
@@ -652,6 +653,7 @@ python picture.py 1043 kTookKey104=1    by the way in 3, with this value in the 
 python picture.py 104 --after 2         with the story as it is after goal 2: see play.py
 python picture.py 104 --at 560 800 2    with the player at this point, facing right
 python picture.py 102 --screen          only what is on the screen, 1920 by 1080
+python picture.py useLampWithDoor101    a film of an action
 ```
 
 It goes into the room as `play.py` does and stops when the player can act there. The code of the
@@ -661,6 +663,12 @@ layer, or a player of the wrong size, is seen at once.
 
 There are no words, no icons and no inventory in them. The player stands still, and the other
 characters are at the frame where they happen to be.
+
+A film is a PNG picture that moves: open it with a browser. The name is the one of any function of the
+scene files, like the ones at the end of the files of `animations.py`. The script tries everything in its
+chapter, and films the time when that function shows more, with the layers, the fades and the times of the
+original. The lines and the walks take no time. It is as large as the room, so some films take 50
+megabytes.
 
 ### How the original draws the player
 
