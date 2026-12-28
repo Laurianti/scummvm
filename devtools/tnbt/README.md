@@ -95,8 +95,8 @@ const Room kRoom101 = {kRoom101, 1920, 1080, 12, "RESOURCE.A01", 0, 1, 3};
 void NextBigThingEngine::useLamp101() {
 	if (!_state.A01_incid[3]) {
 		walkTo(objects[kLamp101]);
-		setLampAnimFrame101(4);
-		waitForUcLampState101(1);
+		setLampState101(4);
+		waitForLampState101(1);
 		say(2, 0); // "It gives a warm light."
 		_state.A01_incid[3] = 1; // the player has reached goal 3
 		changeZone(4, 0);
@@ -142,8 +142,13 @@ A function gets its name from what it is for, with the number of its room:
 | places the player on the way in            | `room101WayIn0`, `room101WayIn1`: one for each way in |
 | frees the room on the way out              | `leaveRoom101`                                       |
 | installs the functions of the scene        | `installRoom101`                                     |
-| only sets the frame of one animation       | `setLampAnimFrame101`                                |
-| only waits for a variable                  | `waitForUcLampState101`                              |
+| changes the state of something that moves  | `setLampState101`                                    |
+| shows its next frame, or goes on to its next state | `advanceLampState101`                        |
+| only waits for a state, or for another variable | `waitForLampState101`                           |
+| tells whether it is in one of the states where it can stay | `isLampStill101`                    |
+| starts the sounds of a room, its music, or both, in a chapter | `updateAmbience100`, `updateMusic100`, `updateRoomAudio100` |
+| plays a sound now and then                 | `playRandomSound100`                                 |
+| shows the items in their state             | `updateItems100`                                     |
 | starts the line of another character       | `otherLine101`                                       |
 | moves the mouth of a character             | `moveGuardAnimMouth101`                              |
 | draws a character while it talks           | `drawGuardAnimTalking101`                            |
@@ -158,7 +163,7 @@ A function gets its name from what it is for, with the number of its room:
 | has a name in `symbols.txt`                | that name                                            |
 | anything else                              | `room101_401A30`: its address                        |
 
-About one function in nine still has its address in the name: neither its shape nor who uses it
+About one function in thirteen still has its address in the name: neither its shape nor who uses it
 tells what it is for. `tables/calls.txt` shows who calls each of them.
 
 An animation that the original does not save has no name in the program: it is named after the
@@ -434,7 +439,7 @@ runs them and writes what it sees, a line for each state. An invented example:
 
 ```cpp
 // _state.A01_LampAnim: chunk 6 of RESOURCE.A01, 40 frames. The state is in _state.A01_ucLampState:
-// setLampAnimFrame101 sets it, animateRoom101Helper1 moves it on every 80 ms.
+// setLampState101 sets it, advanceLampState101 moves it on every 80 ms.
 static const AnimationState kLampStates101[] = {
 	{  0,   0,  1}, // 0: waits 10 to 42 turns; by chance also 2
 	{  1,  12,  0}, // 1: sound 40 at 8
@@ -443,8 +448,9 @@ static const AnimationState kLampStates101[] = {
 };
 ```
 
-- The three numbers are the first frame, the last one and the state that comes after. A state with
-  itself after it goes on until the scene changes it.
+- The three numbers are the first frame, the last one and the state that comes after, like in the table
+  of `advanceGuard` in the Runaway 3 code. A state with itself after it goes on until the scene
+  changes it.
 - The sounds have the frame where they start. `with` tells another animation that goes along, `talks
   from` the first of the frames of the mouth.
 - How many turns a state waits, and what comes by chance, is what has been seen in 12 tries: the

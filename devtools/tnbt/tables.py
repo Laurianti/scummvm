@@ -1251,6 +1251,57 @@ def is_player_line(texts_):
     return any(text.startswith("engine.updateLine(0, ") for text in texts_)
 
 
+def state_set(function):
+    """The variable where a function puts the state that it gets, and the animation that shows it, or None.
+
+    Nearly everything that moves has a state: see states.py. In a group the function also gets which one."""
+    state, shown = None, collections.Counter()
+    wanted = {"int a1": [("", "a1")], "int a1, int a2": [("[a1]", "a2"), ("[a2]", "a1")]}.get(function.parameters, ())
+    for _, text in function.statements():
+        match = re.fullmatch(r"([A-F]\d\d_\w+|g_\w+)(\[a[12]\]|) = (a[12]);", text)
+        if match and match.group(2, 3) in wanted:
+            state = match.group(1)
+        shown.update(found for found, what in DRAWN.findall(text) if what == "Set")
+    return (state, max(shown, key=shown.get, default="")) if state and (shown or "State" in state) else None
+
+
+def state_moved(function, states):
+    """The state, among some variables, that a function moves on: it looks at it, changes it, shows the next frame."""
+    text = function.text()
+    if function.parameters in ("", "int a1") and re.search(r"SetFrame\(.* [+-] 1\)|iFotogramaActual(\+\+|--);", text):
+        for state, setter in states.items():
+            name = r"\b%s(?:\[a1\])?" % re.escape(state)
+            looks = re.search(r"(?:switch|if) \(!?%s|= (?:\(\w+\))?%s(?: - 1)?;" % (name, name), text)
+            if looks and ("sub_%s(" % setter in text or re.search(name + " = ", text)):
+                return state
+    return None
+
+
+def state_tested(function, states):
+    """The state, among some variables, that a function only compares with some numbers: is that thing still?"""
+    lines = [text for _, text in function.body if text and not re.fullmatch(r"\w+ local_\w+;", text)]
+    match = re.fullmatch(r"(local_\w+) = (\w+);", lines[0]) if lines and not function.parameters else None
+    rest = r"%s -= \d+;|if \(.*\b%s\b.*\) \{|switch \(%s\) \{|case \d+:|default:|return [01];|\}"
+    if match and match.group(2) in states and all(
+            re.fullmatch(rest % ((match.group(1),) * 3), text) for text in lines[1:]):
+        return match.group(2)
+    return None
+
+
+def sound_roles(functions):
+    """{address: role} for the functions that start the sounds and the music of the rooms of a chapter.
+
+    A function calls two others, that look at the room where the player comes from: the sounds first."""
+    texts, roles = {function.address: function.text() for function in functions}, {}
+    for address, text in texts.items():
+        match = re.fullmatch(r"sub_(\w+)\(\);\nsub_(\w+)\(\);", text)
+        if match and "previousRoom / 10" in texts.get(match.group(1), ""):
+            roles[address] = "starts the sounds and the music of a room"
+            roles[match.group(1)] = "starts the sounds of a room"
+            roles[match.group(2)] = "starts the music of a room"
+    return roles
+
+
 def role(function, installed):
     """What a function of a scene is for, when its shape tells it."""
     if function.notes:
@@ -1272,6 +1323,10 @@ def role(function, installed):
         return "gives the saved games the names of its variables"
     if calls and all(text.startswith("saveFile.saveVariable(") for text in calls):
         return "saves its variables"
+    if any(text == "if (soundTimer != 2) {" for _, text in function.body[:6]):
+        return "plays a sound now and then"
+    if calls and all(text.startswith("chapter.setItem(") for text in calls):
+        return "shows the items in their state"
     if len(texts_) == 1 and texts_[0].startswith("(*waitLine)("):
         return "waits for the line of another character"
     if any("texts.prepareChoices(" in text for text in texts_):
@@ -1284,6 +1339,8 @@ def role(function, installed):
               for text in texts_ if text.startswith("return ") and re.search(r"\b%s\(" % name, text)]
     if mouths and len(calls) == len(mouths):
         return "gives the frame of the mouth of %s" % ("the player" if mouths[0] == "playerMouthFrame" else "the other")
+    if state_set(function):
+        return "sets the state %s of %s" % state_set(function)
     # A condition is not a statement: this looks at every line of the function.
     lines = [text for _, text in function.body]
     targets = {found for text in texts_ for found, what in DRAWN.findall(text) if what == "Set"}
@@ -1849,6 +1906,14 @@ def camel(words):
     return name[:1].lower() + name[1:] if name else "unnamed"
 
 
+def thing_name(state, animation):
+    """The name of something that has a state: "Dan" for A01_ucDanState. Without one, the name of its animation."""
+    match = re.match(r"[A-F]\d\d_(?:uc|us|i|b)?(?=[A-Z])([A-Za-z_]+?)(?:_\d)?$", state)
+    word = match.group(1).replace("State", "") if match else re.sub(r"^[A-F]\d\d_|Anim(?:_\d)?$", "", animation)
+    word = camel(re.sub(r"\[(\d*).*", r"\1", word).replace("_", " "))
+    return word[:1].upper() + word[1:]
+
+
 def action_name(note):
     """The name of the function of an action of the player, from the note of lift.py."""
     note = note.replace("the item ", "")
@@ -1891,12 +1956,22 @@ def method_names(functions, installed, numbered, objects, uses):
              "waits for the line of another character": "waitOtherLine%d",
              "runs a dialogue": "runDialogue%d", "sets up a dialogue": "setUpDialogue%d",
              "goes on with a dialogue until somebody has to choose": "waitChoice%d",
+             "starts the sounds and the music of a room": "updateRoomAudio%d",
+             "starts the sounds of a room": "updateAmbience%d", "starts the music of a room": "updateMusic%d",
+             "plays a sound now and then": "playRandomSound%d", "shows the items in their state": "updateItems%d",
              "gives the frame of the mouth of the player": "playerMouthFrame%d",
              "gives the frame of the mouth of the other": "otherMouthFrame%d",
              "loads the room": "loadRoom%d", "installs the functions of the scene": "installRoom%d"}
+    # What has a state: {its variable: the function that sets it}, and the names that these functions give it.
+    states = {state_set(function)[0]: function.address for function in functions if state_set(function)}
+    things = {state: thing_name(state, objects.rename(animation)) for function in functions if state_set(function)
+              for state, animation in [state_set(function)]}
+    awaited = {function.address: match.group(1) for function in functions if function.parameters == "int a1"
+               for match in [re.search(r"^while \((\w+) != a1\) \{$", function.text(), re.M)] if match}
+    sounds = sound_roles(functions)
     for function in functions:
         number = function.room
-        purpose = role(function, installed) or uses.get(function.address, "")
+        purpose = role(function, installed) or uses.get(function.address, "") or sounds.get(function.address, "")
         # The purpose names an animation by its address: use the name of the scene files.
         purpose = objects.rename(purpose)
         called = {found for _, text in function.statements() for found in re.findall(r"\bsub_([0-9A-F]{6})\(", text)}
@@ -1926,12 +2001,24 @@ def method_names(functions, installed, numbered, objects, uses):
         elif purpose == "a line of another character":
             name = "otherLine%d" % number
             speech[function.address] = "start"
+        elif purpose.startswith("sets the state "):
+            name = "set%sState%d" % (things[purpose.split()[3]], number)
+        elif not purpose and state_moved(function, states):
+            name = "advance%sState%d" % (things[state_moved(function, states)], number)
+        elif not purpose and state_tested(function, states):
+            name = "is%sStill%d" % (things[state_tested(function, states)], number)
+        elif not purpose and awaited.get(function.address) in things:
+            name = "waitFor%sState%d" % (things[awaited[function.address]], number)
         elif purpose.startswith("sets the frame of "):
             target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", purpose[18:]))
             name = "set%sFrame%d" % (target[:1].upper() + target[1:], number)
         elif purpose.startswith("waits "):
             target = re.search(r"\((.+?) (?:!=|==|<|>)", purpose)
-            target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", target.group(1))) if target else ""
+            # "g_1FF1064[a2]" is the state of one of a group.
+            shown = target.group(1).split("[")[0] if target else ""
+            state = next((state for state in things if objects.rename(state) == shown), None)
+            target = things[state] + "State" if state else camel(
+                re.sub(r"^([A-F]\d\d_|g_)", "", target.group(1))) if target else ""
             name = "waitFor%s%d" % (target[:1].upper() + target[1:], number)
         elif purpose.startswith("plays the video "):
             name = "playVideo%s" % purpose[16:].split(".")[0]
