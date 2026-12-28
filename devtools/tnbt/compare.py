@@ -402,27 +402,34 @@ class Comparison:
     def try_values(self, address, start):
         """Compare a function again and again, with other values in the variables that it looks at.
 
-        It goes on while some statements, or some code of the original, run for the first time.
+        It goes on while some statements, or some code of the original, run for the first time. Half of the tries
+        change a few things in one that has got to something new.
         """
         game, function, method = self.game, self.functions[address], self.scenes.methods[address]
         reached, ways = self.scenes.reached[method.file], self.ways_through(address)
         for way in ways:
             game.blocks.pop(way, None)          # the machine puts them there again when they run
-        dice, idle, enough = random.Random(address), 0, self.IDLE
+        dice, idle, enough, further = random.Random(address), 0, self.IDLE, []
         for number in range(self.MOST):
             before = len(reached), len(ways - game.blocks.keys())
-            self.push_arguments(method, dice)
+            # The help and others look at the steps of the story one after the other: many must be done.
+            done = dice.choice((0, 0, 0.5, 0.95))
+            chosen = self.choose_arguments(method, dice) + [
+                max(numbers) if dice.random() < done else dice.choice(numbers) for _, _, numbers in function.compared]
+            if further and dice.random() < 0.5:
+                changes = dice.sample(range(len(chosen)), min(len(chosen), dice.choice((1, 2, 4))))
+                chosen = [chosen[place] if place in changes else old for place, old in enumerate(dice.choice(further))]
+            self.push(method, chosen[:len(method.parameters)])
             self.player.turns, self.player.limit = 0, game.frames + 2000
             try:
-                # The help and others look at the steps of the story one after the other: many must be done.
-                done = dice.choice((0, 0, 0.5, 0.95))
-                for where, size, numbers in function.compared if number else ():
-                    value = max(numbers) if dice.random() < done else dice.choice(numbers)
+                for (where, size, _), value in zip(function.compared if number else (), chosen[len(method.parameters):]):
                     try:
                         game.write(where(game.registers[4] - 4), value, size)
                     except (NameError, MachineError):
                         pass        # an index that only the function knows
                 self.compare(address)
+                if (len(reached), len(ways - game.blocks.keys())) != before:
+                    further.append(chosen)
             except (Endless, MachineError, play.Finished) as error:
                 self.reasons[address] = str(error)
                 idle += enough // 4         # the next tries will likely stop too
@@ -433,22 +440,27 @@ class Comparison:
             if idle >= enough or address in self.different:
                 break
 
-    def push_arguments(self, method, dice):
-        """Put on the stack some arguments for a function, and the address where the machine stops."""
-        game, words, spare = self.game, [self.game.STOP], self.game.spare
+    def choose_arguments(self, method, dice):
+        """Some arguments for a function: the words of each one."""
+        game, arguments, spare = self.game, [], self.game.spare
         for type_name, _ in method.parameters:
             if type_name == "Step":
                 # The zone, the direction, the pose, x and y.
                 step = dice.randrange(8), dice.randrange(8), 0, dice.randrange(1500), dice.randrange(900)
-                words += struct.unpack("<5I", struct.pack("<3B2H13x", *step))
+                arguments.append(struct.unpack("<5I", struct.pack("<3B2H13x", *step)))
             elif type_name.endswith("*"):
                 for place in range(spare, spare + 0x400, 4):
                     game.write(place, dice.randrange(1500))
-                words.append(spare)
+                arguments.append((spare,))
                 spare += 0x400
             else:
-                words.append(dice.randrange(4))
-        for word in reversed(words):
+                arguments.append((dice.randrange(4),))
+        return arguments
+
+    def push(self, method, arguments):
+        """Put on the stack the arguments of a function, and the address where the machine stops."""
+        game = self.game
+        for word in reversed([game.STOP] + [word for words in arguments for word in words]):
             game.registers[4] -= 4
             game.write(game.registers[4], word)
         game.registers[1] = self.program.method_objects.get(method.address, 0)

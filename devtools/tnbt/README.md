@@ -542,8 +542,8 @@ scene_A01.cpp:140 lookLamp101
 3. It plays the chapters once more with the functions of the scene files in the place of the original
    ones: every action must give the same result.
 
-As `tables.py` writes them, 3239 of the 3257 functions of the scenes do what the original does, and
-none does something else. The 18 left do not run here: `-v` tells why. 31,459 of the 33,455
+As `tables.py` writes them, 3241 of the 3257 functions of the scenes do what the original does, and
+none does something else. The 16 left do not run here: `-v` tells why. 31,533 of the 33,455
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see
