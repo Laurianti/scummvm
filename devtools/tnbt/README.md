@@ -406,8 +406,8 @@ struct Object 161
 - The tools look for many of the names that are there now, to find the rooms, the items, the goals
   and the calls that they translate: add names, but do not change those.
 - A name that starts with `@` is a function of the compiler that the tool handles itself:
-  `@ftol` turns a float into an integer, `@cookie` and `@chkstk` check the stack and are left out
-  of the drafts.
+  `@ftol`, `@pow`, `@acos` and `@sqrt` take their numbers from the FPU, `@cookie` and `@chkstk` check
+  the stack and are left out of the drafts.
 - A question mark in a note marks a guess.
 
 ### How much it gets right
@@ -415,7 +415,7 @@ struct Object 161
 On the game code (3570 functions, 232,000 instructions): 99.3% of the functions are fully
 understood, and 8 functions still need a `goto`.
 
-`stats` also checks every draft against the original: each of the 28,636 calls and of the 40,309
+`stats` also checks every draft against the original: each of the 28,632 calls and of the 40,305
 statements must be written exactly once. What the compiler adds is then folded: `switch (x)` for a
 copy of `x` in a variable of its own, `new ResourceFile(...)` for the memory and the constructor, one
 line for the copy of a structure.

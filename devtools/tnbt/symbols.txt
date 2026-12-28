@@ -16,6 +16,9 @@
 # Names that start with @ are handled by the tool itself.
 
 4ED130 @ftol      # float to int: called after the value has been loaded on the FPU stack
+4EF4E0 @pow       # these three take their numbers from the FPU stack and leave the result there
+4EF9E0 @acos
+4EDF90 @sqrt
 4ECA6C @cookie    # stack check added by the compiler
 4ED460 @chkstk    # stack probe of the functions with a large frame
 

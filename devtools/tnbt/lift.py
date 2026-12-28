@@ -1656,6 +1656,11 @@ class BlockLifter:
             if special == '@ftol':
                 self.registers['eax'] = Expression('(int)' + parenthesize(self.pop_float(), 2), 2)
                 return
+            if special in ('@pow', '@acos', '@sqrt'):
+                numbers = [self.pop_float() for _ in range(2 if special == '@pow' else 1)]
+                text = ', '.join(number.text for number in reversed(numbers))
+                self.fpu_stack.append(Expression('%s(%s)' % (special[1:], text), 1))
+                return
             argument_bytes, is_method = program.calling_convention(target)
             name = program.function_name(target)
             if is_method:
