@@ -8,7 +8,7 @@ disassembly.
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
 | `lift.py`   | the program of the game       | a C++-like draft of every function                  |
-| `tables.py` | the drafts and the data files | one C++ file for each scene, and 28 tables          |
+| `tables.py` | the drafts and the data files | one C++ file for each room, and 29 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 
 They only work with The Next BIG Thing.
@@ -16,7 +16,7 @@ They only work with The Next BIG Thing.
 ## In three commands
 
 ```
-python lift.py scene all          the drafts of the 46 scenes, in out/
+python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
 python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
 ```
@@ -40,18 +40,19 @@ and `tables` out of git.
 
 | I want to...                                   | Look at                                           |
 |------------------------------------------------|---------------------------------------------------|
-| write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the scene, with a name and with the calls already translated |
+| write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
+| follow the story                               | `tables/goals.txt`: the 35 goals of the summary that the game shows to the player, how each one is reached, in the words of the game, and the variables that tell it |
 | know what a room loads                         | `tables/graphics.txt`, then `python files.py animations RESOURCE.A01` for the frames and the place of each animation |
-| know what the player can do in a room          | `python files.py rooms`, or `tables/tests.txt` with the lines of each action |
+| know what the player can do in a room          | `python files.py rooms`: every object, where the player stands to use it, what each verb and each item runs; `tables/tests.txt` for the lines |
 | see an animation, the player or the hotspots   | `python files.py frame RESOURCE.A01 8 0`, `sprite RESOURCE.SP1 1 0 1`, `picture 101` |
 | find where a line is said                      | `tables/lines.txt`                                |
 | find the lines that the game never says        | `tables/check.txt` (a wrong number in the original) and `tables/unused.txt` (candidates) |
-| give a name to a flag                          | `tables/flags.txt`: who changes it and who reads it; `tables/puzzles.dot` for the whole picture |
-| write the inventory                            | `tables/items.txt`: an enum for each chapter, the frames of each close-up, where items come and go |
+| give a name to a flag                          | `tables/flags.txt`: who changes it, who reads it and which goal it closes; `tables/puzzles.dot` for the whole picture |
+| write the inventory                            | `tables/items.txt`: an enum for each chapter, the frames of each close-up, where items come and go; `scene_A00.cpp` for what the items do |
 | write a dialogue                               | `tables/choices.txt`: every line to choose, its answer and when it is offered |
 | make the player walk                           | `python files.py routes RESOURCE.A01`, `tables/moves.txt`, `tables/zones.txt` |
 | play voices, sounds and videos                 | `python files.py voices`, `mouths`, `sounds`, `subtitles`; `tables/sounds.txt`, `tables/videos.txt` |
-| know what the engine must offer to the scenes  | `tables/api.h`: the 144 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
+| know what the engine must offer to the scenes  | `tables/api.h`: the 125 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
 | write less                                     | `tables/shapes.txt`: the functions that are the same in many scenes; `tables/unreached.txt`: the ones that nothing calls |
 | test a room                                    | `tables/tests.txt`: every action with the lines it can say |
 | check my reading of a function                 | `python lift.py func 401000`: the draft of the original function |
@@ -59,26 +60,31 @@ and `tables` out of git.
 
 ## The scene files
 
-`tables/scenes` holds one file for each scene, in the layout of the Runaway 3 code:
+`tables/scenes` holds one file for each room, `scene_A01.cpp` for room 101, and one for the code
+that the rooms of a chapter share, `scene_A00.cpp` for chapter 1: its items, its goals, the
+characters that turn up in more than one room. They follow the layout of the Runaway 3 code:
 
-- the `Room` line of each room of the scene;
+- the `Room` line;
 - a summary, as comments: the animations that the scene loads, with their chunk, their frames
   and the part of the room they cover, and the rooms it sends the player to;
-- every function of the scene as a method of the engine, in the order of the original;
-- an enum of the hotspots of each room, and the function that runs the action of the player:
+- every function as a method of the engine, in the order of the original;
+- an enum of the hotspots of the room, and the function that runs the action of the player:
   a `switch` of the hotspot, the verb (`kLook`, `kUse`, `kTalk`, `kGo`: the same numbers as
   `RESOURCE.TAB`) and the item.
 
 ```cpp
 const Room kRoom101 = {kRoom101, 1920, 1080, 12, "RESOURCE.A01", 0, 1, 3};
 
-// 401000 in the original: look LAMP
-void NextBigThingEngine::lookLamp101() {
+// 401000 in the original: use LAMP
+void NextBigThingEngine::useLamp101() {
 	if (!_state.A01_incid[3]) {
-		say(2, 0); // "It gives a warm light."
-	} else {
+		walkTo(objects[kLamp101]);
 		setLampAnimFrame101(4);
 		waitForUcLampState101(1);
+		say(2, 0); // "It gives a warm light."
+		_state.A01_incid[3] = 1; // the player has reached goal 3
+		changeZone(4, 0);
+	} else {
 		say(2, 1); // "Too warm, in fact."
 	}
 }
@@ -91,8 +97,8 @@ void NextBigThingEngine::room101Action(byte spot, Verb verb, byte item) {
 	switch (spot) {
 	case kLamp101:
 		switch (verb) {
-		case kLook:
-			lookLamp101();
+		case kUse:
+			useLamp101();
 			break;
 		}
 		break;
@@ -109,34 +115,46 @@ A function gets its name from what it is for, with the number of its room:
 
 | The function                               | Its name                                             |
 |--------------------------------------------|------------------------------------------------------|
-| runs an action of the player               | `lookLamp101`, `talkToGuard101`, `goToHall101`, `useKeyWithDoor101` |
+| runs an action of the player               | `useLamp101`, `talkToGuard101`, `goToHall101`, `useKeyWithDoor101` |
+| the same, on an item of the inventory      | `lookKey100`, `useOilWithKey100`: 100 for chapter 1, 200 for chapter 2... |
 | is installed by the scene to draw the room | `drawRoom101`                                        |
 | ... to move its animations on              | `animateRoom101`                                     |
 | ... to show its objects in their state     | `showObjectsOfRoom101`                               |
+| ... to find a place where the player can walk, near a click | `nearestWalkableInRoom101`          |
+| ... to say behind what the player is       | `playerLayerOfRoom101`, `setMasksOfRoom101`          |
 | opens the archive and loads the room       | `loadRoom101`, called by `enterRoom101`              |
-| places the player when he comes in         | `room101WayIn0`, `room101WayIn1`: one for each way in |
-| frees the room when he goes out            | `leaveRoom101`                                       |
+| places the player on the way in            | `room101WayIn0`, `room101WayIn1`: one for each way in |
+| frees the room on the way out              | `leaveRoom101`                                       |
 | installs the functions of the scene        | `installRoom101`                                     |
 | only sets the frame of one animation       | `setLampAnimFrame101`                                |
 | only waits for a variable                  | `waitForUcLampState101`                              |
 | starts the line of another character       | `otherLine101`                                       |
 | moves the mouth of a character             | `moveGuardAnimMouth101`                              |
 | draws a character while it talks           | `drawGuardAnimTalking101`                            |
+| gives the frame of a mouth                 | `playerMouthFrame101`, `otherMouthFrame101`          |
+| prepares, runs and goes on with a dialogue | `setUpDialogue101`, `runDialogue101`, `waitChoice101` |
 | plays a gesture of the player              | `playTakeAnimGesture101`                             |
 | says a line over the close-up of an item   | `sayOverCloseUp100_16_0`: the room, the group and the index of the line |
 | plays one video                            | `playVideoVA01`                                      |
 | is used by one named function only         | `talkToGuard101Helper1`: a helper of that function   |
 | is installed with a number that no object uses | `room101Function210`                             |
+| saves or clears the variables of the room  | `saveRoom101`, `resetRoom101`                        |
 | has a name in `symbols.txt`                | that name                                            |
 | anything else                              | `room101_401A30`: its address                        |
 
-About a quarter of the functions still have their address in the name: neither their shape
-nor who uses them tells what they are for. `tables/calls.txt` shows who calls each of them.
+About one function in eight still has its address in the name: neither its shape nor who uses it
+tells what it is for. `tables/calls.txt` shows who calls each of them.
 
 An animation that the original does not save has no name in the program: it is named after the
 chunk it is loaded from. `animation12` is the animation of chunk 12 of the archive of the room,
-and `animation12.iFotogramaActual` the frame it shows, as the original calls that field. The
-tables use the same names.
+and `animation[19 + a1]` one of a group that starts at chunk 19. Its fields are the ones of the
+original: `iFotogramaActual` is the frame it shows, `changed` tells that it must be drawn again.
+The tables use the same names.
+
+The variables of the engine are named in `symbols.txt`: `objects[kLamp101].walkX`,
+`playerMask[1].visible`, `sceneTimers[0]` (2 when it is time for the next frame),
+`gameEngine.Sprite.camAct` (where the player is: `x`, `y`, `zone`, `direction`). A comment says
+which goal of `tables/goals.txt` a variable closes.
 
 ### The calls
 
@@ -151,21 +169,30 @@ Everything else is left as `lift.py` wrote it.
 | `sub_401A80(101, 3, 0);` then `(*waitLine)(1, 1, 1, 1, &sub_401AC0);`, where the first only starts the line of another character | `say(3, 0);` |
 | `(*sceneAnimate)();` `(*sceneDraw)(0, 1);` `engine.updateScreen();` | `nextFrame();`                |
 | `engine.goToRoom(1021, 0);`                                         | `goToRoom(kRoom102, 1);`      |
-| `engine.walkTo(camAct[3], camAct[5], 630, 890, 3, 0, 1);`           | `walkTo(630, 890, 3);`        |
+| `engine.walkTo(camAct.x, camAct.y, 630, 890, 3, 0, 1);`             | `walkTo(630, 890, 3);`        |
+| the same, to `objects[5].walkX`, `objects[5].walkY` and `objects[5].facing` | `walkTo(objects[kLamp101]);` |
+| `engine.placePlayer(630, 890, 3, 0, 255);`                          | `placePlayer(630, 890, 3);`   |
+| a list on the stack, then `engine.changeMaps(2, &local_8);`         | `changeZone(4, 0);` `changeObject(2, 0);` |
 | `(*wait)(160, 0);`                                                  | `wait(160);`                  |
-| `chapter.addItem(5);`, `showItem(5, ...)`, `takeItem(5, ...)`       | `addItem(kPigment);`, `showItem(kPigment, ...)`, `takeItem(kPigment, ...)` |
+| `chapter.addItem(5);`                                               | `addItem(kKey);`              |
+| `takeItem(5, 1, 101, 4, 0, 3, 0, 0, 0);`, `showItem(5, 101, 4, 0, 0, 500);` | `takeItem(kKey, 4, 0);`, `showItem(kKey, 4, 0);` |
 | `SND_Reproducir(2, -1, 45, ...);`                                   | the same, with the name of the sound as a comment |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                      | `_state.A01_incid[6]`         |
 | `engine.updateScreen()`, `(*sceneDraw)(0, 1)`                       | `updateScreen()`, `sceneDraw(0, 1)` |
-| `sub_401000()`, a function of the scene                             | `lookLamp101()`               |
+| `sub_401000()`, a function of the scene                             | `useLamp101()`                |
 
 - `say` waits for the line; `startLine` does not. The speaker of a line is in its text, so the
   same `say` stands for the player and for the others; the function that the original passes
   to draw the mouth of the other character is dropped.
 - A line of another room keeps the room: `say(0, 1, 0);`.
-- The number of `goToRoom` is room × 10 + the way in. A second argument that is not 0 is kept.
-- `walkTo` is only translated in this shape, which is 224 of the 231 calls of the game.
+- The number of `goToRoom` is room × 10 + the way in. The other argument is kept when it is not 0:
+  with `doubleClicked` the player appears in the next room without walking in.
+- The third number of `walkTo` and `placePlayer` is where the player faces: 0 is up, 2 right, 4 down,
+  6 left, and the odd numbers are the diagonals. An object has its own `facing`: when the original
+  uses another one it comes after the object, `walkTo(objects[kLamp101], 5)`.
+- `changeZone(4, 0)` turns a walking zone into another one, or into 0, where the player cannot walk.
+  `changeObject` does the same with the hotspots.
 - The names of the items are the ones of `tables/items.txt`, and the saved variables are the
   fields of `tables/state.cpp`.
 
@@ -183,8 +210,10 @@ A line of a table names the scene, the function and what the player does to run 
 the table is about and the condition, as the drafts write it:
 
 ```
-A01      401000 look LAMP                             -> room 102 way in 1  if !A01_incid[3]
+A01      401000 use LAMP                              -> room 102 way in 1  if !A01_incid[3]
 ```
+
+The condition holds everything that leads there: the `if`s around, and the ones before that return.
 
 **What a scene loads and shows**
 
@@ -193,7 +222,7 @@ A01      401000 look LAMP                             -> room 102 way in 1  if !
 - `frames`: the frames that the scenes show of every animation, function by function.
 - `gestures`: the animations that take the place of the player.
 - `zones`: when a scene changes a walking zone or an object of its room.
-- `moves`: where the player walks and is placed, and how long the scenes wait.
+- `moves`: where the player walks and is placed, at which object, and how long the scenes wait.
 - `exits`: where each scene sends the player: the room and the way in.
 
 **What a scene says and plays**
@@ -209,11 +238,16 @@ A01      401000 look LAMP                             -> room 102 way in 1  if !
 
 **The state of the game**
 
-- `flags`: every variable of the scenes, with the functions that change it and read it.
+- `goals`: the 35 goals of the summary that the game shows to the player, chapter by chapter: when
+  each one appears, when it is done, and what the player did, in the words of the game. Read in
+  order they are a walkthrough.
+- `flags`: every variable of the scenes, with the functions that change it and read it, and the
+  goal that it closes.
 - `puzzles`: what opens what, as a graph for Graphviz: an action changes a variable that
   another action reads.
 - `items`: an enum of the items of each chapter, with the frames of their close-up and their
-  icon, and where the player gets and loses them.
+  icon, and where the player gets and loses them. Every chapter numbers its items from 1, and
+  chapter 5 does it twice: from room 510 on the items are others.
 - `state`: the variables that the game saves, as a C++ structure.
 - `statistics`: the counters of the game and the functions that change them.
 
@@ -238,8 +272,8 @@ A01      401000 look LAMP                             -> room 102 way in 1  if !
 - `check`: what the scenes do, compared with the files of the game.
 
 Three tables are guesses to check, not facts: `unused` (a line can be said in a way the table
-does not see), `speakers` (the colours are matched to the speakers by their number) and the
-purposes that `calls` gives to the functions without a player action.
+does not see), the objects that `speakers` gives to each speaker, and the purposes that `calls`
+gives to the functions without a player action.
 
 ### The check
 
@@ -249,10 +283,11 @@ purposes that `calls` gives to the functions without a player action.
 - every frame that a scene shows must be one of the frames of its animation;
 - every room, line, option, item, sound and video that a scene names must exist;
 - every point where the player is sent or placed must be in a walking zone;
-- the close-up of every item must be inside the video of the items of its chapter.
+- the close-up of every item must be inside the video of the items of its chapter;
+- the items of room 510 must have the names that the program gives them.
 
-It prints how many it checked of each kind, then what does not match. Today that is 48 out of
-5632, and what does not match is either a mistake of the tools or one of the original. A line
+It prints how many it checked of each kind, then what does not match. Today that is 45 out of
+5893, and what does not match is either a mistake of the tools or one of the original. A line
 whose text does not exist is one of the original: the game shows nothing there. When the room
 of such a line is a number from 1 to 6, the check also shows the text of the same group under
 room 100, 200..., which is where the lines of that chapter are.
@@ -261,9 +296,9 @@ room 100, 200..., which is where the lines of that chapter are.
 
 | Command                               | What it gives                                              |
 |---------------------------------------|------------------------------------------------------------|
-| `rooms`                               | Every room of `RESOURCE.TAB`: its objects by name, and the function that each verb and each item runs |
+| `rooms`                               | Every room of `RESOURCE.TAB`: its objects by name, the icons of the cursor over them, where the player stands to use them and faces, the function that each verb and each item runs, and what the player does before it |
 | `rooms --cpp`                         | The rooms as `Room` lines for the engine                   |
-| `texts [ROOM...]`                     | The texts, with their id, speaker and colour               |
+| `texts [ROOM...]`                     | The texts, with their id, speaker and the channel of their voice |
 | `voices`                              | The voice of every text: archive, offset and size          |
 | `mouths`                              | The frames of the mouth for every spoken text              |
 | `sounds`                              | The sounds of the `RESOURCE.S0x` archives, slot by slot    |
@@ -285,7 +320,7 @@ in place of the jumps.
 
 ```
 python lift.py scenes                 the scenes found in the program
-python lift.py scene A01              the draft of a scene, by archive name or by number
+python lift.py scene A01              the draft of a room; A00 is the code that the rooms of chapter 1 share
 python lift.py scene all              one file for each scene in out/, plus before_scenes.cpp
 python lift.py func 401000 401050     the draft of single functions, by address
 python lift.py names                  the saved variables, with their original names
@@ -295,8 +330,7 @@ python lift.py stats                  how much is understood, and the self-check
 ```
 
 - With `scene all`, `-o` names the folder of the drafts, in place of `out`. The folder also
-  gets `saved_names.txt`, the output of `names`, and `before_scenes.cpp`, which holds the
-  engine and the code that the scenes share.
+  gets `saved_names.txt`, the output of `names`, and `before_scenes.cpp`, which holds the engine.
 - `api` and `stats` look at the code from the address 41A000 on, where the game code starts.
   `stats` takes another address to start from: `python lift.py stats 430000`.
 - `api` lists, most used first, the functions of the libraries and the engine functions that
@@ -308,10 +342,10 @@ python lift.py stats                  how much is understood, and the self-check
 // look LAMP
 // 00401000
 void sub_401000() {
-	if (!A01_lampSeen[0]) {
-		engine.say(101, 2, 0); // "What a strange lamp."
+	if (!A01_incid[2]) {
+		engine.say(101, 1, 0); // "What a strange lamp."
 	} else {
-		engine.say(101, 2, 1); // "I have looked at it long enough."
+		engine.say(101, 1, 1); // "I have looked at it long enough."
 	}
 }
 ```
@@ -331,7 +365,9 @@ void sub_401000() {
   used more than once.
 - `asm(...)` marks an instruction that the tool does not understand; the header of the function
   says how many places are not understood.
-- `B(...)`, `W(...)`, `D(...)` read a byte, a word or a double word at a computed address.
+- `B(...)`, `W(...)`, `D(...)` read a byte, a word or a double word at a computed address:
+  `W(&g_5A0000 + a1 * 48)` is a word in an array of things of 48 bytes that has no name yet.
+- `m_2E` is the field at offset 0x2E of an object that has no description yet.
 
 ### symbols.txt
 
@@ -340,19 +376,31 @@ line when you understand what a function or a variable is, then run the tools ag
 name you add shows up in all the drafts, the scene files and the tables.
 
 ```
-407910 say            # (room, group, index): shows a line of text
-52CCA0 engine         # the game object
+407910 say(room, group, index)    # shows a line of text
+52CCA0 engine                     # the game object
 52CCC2 functions[300*4]
+1FAB515 objects[32] Object
 4ED130 @ftol
+
+struct Object 161
+    0x04 walkX                    # where the player stands to use it
+    0x08 walkY
 ```
 
 - A line holds an address in hexadecimal, a name and, after a `#`, a note. Empty lines and lines
   that start with `#` are skipped.
 - A function with a name is called by that name. A method is written after the name of its
   object: `engine.say(...)`.
+- The names between brackets are the ones of the parameters. A pointer to a function can have them
+  too, and gives them to all the functions that it gets: `scenePlayerLayer(Step step, Layer *layer)`.
 - `name[count*size]` is an array of `count` elements of `size` bytes, and its elements are
-  written `name[index]`. The array `functions` must keep its name: it is the table where the
-  scenes put their functions.
+  written `name[index]`.
+- `struct` describes an object: its size, then the offset and the name of its fields, in lines
+  that start with a space. `name Type` is an object, `name[count] Type` an array of them, and the
+  drafts then show `objects[2].walkX` in place of an address. The variables that have a name in
+  the saved games can have a type as well.
+- The tools look for many of the names that are there now, to find the rooms, the items, the goals
+  and the calls that they translate: add names, but do not change those.
 - A name that starts with `@` is a function of the compiler that the tool handles itself:
   `@ftol` turns a float into an integer, `@cookie` and `@chkstk` check the stack and are left out
   of the drafts.
@@ -363,8 +411,10 @@ name you add shows up in all the drafts, the scene files and the tables.
 On the game code (3570 functions, 232,000 instructions): 99.3% of the functions are fully
 understood, and 8 functions still need a `goto`.
 
-`stats` also checks every draft against the original: each of the 28,636 calls and of the 40,312
-statements must be written exactly once.
+`stats` also checks every draft against the original: each of the 28,636 calls and of the 40,309
+statements must be written exactly once. What the compiler adds is then folded: `switch (x)` for a
+copy of `x` in a variable of its own, `new ResourceFile(...)` for the memory and the constructor, one
+line for the copy of a structure.
 
 What the check does not prove: that every condition has the right direction and that every
 expression is right. Only a few functions were compared by hand with the disassembly. Compare a
@@ -372,12 +422,10 @@ draft with the game before trusting a detail.
 
 ### Known limits
 
-- Structures passed by value to a function are shown as `stack`.
+- A structure passed by value to a function is shown as `stack`, unless it is a step of the player.
 - A value that stays in a register from one block of code to another is shown with the name of
   the register (`eax`, `ecx`).
 - Unsigned and signed comparisons are written in the same way.
-- The scenes are found from the function where each one installs its own functions; a few scenes
-  that do it differently end up in the file of the scene before them.
 
 ## The formats
 
@@ -387,7 +435,8 @@ draft with the game before trusting a detail.
 - **Areas and maps** (chunks 1 and 2 of a room archive): the areas are runs of an area number
   and a length, two 16-bit numbers each, row after row. The maps are nine tables of 65536
   bytes that give, for an area, its walking zone (table 0; zone 0 is where the player cannot
-  walk), its object (table 1) and, in the other tables, its depth and its light.
+  walk), its object (table 1), its lights (2 to 5), the sound of the steps (6) and the planes that
+  give the height (7) and the tilt (8) of the player.
 - **Walking routes** (chunk 3 of a room archive): two tables for 32 zones. The first gives, for
   a zone and the one next to it, up to 20 points where the player can cross from one to the
   other (x and y as 32-bit numbers; the list ends at x = 65535): the original takes the nearest.
@@ -399,19 +448,31 @@ draft with the game before trusting a detail.
   chunks. A bank is a table of 8 directions by 123 frames, with 44 bytes for each frame (offset,
   spans of the body, spans of the shadow, the rectangle of the body and the one of the shadow),
   and one chunk of spans for each direction.
-- **Rooms** (`RESOURCE.TAB`): a count, the ids, the offsets, and for each room its size, the
-  limits of the scrolling and of the player, two tables for the height of the player, the
-  lights, the objects (27 bytes each: id, kind, cursor, variant, direction, the points where the
-  player walks to and where the name goes, the facing), what each verb on an object runs, and
-  what each item used on an object runs. The functions are numbers: a scene installs its own
-  from 201 on.
+- **Rooms** (`RESOURCE.TAB`): a count, the ids, the offsets, and for each room:
+  - its size, the limits of the scrolling and the ones of the player;
+  - the planes for the height and the ones for the tilt of the player: a number and three points
+    x, y, z, as floats;
+  - the lights: up to four groups of a number and 28 bytes;
+  - the objects, 27 bytes each: number, icons that the right button swaps, first icon, kind and
+    direction of the arrow of an exit; then nine 16-bit numbers: the place where the player walks
+    to, the one to turn to, the ones of the icon and of the name (x and y each), and one more;
+    then four bytes, of which the second is where the player faces and the third is 1 for an exit
+    that a double click leaves at once. Object 0 is the floor;
+  - what each verb on an object runs, and what each item used on an object runs, 5 bytes each:
+    object, verb or item, function (16 bits), and what the player does before: 0 turns to the
+    object, 1 walks there, 3 walks there without stopping, 255 nothing.
+
+  The functions are numbers: a scene installs its own from 201 on, a chapter the ones of its
+  items from 101 on. The rooms 100, 200... are the inventories: their objects are the items.
 - **Texts** (`RESOURCE.003`): a count, the sorted ids, and one record of 403 bytes for each text:
-  401 bytes of text, the speaker and the colour. Every byte of a text is xored with the byte
+  401 bytes of text, the speaker and the channel of the voice; the colour of a line depends on its
+  speaker. Every byte of a text is xored with the byte
   before it; the first one with the low byte of the record number. An id is
   room × 100000 + group × 1000 + index × 10 + variant. The variants 1, 2... are the next parts
   of a long line: the original shows them one after the other. Group 99 holds the names of the
   objects, where a variant is another name for the same object, and the rooms 100, 200... hold
-  the lines and the names of the inventory items of their chapter.
+  the lines and the names of the inventory items of their chapter. From room 510 on the items are
+  numbered from 1 again, and their names are the ones from 15 to 28 of room 500.
 - **Voices and sounds** (`Dataa/DATAA0.000`..., `RESOURCE.S00`...): a count and entries of 49
   bytes: offset, size, kind (1 for MP3, 0 for WAV) and a name of 20 UTF-16 characters. A voice
   is named after the id of its text (`10102000.mp3`). The voices of chapter N are in `DATAAN.000`
@@ -421,8 +482,9 @@ draft with the game before trusting a detail.
 - **Subtitles** (`Datav/*.001`, next to the video of the same name): text. For each line a
   comment with the Spanish words, `B` and the frame where it starts, `F` and the room, the group
   and the index of the text.
-- **Items** (`Datav/VA00.000`..., one video for each chapter): the close-up of an item is a run
-  of frames of the video, 49 for most items; the frames are counted from 1.
+- **Items** (`Datav/VA00.000`..., one video for each chapter, and `VE50.000` from room 510 on): the
+  close-up of an item is a run of frames of the video, 49 for most items; the frames are counted
+  from 1.
 - **Pictures of the help** (`RESOURCE.G01`): JPEG pictures of 500 × 325. The original shows
   the picture "first of the chapter + number", and the chapters start at 0, 25, 137, 50, 72 and
   151.
