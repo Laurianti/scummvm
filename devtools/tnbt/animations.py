@@ -480,8 +480,7 @@ NAME = r"(?:_state\.)?(\w+)(?:\[((?:[^\[\]]|\[\w*\])*)\])?"
 DRAW_RE = re.compile(NAME + r"(?:\.|->)DrawFrame\(&roomLayer\[(\d+)\], (\d), ")
 REPLACE_RE = re.compile(r"drawPlayerAnimation\(&?" + NAME + r"\);|animate\((\d+), ")
 POINTER_RE = re.compile(r"\b(\w+) = &" + NAME + ";")
-
-
+# A condition on the place of the player: "y < 850".
 LIMIT_RE = re.compile(r"(\w+) ([<>])=? (\d+)")
 
 
@@ -531,9 +530,20 @@ def keep_one(conditions, strict):
     return [one for one in conditions if one in kept or not LIMIT_RE.fullmatch(one)]
 
 
+def join_ways(ways):
+    """Two ways that differ only in a condition, true in one and false in the other, are one without it."""
+    for way in ways:
+        for condition in way:
+            rest = [one for one in way if one != condition]
+            other = next((one for one in ways if set(one) == {*rest, tables.negate(condition)}), None)
+            if other:
+                return join_ways([one for one in ways if one is not way and one is not other] + [rest])
+    return ways
+
+
 def tell_any(ways):
     """Some ways to get to the same place in a few words: "(y < 850 and zone == 3) or zone == 5", or "" for always."""
-    ways = [way for way in map(simplify, ways) if way is not None]
+    ways = join_ways([way for way in map(simplify, ways) if way is not None])
     for alone in [way[0] for way in ways if len(way) == 1]:
         # "a, or else b" is "a or b"
         ways = [[one for one in way if one != tables.negate(alone)] for way in ways]
@@ -541,12 +551,13 @@ def tell_any(ways):
         return "" if ways else "never"
     single = keep_one([way[0] for way in ways if len(way) == 1], strict=False)
     ways = [way for way in ways if len(way) > 1 or way[0] in single]
-    words = [" and ".join("(%s)" % one if " or " in one and len(way) > 1 else one for one in map(tell_one, way))
-             for way in ways]
-    return " or ".join("(%s)" % one if len(words) > 1 and " and " in one else one for one in dict.fromkeys(words))
+    told = [" and ".join("(%s)" % one if " or " in one and len(way) > 1 else one for one in map(tell_one, way))
+            for way in ways]
+    return " or ".join("(%s)" % one if len(told) > 1 and " and " in one else one for one in dict.fromkeys(told))
 
 
 def tell_one(condition):
+    """A condition in words: "!(a && b)" is "!a or !b"."""
     both = condition.startswith("!(") and tables.split_outside(condition[2:-1], "&&")
     if both and len(both) > 1:
         condition = " || ".join(map(tables.negate, both))
