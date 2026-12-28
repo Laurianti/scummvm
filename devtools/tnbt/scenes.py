@@ -483,6 +483,8 @@ def walk(node):
 SHORT_CALLS = {
     "playSound": "SND_Reproducir(2, -1, NUMBER, 1, 0, SIDE, 0.0f, 0.0f, 0.0f, VOLUME, VOLUME, 0, 0, 1);",
     "playStep": "SND_ReproducirPasoAni(GROUND, 0, SIDE, 0.0f);",
+    "setOption": "texts.setOption(MENU, OPTION, SHOWN, NEXT, ROOM, ROW, LINE, OTHER_ROOM, OTHER_ROW, OTHER_LINE, "
+                 "ONCE, SILENT, DELAY, EVENT);",
     "playMovie": """
         input.clearInput();
         choicesLayer.FillTexture(0, 0);
@@ -653,6 +655,13 @@ class Writer:
             values = {"NUMBER": nodes[0], "SIDE": nodes[1], "VOLUME": (nodes[2:] or [("number", "1.0f")])[0]}
         elif name == "playStep":
             values = {"SIDE": nodes[0], "GROUND": (nodes[1:] or [parse(tables.UNDER_THE_PLAYER).expression()])[0]}
+        elif name == "setOption":
+            usual = [("number", text) for text in ("0", "0", "1", "0", "0", "0")]
+            nodes = nodes + usual[len(nodes) - 6:]
+            room = "number", str(self.room)
+            values = dict(zip(("MENU", "OPTION", "SHOWN", "NEXT", "ROW", "LINE", "OTHER_ROW", "OTHER_LINE", "ONCE",
+                               "SILENT", "DELAY", "EVENT"), nodes))
+            values.update(ROOM=room, OTHER_ROOM=usual[0] if nodes[6:8] == usual[:2] else room)
         elif name == "playMovie":
             values = {"FILE": ("string", '"DATAV\\\\%s' % nodes[0][1][1:]),
                       "FOLLOWER": (nodes[1:] or [("number", "0")])[0]}

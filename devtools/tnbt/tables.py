@@ -1469,6 +1469,18 @@ def drop_unread(body, names):
                     and (one.split(" ")[0] in names or one.endswith("= esp;")))]
 
 
+def short_option(numbers, room):
+    """The numbers of an option of a dialogue without the ones that nearly always are the same, or None.
+
+    They are the room of the line and of the answer, the answer when there is none, and the last four.
+    """
+    line, answer, last = numbers[5:7], numbers[8:10], numbers[10:]
+    if numbers[4] != str(room) or numbers[7] != ("0" if answer == ["0", "0"] else str(room)):
+        return None
+    last = [] if last == ["1", "0", "0", "0"] else last
+    return numbers[:4] + line + (answer if last or answer != ["0", "0"] else []) + last
+
+
 def match_lines(lines, start, patterns):
     """Whether some lines in a row are like some (depth from the first one, expression) pairs."""
     return start + len(patterns) <= len(lines) and all(
@@ -1737,6 +1749,9 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
             found.group(1), found.group(2), "" if found.group(3) == "1.0f" else ", " + found.group(3)), code_part)
         code_part = STEP.sub(lambda found: "playStep(%s%s);" % (
             found.group(2), "" if found.group(1) == UNDER_THE_PLAYER else ", " + found.group(1)), code_part)
+        option = short_option(arguments(code_part, "texts.setOption") or [""] * 14, room)
+        if option:
+            code_part = "setOption(%s);" % ", ".join(option)
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
     return drop_unused(fold_animations(fold_movies(fold_next_lines(lines, counters), silent)))
 

@@ -197,6 +197,7 @@ Everything else is left as `lift.py` wrote it.
 | `if (A01_incid[6] < 2)` a line and `A01_incid[6]++`, or else one of these lines by chance | `say(2, nextLine(_state.A01_incid[6], 2));` |
 | `animation12.SetFrame(0);`, then a loop that shows one more frame every time that a timer ends, until 18 | `animate(12, 1, 18);` |
 | `videos.openVideo(videoSlot, "DATAV\\VA02.000")`, with what plays it and closes it | `playMovie("VA02.000");` |
+| `texts.setOption(0, 1, 1, 2, 101, 92, 3, 101, 93, 3, 1, 0, 0, 0);`  | `setOption(0, 1, 1, 2, 92, 3, 93, 3);` |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                      | `_state.A01_incid[6]`         |
 | `engine.updateScreen()`, `(*sceneDraw)(0, 1)`                       | `updateScreen()`, `sceneDraw(0, 1)` |
@@ -224,6 +225,10 @@ Everything else is left as `lift.py` wrote it.
   `playSound(45, 0.3f);` `animate(12, 9, 18);` the sound starts with frame 9. A loop that does
   anything else is left as it is.
 - `playMovie("VA02.000", &playVideoVA02Helper1)` calls that function at every frame of the video.
+- `setOption(0, 1, 1, 2, 92, 3, 93, 3)` puts a line in a dialogue. It is in menu 0, with number 1,
+  it can be seen (1), and menu 2 comes after it; 255 would end the dialogue. The player says
+  `say(92, 3)` and gets the answer `say(93, 3)`: without an answer the last two numbers are not there.
+  When four more come after them, they are the last ones of `struct Option` in `symbols.txt`.
 - The names of the items are the ones of `tables/items.txt`, and the saved variables are the
   fields of `tables/state.cpp`.
 
@@ -240,7 +245,7 @@ In the Runaway 3 code the closest calls are:
 | `playMovie("VA02.000")`                    | `playMovie("DATAVB06.000")`                               |
 | `takeItem(kKey, 4, 0)`, `showItem(kKey, 4, 0)` | `take(item, speech)`, `showItem(item, speech)`        |
 | `removeItem(kKey)`                         | `removeItem(item)`                                        |
-| the menus of `tables/choices.txt`          | `choose(options)`                                         |
+| `setOption(0, 1, 1, 2, 92, 3)`, for each line of a menu | `choose(options)`, where each one is a `Choice(row, variant)` |
 
 ## The tables
 
