@@ -383,12 +383,12 @@ A1C997 windowActive
 4CEC70 saveChapter6
 42C520 saveSounds
 429BB0 nameEngineVariables    # fills variableNames[0]
-432050 nameChapter1Variables  # each of these also calls the function of every scene of the chapter
-4502C0 nameChapter2Variables
-46C540 nameChapter3Variables
-487770 nameChapter4Variables
-49FF90 nameChapter5Variables
-4CEAE0 nameChapter6Variables
+432050 nameVariablesOfChapter1  # each of these also calls the function of every scene of the chapter
+4502C0 nameVariablesOfChapter2
+46C540 nameVariablesOfChapter3
+487770 nameVariablesOfChapter4
+49FF90 nameVariablesOfChapter5
+4CEAE0 nameVariablesOfChapter6
 42BF80 nameSoundVariables
 42BDB0 resetEngine
 432260 resetChapter1
