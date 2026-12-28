@@ -2659,6 +2659,8 @@ def main():
     args = parser.parse_args()
 
     exe = os.path.join(args.game, 'The Next Big Thing.exe')
+    if not os.path.exists(exe):
+        sys.exit('%s: The Next BIG Thing is not in this folder. Name its folder with --game' % args.game)
     dumpbin, undname = find_tool('dumpbin.exe'), find_tool('undname.exe')
     if not os.path.exists(os.path.join(CACHE_FOLDER, 'code.asm')) and not dumpbin:
         sys.exit('dumpbin.exe not found: it comes with the C++ tools of Visual Studio')
