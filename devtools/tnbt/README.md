@@ -530,7 +530,7 @@ scene_A01.cpp:140 lookLamp101
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3232 of the 3249 functions of the scenes do what the original does, and
-none does something else. The 17 left do not run here: `-v` tells why. 31,988 of the 33,829
+none does something else. The 17 left do not run here: `-v` tells why. 31,755 of the 33,596
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see
@@ -694,8 +694,8 @@ understood, and 7 functions still need a `goto`.
 
 `stats` also checks every draft against the original: each of the 28,632 calls and of the 40,294
 statements must be written exactly once. What the compiler adds is then folded: `switch (x)` for a
-copy of `x` in a variable of its own, `new ResourceFile(...)` for the memory and the constructor, one
-line for the copy of a structure.
+copy of `x` in a variable of its own, where the cases get their numbers back,
+`new ResourceFile(...)` for the memory and the constructor, one line for the copy of a structure.
 
 That every condition and every expression is right is what `compare.py` finds out, for the scenes. The
 drafts of the engine have no such check: when a detail matters, look at the instructions of the

@@ -2774,25 +2774,30 @@ def fold_new(text):
     return result
 
 
-SWITCH_RE = re.compile(r'(\n\t*)(local_[0-9A-F]+) = (.+);\1switch \(\2\) \{')
+SWITCH_RE = re.compile(r'(\n\t*)(local_[0-9A-F]+) = (.+);(?:\1\2(--| -= (\d+));)?\1switch \(\2\) \{')
 
 
 def fold_switches(text):
-    """Write "switch (value)" where the original first copies the value to a variable of its own."""
-    folded = []
+    """Write "switch (value)" where the original first copies the value to a variable of its own.
 
-    def fold(match):
-        indent, name, value = match.groups()
+    When the first case is not 0 the original also takes its number away from the copy: the cases get it back."""
+    position = 0
+    while True:
+        match = SWITCH_RE.search(text, position)
+        if not match:
+            return text
+        indent, name, value, less, first = match.groups()
         # the declaration, the copy and the switch: nothing else may use the variable
-        if len(re.findall(r'\b%s\b' % name, text)) != 3:
-            return match.group()
-        folded.append(name)
-        return '%sswitch (%s) {' % (indent, value)
-
-    result = SWITCH_RE.sub(fold, text)
-    for name in folded:
-        result = undeclare(result, name)
-    return result
+        if len(re.findall(r'\b%s\b' % name, text)) != (4 if less else 3):
+            position = match.end()
+            continue
+        end = text.index(indent + '}', match.end())
+        cases = text[match.end():end]
+        if less:
+            cases = re.sub(r'(%scase )(-?\d+):' % indent,
+                           lambda case: '%s%d:' % (case.group(1), int(case.group(2)) + int(first or 1)), cases)
+        text = undeclare('%s%sswitch (%s) {%s%s' % (text[:match.start()], indent, value, cases, text[end:]), name)
+        position = 0
 
 
 def undeclare(text, name):
