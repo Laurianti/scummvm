@@ -37,6 +37,13 @@ TEXT_SIZE = 401
 NAMED_ENTRY = 49     # offset, size, kind and a name of 20 UTF-16 characters
 HOTSPOT_NAMES = 99   # the group of the texts that holds the names of the objects
 VERBS = {1: "look", 2: "use", 3: "talk", 4: "go"}
+# The two icons of an object, that the right button swaps; the other values stand for one icon only.
+ICONS = {1: (1, 2), 2: (1, 3), 3: (2, 3), 4: (1, 4), 5: (2, 4)}
+# The directions of the player and of the arrow over an exit.
+DIRECTIONS = ("up", "up right", "right", "down right", "down", "down left", "left", "up left")
+# What the player does before the function of an action runs.
+APPROACHES = {0: "turns to it", 1: "walks there", 2: "walks there, facing any way", 3: "walks there without stopping",
+              255: "stays as it is"}
 
 # From this room on, chapter 5 has other items, numbered from 1 again. The program, not the data, says which
 # texts name them: function 49E3E0 of the original. Item 6 is the apple, then the magnetized apple (21).
@@ -166,12 +173,14 @@ def load_rooms(game):
             reader.skip(reader.byte() * 29)    # lights
         objects = []
         for _ in range(reader.byte()):
-            hotspot, kind, cursor, variant, direction = reader.take("5B")
+            hotspot, icons, cursor, arrow, arrow_direction = reader.take("5B")
             points = reader.take("9H")
-            facing = reader.take("4B")[1]
-            objects.append({"id": hotspot, "kind": kind, "cursor": cursor, "variant": variant, "direction": direction,
-                            "walk": (points[0], points[1]), "icon": (points[4], points[5]),
-                            "name": (points[6], points[7]), "facing": facing})
+            _, facing, leaves_at_once, _ = reader.take("4B")
+            objects.append({"id": hotspot, "icons": icons, "cursor": cursor,
+                            "arrow": arrow, "arrow direction": arrow_direction,
+                            "walk": (points[0], points[1]), "turn": (points[2], points[3]),
+                            "icon": (points[4], points[5]), "name": (points[6], points[7]),
+                            "facing": facing, "leaves at once": leaves_at_once})
         actions = [reader.take("BBHB") for _ in range(reader.byte())]
         items = [reader.take("BBHB") for _ in range(reader.byte())]
         rooms.append({"id": room, "width": width, "height": height, "scroll": scroll, "player": player,
@@ -269,6 +278,22 @@ def item_name(texts, room, item):
     return "item %d" % item
 
 
+def icons(thing):
+    """The icons that the cursor takes over an object, the first one first: "look, use"."""
+    if not thing["cursor"]:
+        return "no icon"
+    others = [VERBS[icon] for icon in ICONS.get(thing["icons"], ()) if icon != thing["cursor"]]
+    return ", ".join([VERBS[thing["cursor"]]] + others)
+
+
+def exit_notes(thing):
+    """What only the exits have: where the arrow of the cursor points, and what a double click does."""
+    if thing["cursor"] != 4:
+        return ""
+    return ", arrow %s%s" % (DIRECTIONS[thing["arrow direction"]],
+                             ", a double click leaves at once" if thing["leaves at once"] else "")
+
+
 def print_rooms(game, out):
     texts = load_texts(game)
     for room in load_rooms(game):
@@ -278,16 +303,24 @@ def print_rooms(game, out):
         out.write("room %d  %s  %dx%d\n" % (room["id"], archive or "no archive", room["width"], room["height"]))
         if any(room["scroll"]) or any(room["player"]):
             out.write("  scrolling %d,%d - %d,%d   player %d,%d - %d,%d\n" % (room["scroll"] + room["player"]))
+        # Object 0 is the floor: a click on it only makes the player walk.
+        if any(hotspot == 0 and approach == 255 for hotspot, _, _, approach in room["actions"]):
+            out.write("  the player does not walk here\n")
         for thing in room["objects"]:
-            out.write("  object %2d  %-34s cursor %d  walk to %d,%d facing %d  name at %d,%d\n" % (
-                thing["id"], object_name(texts, room["id"], thing["id"]) or "(no name)", thing["cursor"],
-                thing["walk"][0], thing["walk"][1], thing["facing"], thing["name"][0], thing["name"][1]))
-            for hotspot, verb, function, _ in room["actions"]:
+            if not thing["id"]:
+                continue
+            out.write("  object %2d  %-34s %-10s walk to %d,%d facing %s, turn to %d,%d, name at %d,%d%s\n" % (
+                thing["id"], object_name(texts, room["id"], thing["id"]) or "(no name)", icons(thing),
+                thing["walk"][0], thing["walk"][1], DIRECTIONS[thing["facing"]],
+                thing["turn"][0], thing["turn"][1], thing["name"][0], thing["name"][1], exit_notes(thing)))
+            for hotspot, verb, function, approach in room["actions"]:
                 if hotspot == thing["id"]:
-                    out.write("      %-36s function %d\n" % (VERBS.get(verb, "action %d" % verb), function))
-            for hotspot, item, function, _ in room["items"]:
+                    out.write("      %-36s function %d  %s\n" % (
+                        VERBS.get(verb, "action %d" % verb), function, APPROACHES[approach]))
+            for hotspot, item, function, approach in room["items"]:
                 if hotspot == thing["id"]:
-                    out.write("      %-36s function %d\n" % ("use " + item_name(texts, room["id"], item), function))
+                    out.write("      %-36s function %d  %s\n" % (
+                        "use " + item_name(texts, room["id"], item), function, APPROACHES[approach]))
         out.write("\n")
 
 
