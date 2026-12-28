@@ -39,7 +39,7 @@ import lift
 DRAFTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 ROLES = {0: "background", 1: "areas", 2: "maps", 3: "routes"}
 VERB_NAMES = {1: "kLook", 2: "kUse", 3: "kTalk", 4: "kGo"}
-FLAG = re.compile(r"\b[A-F]\d\d_\w+(?:\[\d+\])?")
+FLAG = re.compile(r"\b[A-F]\d\d_(?!Initialize_)\w+(?:\[\d+\])?")
 VIDEO = re.compile(r'openVideo\([^,]+, "DATAV\\\\(\w+\.000)"')
 
 
