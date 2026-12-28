@@ -70,6 +70,7 @@ ACCESS_NAMES = {0: 'P', 1: 'B', 2: 'W', 4: 'D', 8: 'Q', 10: 'T'}
 
 REGISTER_RE = re.compile(r'\b(e?[abcd]x|[abcd][lh]|e?[sd]i)\b')
 CODE_ADDRESS_RE = re.compile(r'[0-9A-F]{8}')
+IMPORT_JUMP_RE = re.compile(r'dword ptr ds:\[0?([0-9A-F]+)h\]')
 LISTING_LINE_RE = re.compile(r'  ([0-9A-F]{8}): (\S.*)')
 # The size of the objects of PS_GFXLib.dll that the scenes keep in arrays.
 OBJECT_SIZES = {'CPSAnim': 48, 'CPSLayer': 948}
@@ -673,6 +674,12 @@ class Program:
         self.rdata_range = executable.section_range('.rdata')
         self.data_range = executable.section_range('.data')
         self.special_functions = {address: name for address, name in self.symbols.items() if name.startswith('@')}
+        # {function that only jumps to one of a library: the address of its import}
+        self.jumps_to_library = {}
+        for address, (mnemonic, operands) in instructions.items():
+            match = IMPORT_JUMP_RE.fullmatch(operands) if mnemonic == 'jmp' else None
+            if match and int(match.group(1), 16) in imports:
+                self.jumps_to_library[address] = int(match.group(1), 16)
         self.find_functions()
         # a function that is kept in a pointer has the parameters of the pointer
         for mnemonic, operands in instructions.values():
@@ -1665,6 +1672,8 @@ class BlockLifter:
         if slot_left:
             cleanup = (cleanup or 0) + 1
         target = direct_target(operands)
+        if target in program.jumps_to_library:
+            target, operands = None, 'dword ptr ds:[%Xh]' % program.jumps_to_library[target]
         this = None
         argument_count = None
         if target is not None:
