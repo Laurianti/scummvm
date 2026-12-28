@@ -31,8 +31,9 @@ namespace NextBigThing {
 struct RoomInfo {
 	enum { kHotspotCount = 32 };
 
-	bool load(uint id);
+	bool load(uint room);
 
+	uint id = 0;
 	int width = 0, height = 0;
 	// Where each hotspot is, to choose on which side of the cursor its name goes.
 	Common::Point namePoints[kHotspotCount];

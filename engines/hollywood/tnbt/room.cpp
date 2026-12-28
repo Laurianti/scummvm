@@ -25,17 +25,18 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-bool RoomInfo::load(uint id) {
+bool RoomInfo::load(uint room) {
 	Common::File file;
 	if (!file.open("RESOURCE.TAB"))
 		return false;
 	const uint count = file.readByte();
 	uint index = 0;
-	while (index < count && file.readUint16LE() != id)
+	while (index < count && file.readUint16LE() != room)
 		++index;
 	if (index == count || !file.seek(1 + count * 2 + index * 4) || !file.seek(file.readUint32LE()))
 		return false;
 
+	id = room;
 	width = file.readUint16LE();
 	height = file.readUint16LE();
 	file.skip(16); // Scrolling

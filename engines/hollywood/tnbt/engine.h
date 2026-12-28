@@ -44,7 +44,7 @@ private:
 	enum { kHotspotNames = 99 };
 
 	bool loadInterface();
-	bool loadScene();
+	bool loadRoom(uint room);
 	Common::U32String hotspotName(byte hotspot) const;
 	bool loadBackground(uint chunk);
 	bool loadMask(uint chunk);

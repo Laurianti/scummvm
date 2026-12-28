@@ -20,9 +20,11 @@
  */
 
 #include "common/algorithm.h"
+#include "common/config-manager.h"
 #include "common/debug.h"
 #include "common/endian.h"
 #include "common/events.h"
+#include "common/file.h"
 #include "common/fs.h"
 #include "common/memstream.h"
 #include "common/system.h"
@@ -56,8 +58,9 @@ Common::Error NextBigThingEngine::run() {
 	_screen.create(kWidth, kHeight, format);
 	if (!loadInterface())
 		return Common::Error(Common::kReadingFailed, "Cannot load the interface");
-	if (!loadScene())
-		return Common::Error(Common::kReadingFailed, "Cannot load the first scene");
+	const uint room = ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : kParkingLot;
+	if (!loadRoom(room))
+		return Common::Error(Common::kReadingFailed, Common::String::format("Cannot load room %u", room));
 	CursorMan.setDefaultArrowCursor();
 	CursorMan.showMouse(true);
 
@@ -77,14 +80,23 @@ bool NextBigThingEngine::loadInterface() {
 	return archive.open("RESOURCE.IFZ", 95, true) && _font.load(archive, Font::kSize36) && _texts.load();
 }
 
-bool NextBigThingEngine::loadScene() {
-	debugC(1, kDebugScene, "The Next BIG Thing: room %d", kParkingLot);
-	return _room.load(kParkingLot) && _archive.open("RESOURCE.A01", 13, true) && loadBackground(0) &&
-		loadMask(1) && loadGraphic(4, _foreground) && loadGraphic(8, _liz);
+bool NextBigThingEngine::loadRoom(uint room) {
+	debugC(1, kDebugScene, "The Next BIG Thing: room %u", room);
+	// Room 101 is in RESOURCE.A01 and room 507 in RESOURCE.E07.
+	const Common::Path name(Common::String::format("RESOURCE.%c%02u", 'A' + room / 100 - 1, room % 100));
+	Common::File file;
+	if (room < 100 || !_room.load(room) || !file.open(name))
+		return false;
+	const uint chunks = file.readUint32LE() / 4;
+	file.close();
+	if (!_archive.open(name, chunks, true) || !loadBackground(0) || !loadMask(1))
+		return false;
+	// Only the parking lot has its own graphics so far.
+	return room != kParkingLot || (loadGraphic(4, _foreground) && loadGraphic(8, _liz));
 }
 
 Common::U32String NextBigThingEngine::hotspotName(byte hotspot) const {
-	return _texts.get(kParkingLot, kHotspotNames, hotspot);
+	return _texts.get(_room.id, kHotspotNames, hotspot);
 }
 
 bool NextBigThingEngine::loadBackground(uint chunk) {
