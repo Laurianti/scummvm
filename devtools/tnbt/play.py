@@ -95,6 +95,8 @@ class Game(Machine):
                             if STORY_RE.fullmatch(name))
         self.story_starts = [address for address, _, _ in self.story]
         self.watched = frozenset(address + offset for address, size, _ in self.story for offset in range(size))
+        self.flags, self.flag_names = {}, {}
+        self.name_flags(os.path.join(tables.SCENES, tables.FLAGS))
         self.archives = {}               # {address of a ResourceFile: name of the archive; of an animation: its chunk}
         self.shown = None                # the animation that the diary ends with: see show_frame()
         self.records = {}                # {id of a text: its place in the memory of the texts}
@@ -193,10 +195,20 @@ class Game(Machine):
 
     # ----- the variables, by the names of the drafts
 
+    def name_flags(self, path):
+        """Read the names of the variables of the story, that tables.py has written: {"kTookCan101": "A01_incid[3]"}."""
+        found = tables.read_flags(path)
+        if found:
+            self.flags, self.flag_names = found, {variable: name for name, variable in found.items()}
+            self.places.clear()
+
     def place(self, name):
-        """The address of a variable: "A01_incid[3]", "objects[2].walkX"."""
+        """The address of a variable: "kTookCan101", "_state.flags[kTookCan101]", "A01_incid[3]", "objects[2].walkX"."""
         if name not in self.places:
-            self.places[name] = self.find_place(name)
+            field = name.removeprefix("_state.")
+            match = re.fullmatch(r"flags\[(\w+)\]", field)
+            field = match.group(1) if match else field
+            self.places[name] = self.find_place(self.flags.get(field, field))
         return self.places[name]
 
     def find_place(self, name):
@@ -231,9 +243,18 @@ class Game(Machine):
         self.write(self.place(name), value, size)
 
     def story_name(self, address):
-        """The name of the variable of the story at an address: "A01_incid[3]"."""
+        """The name of the variable of the story at an address: "kTookCan101", or "A04_incid[16]"."""
         start, size, name = self.story[bisect.bisect_right(self.story_starts, address) - 1]
-        return name if size <= 4 else "%s[%d]" % (name, address - start)
+        name = name if size <= 4 else "%s[%d]" % (name, address - start)
+        return self.flag_names.get(name, name)
+
+    def field_name(self, name):
+        """A variable of the saved games as the scene files write it: "_state.flags[kTookCan101]"."""
+        name = self.flag_names.get(name, name)
+        return "_state.flags[%s]" % name if name in self.flags else "_state." + name
+
+    def story_field(self, address):
+        return self.field_name(self.story_name(address))
 
     def story_values(self):
         """All the variables of the story, one after the other."""
@@ -1656,7 +1677,7 @@ def write_results(out, game, steps):
         for text in result[0]:
             out.write("    %s\n" % text)
         for place, old, new in result[1]:
-            out.write("    _state.%s = %d; // was %d\n" % (game.story_name(place), new, old))
+            out.write("    %s = %d; // was %d\n" % (game.story_field(place), new, old))
         if not any(result):
             out.write("    // nothing\n")
 
@@ -1724,11 +1745,11 @@ def write_stories(out, game, steps, last_story):
             out.write("\n// %s\nvoid NextBigThingEngine::storyAtGoal%d() {\n" % (goal_words(texts, goal), goal))
             for (address, size, _), data in zip(game.story, values):
                 if size <= 4 and any(data):
-                    out.write("\t_state.%s = %d;\n" % (game.story_name(address), int.from_bytes(data, "little")))
+                    out.write("\t%s = %d;\n" % (game.story_field(address), int.from_bytes(data, "little")))
                 elif size > 4:
                     for offset, value in enumerate(data):
                         if value:
-                            out.write("\t_state.%s = %d;\n" % (game.story_name(address + offset), value))
+                            out.write("\t%s = %d;\n" % (game.story_field(address + offset), value))
             for item in step.items:
                 out.write("\taddItem(%s);\n" % tables.identifier(files.item_name(texts, step.room, item)))
             if step.leads not in (THE_END, MENU):
@@ -1802,7 +1823,7 @@ def read_story(goal):
     match = re.search(r"::storyAtGoal%d\(\) \{\n(.*?)\n\}" % goal, open(path, encoding="utf-8").read(), re.DOTALL)
     if not match:
         sys.exit("%s: there is no goal %d" % (path, goal))
-    variables = re.findall(r"_state\.([\w\[\]]+) = (\d+);", match.group(1))
+    variables = re.findall(r"(_state\.[\w\[\]]+) = (\d+);", match.group(1))
     return [(name, int(value)) for name, value in variables], re.findall(r"addItem\((\w+)\);", match.group(1))
 
 

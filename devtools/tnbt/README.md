@@ -61,7 +61,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | see an animation, the player or the hotspots   | `python files.py sheets RESOURCE.A01 RESOURCE.SP1` for all the frames, `frame RESOURCE.A01 8 0` and `sprite RESOURCE.SP1 1 0 1` for one, `picture 101` for the hotspots |
 | find where a line is said                      | `tables/lines.txt`                                |
 | find the lines that the game never says        | `tables/check.txt` (a wrong number or a wrong variable in the original) and `tables/unused.txt` (candidates) |
-| give a name to a flag                          | `tables/flags.txt`: who changes it, who reads it and which goal it closes; `tables/puzzles.dot` for the whole picture |
+| know what a variable of the story means        | `tables/scenes/flags.h`: what changes it, the goal that it closes and the hint of the game; `tables/flags.txt`: every function that changes it or reads it; `tables/puzzles.dot` for the whole picture |
 | write the inventory                            | `tables/items.txt`: an enum for each chapter, the frames of each close-up, where items come and go; `scene_A00.cpp` for what the items do |
 | write a dialogue                               | `tables/choices.txt`: every line to choose, its answer and when it is offered |
 | make the player walk                           | `python files.py routes RESOURCE.A01`, `tables/moves.txt`, `tables/zones.txt` |
@@ -70,7 +70,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | write less                                     | `tables/shapes.txt`: the functions that are the same in many scenes; `tables/unreached.txt`: the ones that nothing calls |
 | test a room                                    | `played/rooms/room101.txt`: what came out of every action in a whole game; `tables/tests.txt`: every action with the lines it can say |
 | check my reading of a function                 | `python lift.py func 401000`: the draft of the original function |
-| give a name to a function or a variable        | add a line to `symbols.txt` and run the first two commands again |
+| give another name to a function or a variable  | add a line to `symbols.txt` and run the first two commands again |
 
 ## The scene files
 
@@ -93,12 +93,12 @@ const Room kRoom101 = {kRoom101, 1920, 1080, 12, "RESOURCE.A01", 0, 1, 3};
 
 // 401000 in the original: use LAMP
 void NextBigThingEngine::useLamp101() {
-	if (!_state.A01_incid[3]) {
+	if (!_state.flags[kUsedLamp101]) {
 		walkTo(objects[kLamp101]);
 		setLampState101(4);
 		waitForLampState101(1);
 		say(2, 0); // "It gives a warm light."
-		_state.A01_incid[3] = 1; // the player has reached goal 3
+		_state.flags[kUsedLamp101] = 1; // the player has reached goal 3
 		changeZone(4, 0);
 	} else {
 		say(2, 1); // "Too warm, in fact."
@@ -174,8 +174,34 @@ The tables use the same names.
 
 The variables of the engine are named in `symbols.txt`: `objects[kLamp101].walkX`,
 `playerMask[1].visible`, `sceneTimers[0]` (2 when it is time for the next frame),
-`gameEngine.Sprite.camAct` (where the player is: `x`, `y`, `zone`, `direction`). A comment says
-which goal of `tables/goals.txt` a variable closes.
+`gameEngine.Sprite.camAct` (where the player is: `x`, `y`, `zone`, `direction`).
+
+### The variables of the story
+
+The original keeps the story in an array for each room, `A01_incid` for room 101 and `A00_incid` for
+what the rooms of chapter 1 share, and nothing says what each number is for. `tables/scenes/flags.h`
+gives a name to these 895 variables, and the scene files use them as the Runaway 3 code does:
+`_state.flags[kTookKey101]`. The name tells what the player does to change the variable:
+
+| What changes it                                   | Its name                                       |
+|---------------------------------------------------|------------------------------------------------|
+| looks at something, or examines an item           | `kSeenLamp101`, `kExaminedKey100`              |
+| uses something                                    | `kUsedLamp101`, `kUsedKeyWithDoor101`          |
+| gets an item                                      | `kTookKey101`                                  |
+| talks to somebody, or says line 92, 3 to them     | `kTalkedToGuard101`, `kAsked101_92_3`          |
+| goes to another place, or comes into a room       | `kWentToHall101`, `kVisitedRoom102`            |
+| gets to another part of the chapter               | `kChapter1Phase`                               |
+| does something else, or nothing changes it        | `kFlagA01_12`: its place in the original       |
+
+- When a name is taken a number follows it: `kUsedLamp101_2`.
+- In `flags.h` each variable has its name in the original, what changes it, the goal of
+  `tables/goals.txt` that it closes, and the hint that the game gives to the player until then.
+- These names come from rules, and you will find better ones. Change them in your copy of the scene
+  files, `flags.h` included, or for good with a line like `A01_incid[3] kFoundKey` in `symbols.txt`.
+- All the tables and the other scripts write the same names. `play.py` understands the original ones
+  too.
+- A few variables are reached with a computed number and stay in their array, `_state.E07_incid[a1]`.
+  The functions that clear or save everything still name the arrays.
 
 ### The calls
 
@@ -200,12 +226,13 @@ Everything else is left as `lift.py` wrote it.
 | `takeItem(5, 1, 101, 4, 0, 3, 0, 0, 0);`, `showItem(5, 101, 4, 0, 0, 500);` | `takeItem(kKey, 4, 0);`, `showItem(kKey, 4, 0);` |
 | `SND_Reproducir(2, -1, 45, 1, 0, 0.3f, ...);`                       | `playSound(45, 0.3f);`, with the name of the sound as a comment |
 | `SND_ReproducirPasoAni(..., 0, 0.3f, 0.0f);`                        | `playStep(0.3f);`             |
-| `if (A01_incid[6] < 2)` a line and `A01_incid[6]++`, or else one of these lines by chance | `say(2, nextLine(_state.A01_incid[6], 2));` |
+| `if (A01_incid[6] < 2)` a line and `A01_incid[6]++`, or else one of these lines by chance | `say(2, nextLine(_state.flags[kSeenLamp101], 2));` |
 | `animation12.SetFrame(0);`, then a loop that shows one more frame every time that a timer ends, until 18 | `animate(12, 1, 18);` |
 | `videos.openVideo(videoSlot, "DATAV\\VA02.000")`, with what plays it and closes it | `playMovie("VA02.000");` |
 | `texts.setOption(0, 1, 1, 2, 101, 92, 3, 101, 93, 3, 1, 0, 0, 0);`  | `setOption(0, 1, 1, 2, 92, 3, 93, 3);` |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
-| `A01_incid[6]`                                                      | `_state.A01_incid[6]`         |
+| `A01_incid[6]`                                                      | `_state.flags[kSeenLamp101]`  |
+| `A01_ucLampState`, another variable of the saved games              | `_state.A01_ucLampState`      |
 | `engine.updateScreen()`, `(*sceneDraw)(0, 1)`                       | `updateScreen()`, `sceneDraw(0, 1)` |
 | `sub_401000()`, a function of the scene                             | `useLamp101()`                |
 
@@ -214,7 +241,7 @@ Everything else is left as `lift.py` wrote it.
   to draw the mouth of the other character is dropped. When somebody else is talking the comment
   tells who: `say(3, 0); // 9: "Good evening."` is a line of speaker 9 of `tables/speakers.txt`.
 - What changes just after a line, in the original, changes while somebody is saying it. In the scene
-  files it is before the line: `_state.A01_incid[4] = 1;` `say(12, 0);`.
+  files it is before the line: `_state.flags[kUsedLamp101] = 1;` `say(12, 0);`.
 - In a dialogue the original waits with a function of the scene, `waitChoice101`. After the lines it
   also waits for the animations that have just been started, so the scene files still call it after
   the gestures.
@@ -268,7 +295,7 @@ A line of a table names the scene, the function and what the player does to run 
 the table is about and the condition, as the drafts write it:
 
 ```
-A01      401000 use LAMP                              -> room 102 way in 1  if !A01_incid[3]
+A01      401000 use LAMP                              -> room 102 way in 1  if !kUsedLamp101
 ```
 
 The condition holds everything that leads there: the `if`s around, and the ones before that return.
@@ -303,13 +330,13 @@ The condition holds everything that leads there: the `if`s around, and the ones 
   each one appears, when it is done, and what the player did, in the words of the game. Read in
   order they are a walkthrough.
 - `flags`: every variable of the scenes, with the functions that change it and read it, and the
-  goal that it closes.
+  goal that it closes. The ones of the story also have their name in the original.
 - `puzzles`: what opens what, as a graph for Graphviz: an action changes a variable that
   another action reads.
 - `items`: an enum of the items of each chapter, with the frames of their close-up and their
   icon, and where the player gets and loses them. Every chapter numbers its items from 1, and
   chapter 5 does it twice: from room 510 on the items are others.
-- `state`: the variables that the game saves, as a C++ structure.
+- `state`: the variables that the game saves, as a C++ structure. The story is in `scenes/flags.h`.
 - `statistics`: the counters of the game and the functions that change them.
 
 **The engine**
@@ -371,7 +398,7 @@ tell what the original does without starting the game.
 ```
 python play.py room 101                            every action of room 101
 python play.py room 101 look trunk                 one action, or the ones that hold these words
-python play.py room 101 look trunk A01_incid[1]=1  with this value in the story
+python play.py room 101 look trunk kUsedLamp101=1  with this value in the story
 python play.py room 101 --after 2                  with the story as it is after goal 2
 python play.py room 100                            what the player does with the items of chapter 1
 ```
@@ -380,7 +407,7 @@ It takes a few seconds, and the answer is written like the scene files. An inven
 
 ```
 use KEY with DOOR: function 401500
-    // 1, with A01_incid[4] = 0
+    // 1, with kUsedKeyWithDoor101 = 0
     walkTo(630, 890, 3); // at DOOR
     startPlayerAnimation();
     animate(12, 1, 8);
@@ -390,8 +417,8 @@ use KEY with DOOR: function 401500
     say(12, 0); // 3: "It fits."
     removeItem(kKey);
     changeZone(4, 0);
-    _state.A01_incid[4] = 1; // was 0
-    // 2, with A01_incid[4] = 1
+    _state.flags[kUsedKeyWithDoor101] = 1; // was 0
+    // 2, with kUsedKeyWithDoor101 = 1
     say(12, 1); // 3: "It is open already."
 ```
 
@@ -446,7 +473,7 @@ static const AnimationState kLampStates101[] = {
 	{  0,   0,  1}, // 0: waits 10 to 42 turns; by chance also 2
 	{  1,  12,  0}, // 1: sound 40 at 8
 	{ 20,  13,  3}, // 2: with animation7 8 to 1
-	{ 21,  21,  3}  // 3: talks from 21; 0 when _state.A01_incid[4] is 1
+	{ 21,  21,  3}  // 3: talks from 21; 0 when _state.flags[kUsedLamp101] is 1
 };
 ```
 
@@ -482,7 +509,7 @@ scene_A01.cpp:120 useLamp101
     line 126: say(2, 1); // 3: "Too warm, in fact."
         the original: say(2, 0); // 3: "It gives a warm light."
 scene_A01.cpp:140 lookLamp101
-    leaves 0 in _state.A01_incid[2]
+    leaves 0 in _state.flags[kSeenLamp101]
         the original: 1
 ```
 
@@ -520,19 +547,20 @@ Do not write these as they are:
 
 - **Room 201 can freeze.** When the player uses the FALCON SPIRIT, function 455BA0 draws the lines to
   choose among the ones that have not been said yet, and it does not see that there are none left:
-  - of the first group, when `B00_incid[20]`, `B03_incid[5]` and `B03_incid[7]` are set and
-    `B01_incid[7]` is neither 0 nor 31;
-  - of the third group, when `B01_incid[9]` is 255 and `B01_incid[10]` is 0:
-    `python play.py room 201 use falcon B01_incid[9]=255` shows it.
+  - of the first group, when `kChapter2Phase`, `kSeenStudios203` and `kSeenZeppelin203` are set and
+    `kUsedFalconSpirit201` is neither 0 nor 31;
+  - of the third group, when `kUsedFalconSpirit201_3` is 255 and `kUsedFalconSpirit201_4` is 0:
+    `python play.py room 201 use falcon kUsedFalconSpirit201_3=255` shows it.
 - **Rooms 206 and 516 can change a zone or an object by chance.** `showObjectsOfRoom206` and
   `showObjectsOfRoom516` count more changes than they list, and the others are what is left on the
   stack. The scene files and `play.py` only have the ones that are listed.
 - **The player runs out of words.** After a few times there is no line left for the KITCHEN KNIVES of
   room 406: the function counts to 3 and waits for 4. For the BALE OF HAY of room 505 it counts with
-  `E05_incid[14]` and looks at `E05_incid[19]`. The BAG of room 517 has the same counter as the boxes
-  around it, `E17_incid[20]`. To find more of them, look for `// nothing` in `played/rooms`.
-- **Two items have the same counter.** The CAVIAR takes its line from `A00_incid[33]`, that nothing
-  changes, and counts with `A00_incid[23]`, the one of the GLASSES.
+  `kUsedBaleOfHay505` and looks at `kTookSewingKit505`. The BAG of room 517 has the same counter as
+  the boxes around it, `kUsedCactus517`. To find more of them, look for `// nothing` in
+  `played/rooms`.
+- **Two items have the same counter.** The CAVIAR takes its line from `kFlagA00_33`, that nothing
+  changes, and counts with `kExaminedGlasses100`, the one of the GLASSES.
 - **Some lines are never said.** In room 607 the function of the dialogue counts the pairs of lines
   from 20 to 29 with `F07_incid[10]`, but takes them from `F08_incid[10]`: it says the first pair
   five times. The others are in `tables/check.txt`, under `variable` and `condition`.
@@ -650,6 +678,8 @@ struct Object 161
   that start with a space. `name Type` is an object, `name[count] Type` an array of them, and the
   drafts then show `objects[2].walkX` in place of an address. The variables that have a name in
   the saved games can have a type, or a number of elements and their size, as well.
+- `A01_incid[3] kFoundKey` gives a name to a variable of the story. `A04_incid[15-16]` tells the ones
+  that stay in their array, because a function reaches them with a computed number.
 - The tools look for many of the names that are there now, to find the rooms, the items, the goals
   and the calls that they translate: add names, but do not change those.
 - A name that starts with `@` is a function of the compiler that the tool handles itself:

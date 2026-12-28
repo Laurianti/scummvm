@@ -35,6 +35,7 @@ import argparse
 import bisect
 import collections
 import concurrent.futures
+import glob
 import os
 import random
 import re
@@ -44,6 +45,7 @@ import sys
 import files
 import lift
 import play
+import tables
 from machine import Endless, MachineError
 from scenes import Function, NoAnimation, NotUnderstood, Scenes, read_scene
 
@@ -51,7 +53,7 @@ from scenes import Function, NoAnimation, NotUnderstood, Scenes, read_scene
 # The chapters that are played together: the last two take turns.
 PARTS = ((1,), (2,), (3,), (4,), (6, 5))
 SHARE = 450         # how many functions a process takes
-SCENES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tables", "scenes")
+SCENES = tables.SCENES
 DRAFTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 
 # Where a game is: see Game.keep().
@@ -163,7 +165,7 @@ class ChapterPlayer(play.Explorer):
     def results_of(self, step):
         """What has come out of a step: what the game has done, then the changes of the story."""
         return [step.events[number][1] for number in by_turn(step.events)] + [
-            "_state.%s = %d;" % (self.game.story_name(place), value) for place, _, value in step.changes]
+            "%s = %d;" % (self.game.story_field(place), value) for place, _, value in step.changes]
 
     def check_steps(self):
         """Compare what has happened since the last time with what had happened in the other run."""
@@ -504,7 +506,7 @@ def check_folders(scenes=SCENES, drafts=DRAFTS):
 
 def choose_methods(folder, names):
     """The functions of the scene files, or only the ones with some names or in some files."""
-    methods = [method for name in sorted(os.listdir(folder)) for method in read_scene(os.path.join(folder, name))[0]
+    methods = [method for path in sorted(glob.glob(os.path.join(folder, "*.cpp"))) for method in read_scene(path)[0]
                if method.address]
     chosen, unknown = [], {name.removesuffix(".cpp") for name in names}
     for method in methods:

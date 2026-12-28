@@ -426,12 +426,15 @@ class Symbols:
     variables    {address or name of a saved variable: (name, how many or None, size or None, type or None)}
     parameters   {address of a function, or of a pointer to one: [(type or None, name)]}
     results      {address of a function: the type of the object that its result points to}
-    structures   {type: Structure}"""
+    structures   {type: Structure}
+    flags        {variable of the story: its name}, for tables.py
+    in_arrays    {array of the story: [(first index, last index)]}, the ones that have no name"""
 
     NAME_RE = re.compile(r'(@?[\w.]+)(?:\[(\d+)(?:\*(\d+))?\])?(?:\((.*)\))?(?:\s+(\w+))?$')
 
     def __init__(self, path):
         self.names, self.variables, self.parameters, self.results, self.structures = {}, {}, {}, {}, {}
+        self.flags, self.in_arrays = {}, {}
         structure = None
         for number, line in enumerate(open(path, encoding='utf-8') if os.path.exists(path) else (), 1):
             text = line.split('#')[0].rstrip()
@@ -445,6 +448,11 @@ class Symbols:
                 elif text[0].isspace():
                     name, count, size, _, type_name = self.NAME_RE.match(rest.strip()).groups()
                     structure.fields[int(first, 0)] = (name, int(count) if count else None, int(size or 0), type_name)
+                elif re.fullmatch(r'[A-F]\d\d_incid\[\d+\]', first):
+                    self.flags[first] = re.fullmatch(r'k\w+', rest.strip()).group()
+                elif re.fullmatch(r'[A-F]\d\d_incid\[\d+-\d+\]', first):
+                    array, *indexes = re.findall(r'\w+', first)
+                    self.in_arrays.setdefault(array, []).append(tuple(map(int, indexes)))
                 elif re.fullmatch('[0-9A-F]{5,8}', first):
                     self.read_name(int(first, 16), *self.NAME_RE.match(rest.strip()).groups())
                 else:

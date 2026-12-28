@@ -37,6 +37,9 @@ import lift
 
 # lift.py writes its drafts in the folder "out", next to the scripts.
 DRAFTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
+# "tables.py all" writes the scene files here, with the names of the variables of the story.
+SCENES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tables", "scenes")
+FLAGS = "flags.h"
 ROLES = {0: "background", 1: "areas", 2: "maps", 3: "routes"}
 VERB_NAMES = {1: "kLook", 2: "kUse", 3: "kTalk", 4: "kGo"}
 FLAG = re.compile(r"\b[A-F]\d\d_(?!Initialize_)\w+(?:\[\d+\])?")
@@ -74,7 +77,12 @@ class Function:
         return "\n".join(text for _, text in self.body)
 
     def statements(self):
-        """Yield (conditions, text) for every statement, with the conditions that lead to it.
+        """Yield (conditions, text) for every statement: see places()."""
+        for _, conditions, text in self.places():
+            yield conditions, text
+
+    def places(self):
+        """Yield (place in the body, conditions, text) for every statement, with the conditions that lead to it.
 
         An else branch gets the condition of its if, negated, and so do the statements that follow
         an if that returns. A case gets "value == case".
@@ -85,7 +93,7 @@ class Function:
         stack = [Block(-1)]
         previous_case = False
         last = ""
-        for depth, text in self.body:
+        for place, (depth, text) in enumerate(self.body):
             if text.startswith("}"):
                 closed = stack.pop() if len(stack) > 1 and stack[-1].depth == depth else Block(depth)
                 returns = closed.returns and last.startswith("return")
@@ -121,7 +129,7 @@ class Function:
                     if block.switch and block.case:
                         conditions.append("%s == %s" % (block.switch, block.case))
                     conditions += [negate(other) for other in block.ruled_out]
-                yield conditions, text
+                yield place, conditions, text
             previous_case = False
             last = text
 
@@ -503,7 +511,10 @@ def print_flags(functions, out, game):
 
     reached = goal_variables(functions)
     for flag in sorted(set(writes) | set(reads), key=order):
-        out.write("%s%s\n" % (flag, "".join("  goal %d is done if %s" % pair for pair in reached.get(flag, ()))))
+        # The variables of the story get their name later: see run().
+        original = "  (%s of %s)" % (flag[:-1].split("[")[1], flag.split("[")[0]) if STORY.fullmatch(flag) else ""
+        out.write("%s%s%s\n" % (flag, original, "".join("  goal %d is done if %s" % pair
+                                                        for pair in reached.get(flag, ()))))
         for label in dict.fromkeys(writes[flag]):
             out.write("    changed by %s\n" % label)
         for label in dict.fromkeys(reads[flag]):
@@ -579,7 +590,8 @@ class Story:
 
     def __init__(self, functions):
         self.changes = collections.defaultdict(list)  # {variable: [(conditions, sign, value)]}
-        self.computed = {}                            # {array: the first index that a computed number can reach}
+        # The ones that a computed number can reach, {array: [(first index, last index)]}, are in symbols.txt.
+        self.computed = dict(lift.Symbols(os.path.join(lift.TOOL_FOLDER, "symbols.txt")).in_arrays)
         self.known = {}
         for function in functions:
             for conditions, text in function.statements():
@@ -588,15 +600,18 @@ class Story:
                     self.changes[match.group(1)].append((conditions, match.group(2) or match.group(3), match.group(4)))
                 match = re.match(r"(\w+_incid)\[(?:(\d+) \+ )?[a-z].*\] [-+|&]?= ", text)
                 if match:
-                    index = int(match.group(2) or 0)
-                    self.computed[match.group(1)] = min(index, self.computed.get(match.group(1), index))
+                    self.computed.setdefault(match.group(1), [(int(match.group(2) or 0), 0xFFFF)])
+
+    def is_computed(self, flag):
+        """Whether a function can reach a variable with a computed number."""
+        array, index = flag[:-1].split("[")
+        return any(first <= int(index) <= last for first, last in self.computed.get(array, ()))
 
     def values(self, flag):
         """Return the values that a variable can have, or None when the functions do not tell them."""
         if flag not in self.known:
             self.known[flag] = None
-            name, index = flag[:-1].split("[")
-            if int(index) < self.computed.get(name, int(index) + 1):
+            if not self.is_computed(flag):
                 self.known[flag] = self.follow(flag)
         return self.known[flag]
 
@@ -1424,12 +1439,16 @@ def print_state(functions, out, game, drafts=DRAFTS):
         sys.exit("%s: not found. Make it with: python lift.py scene all" % path)
     symbols = lift.Symbols(os.path.join(lift.TOOL_FOLDER, "symbols.txt"))
     out.write("// The variables that the original saves, sorted by address.\nstruct State {\n")
+    out.write("\t%-40s // the story: A00_incid, A01_incid... are in scenes/%s\n" % ("byte flags[kFlagCount];", FLAGS))
+    computed = Story(functions).computed
     used = collections.Counter()
     for line in open(path, encoding="utf-8"):
         match = re.match(r"([0-9A-F]+) +(\d+) +(\S+)", line)
         if not match:
             continue
         size, name = int(match.group(2)), match.group(3)
+        if re.fullmatch(r"[A-F]\d\d_incid", name) and name not in computed:
+            continue
         short = re.sub(r"\W", "_", name.split(".")[-1])
         used[short] += 1
         if used[short] > 1:
@@ -1438,7 +1457,9 @@ def print_state(functions, out, game, drafts=DRAFTS):
         element = symbols.variables.get(name, (name, None, None, None))[2] or 1
         kind = {1: "byte", 2: "uint16", 4: "uint32"}.get(size) or {1: "byte", 2: "uint16", 4: "uint32"}[element]
         kind += " %s;" % short if size in (1, 2, 4) else " %s[%d];" % (short, size // element)
-        out.write("\t%-40s // %s%s\n" % (kind, name, saved_fields(symbols, name)))
+        rest = ", only %s: the others are flags" % " and ".join("%d to %d" % pair for pair in computed[name]) if (
+            name in computed) else ""
+        out.write("\t%-40s // %s%s%s\n" % (kind, name, rest, saved_fields(symbols, name)))
     out.write("};\n")
 
 
@@ -2291,6 +2312,196 @@ def name_methods(functions, drafts):
     return scenes
 
 
+# ----- the names of the variables of the story
+
+DONE = {"look": "Seen", "use": "Used", "talkTo": "TalkedTo", "goTo": "WentTo"}
+
+
+def chosen_lines(functions):
+    """The lines of the dialogues, for the functions that look at the one that the player has chosen.
+
+    Return {address: {(menu, option): (room, group, index)}}."""
+    inside = {function.address: function for function in functions if function.scene}
+    found = {}
+    for function in inside.values():
+        if "texts.prepareChoices(" not in function.text():
+            continue
+        parts = [function] + [inside[address] for address in re.findall(r"\bsub_([0-9A-F]{6})\(", function.text())
+                              if address in inside]
+        lines = {}
+        for part in parts:
+            for _, text in part.statements():
+                call = arguments(text, "texts.setOption") or []
+                if len(call) > 6 and all(one.isdigit() for one in call[:2] + call[4:7]):
+                    lines.setdefault((int(call[0]), int(call[1])), tuple(map(int, call[4:7])))
+        for part in parts:
+            if "optionOfRow[chosenRow]" in part.text():
+                found[part.address] = lines
+    return found
+
+
+def choices_in(function):
+    """Yield (place, text, menu, option) for every statement: which line of a dialogue leads to it, or None, None."""
+    copies = {"currentMenu": ("menu", 0), "optionOfRow[chosenRow]": ("option", 0)}
+    for place, conditions, text in function.places():
+        match = re.fullmatch(r"(local_\w+) = (?:\(\w+\))?(currentMenu|optionOfRow\[chosenRow\]);", text)
+        if match:
+            copies[match.group(1)] = copies[match.group(2)]
+        match = re.fullmatch(r"(local_\w+)(?:--| -= (\d+));", text)
+        if match and match.group(1) in copies:
+            what, less = copies[match.group(1)]
+            copies[match.group(1)] = what, less + int(match.group(2) or 1)
+        chosen = {}
+        for condition in conditions:
+            match = re.fullmatch(r"(!?)([\w\[\]]+)(?: == (\d+)(?: or .*)?)?", condition)
+            if match and match.group(2) in copies and bool(match.group(1)) != bool(match.group(3)):
+                what, less = copies[match.group(2)]
+                chosen[what] = int(match.group(3) or 0) + less
+        yield place, text, chosen.get("menu", 0), chosen.get("option")
+
+
+def item_taken(function, place):
+    """The item that the player gets in the same block as a statement, or None."""
+    body, depth = function.body, function.body[place][0]
+    for step in (-1, 1):
+        near = place
+        while 0 <= near < len(body) and body[near][0] >= depth:
+            text = body[near][1]
+            if body[near][0] == depth:
+                if re.match(r"case |default:|break;", text):
+                    break
+                call = arguments(text, "takeItem") or arguments(text, "chapter.addItem")
+                if call and call[0].isdigit():
+                    return int(call[0])
+            near += step
+    return None
+
+
+def hints(functions):
+    """{variable: the hint that the help gives until it changes}, from the functions of the help of each chapter."""
+    found = {}
+    for function in functions:
+        for conditions, text in function.statements() if "startHelpLine(" in function.text() else ():
+            words = re.match(r'startHelpLine\(.*\); // (".*")$', text)
+            match = re.fullmatch(r"(?:!(%s)|(%s) (?:<|!=) \d+)" % ((STORY.pattern,) * 2), conditions[-1]) if (
+                words and conditions) else None
+            if match:
+                found.setdefault(match.group(1) or match.group(2), words.group(1))
+    return found
+
+
+def name_flags(functions, texts):
+    """Name the variables of the story: {"A01_incid[3]": ("kTookCan101", "use TRUNK")}, in the order of the original.
+
+    The name is what the player has done when the variable changes for the first time, the text is what the game shows.
+    The ones that a function reaches with a computed number have no name: they stay in their array.
+    """
+    story, lines = Story(functions), chosen_lines(functions)
+    inside = {function.address: function for function in functions if function.scene}
+    users = collections.defaultdict(list)
+    for function in inside.values():
+        for address in dict.fromkeys(re.findall(r"\bsub_([0-9A-F]{6})\b", function.text())):
+            if address != function.address:
+                users[address].append(function)
+
+    def deed(function, after=()):
+        """What the player does to run a function: "SeenTrunk101", ("look TRUNK"), or None."""
+        match = re.match(r"(look|use|talkTo|goTo)(?=[A-Z0-9])(.*?)(?:Helper\d+)?(?:_[0-9A-F]{6})?$", function.method)
+        if match:
+            item = function.notes and function.notes[0].startswith("look the item ")
+            what = function.notes[0] if function.notes else "after %s" % function.method.split("Helper")[0]
+            return ("Examined" if item else DONE[match.group(1)]) + match.group(2), what
+        match = re.match(r"(?:room|enterRoom)(\d+)(?:WayIn|Helper|$)", function.method)
+        if match:
+            return "VisitedRoom" + match.group(1), "the player comes in"
+        above = [one for one in users[function.address] if one not in after]
+        # A dialogue can start from more than one place.
+        if above and len(after) < 3 and (len(above) == 1 or function.method.startswith("runDialogue")):
+            return deed(min(above, key=lambda one: (not one.notes, one.address)), after + (function,))
+        return None
+
+    changed, read = collections.defaultdict(list), collections.defaultdict(set)
+    for function in functions:
+        for place, text, menu, option in choices_in(function):
+            match = CHANGE.match(text)
+            if match and function.scene and (match.group(2), match.group(4)) != ("=", "0"):
+                line = lines.get(function.address, {}).get((menu, option))
+                changed[match.group(1)].append((function, place, match.group(4), line))
+        for conditions, text in function.statements():
+            for flag in STORY.findall(" ".join(conditions) + " " + text):
+                read[flag].add(function.address)
+
+    def place_of(flag):
+        return flag.split("[")[0], int(flag[:-1].split("[")[1])
+
+    named, used = collections.OrderedDict(), collections.Counter()
+    symbols = lift.Symbols(os.path.join(lift.TOOL_FOLDER, "symbols.txt")).flags
+    for flag in sorted(read, key=place_of):
+        array, index = place_of(flag)
+        if story.is_computed(flag):
+            continue
+        ways = sorted(changed[flag], key=lambda way: (not way[0].notes, way[0].address, way[1]))
+        name, what = "Flag%s_%d" % (array[:3], index), "nothing changes it"
+        if ways:
+            function, place, _, line = ways[0]
+            item = item_taken(function, place)
+            found = deed(function)
+            what = found[1] if found else function.method
+            if item is not None:
+                item = files.item_name(texts, function.room, item)
+                what += ", that gives %s" % item
+                name = "Took%s%s%d" % (identifier(item)[1:], "In" if item[-1].isdigit() else "", function.room)
+            elif line:
+                name, what = "Asked%d_%d_%d" % line, '"%s"' % texts.get(files.text_id(*line), ("",))[0]
+            elif found:
+                name = found[0]
+        # How far a chapter is: many functions look at it, and more than one changes it.
+        steps = {(way[0].address, way[2]) for way in ways if way[2].isdigit()}
+        if array[1:3] == "00" and len(read[flag]) > 20 and len({one for one, _ in steps}) > 1:
+            name = "Chapter%dPhase" % (scene_room(array[:3]) // 100)
+        used[name] += 1
+        name = symbols.get(flag, "k" + name + ("_%d" % used[name] if used[name] > 1 else ""))
+        named[flag] = name, what
+    return named
+
+
+def write_flags(out, functions, named):
+    """The enum of the variables of the story, with what the original calls them and what changes them."""
+    reached, helps = goal_variables(functions), hints(functions)
+    out.write("// The variables of the story, made by tables.py from the drafts of lift.py: _state.flags[kTheirName].\n"
+              "// A name tells what the player does to change the variable. After it there are the name in the\n"
+              "// original, what changes it, the goal that it closes, and the hint that the game gives until then.\n\n"
+              "enum Flag {\n")
+    array = None
+    for flag, (name, what) in named.items():
+        if flag[:3] != array:
+            array = flag[:3]
+            room = scene_room(array)
+            title = "Room %d" % room if room % 100 else "Chapter %d" % (room // 100)
+            out.write("%s\t// %s\n" % ("\n" if array != next(iter(named))[:3] else "", title))
+        goals = "".join(". Goal %d" % goal for goal, _ in reached.get(flag, ()))
+        hint = ". Hint: %s" % helps[flag] if flag in helps else ""
+        out.write("\t%s, // %s: %s%s%s\n" % (name, flag, what, goals, hint))
+    out.write("\n\tkFlagCount\n};\n")
+
+
+def read_flags(path):
+    """{name: variable of the original}, from the file with the enum."""
+    lines = open(path, encoding="utf-8") if os.path.exists(path) else ()
+    return {match.group(1): match.group(2) for line in lines
+            for match in [re.match(r"\t(k\w+), // (%s)" % STORY.pattern, line)] if match}
+
+
+def with_flag_names(text, named):
+    """Write the variables of the story with their names: _state.flags[kTookCan101] in the code, kTookCan101 alone."""
+    def rename(found):
+        name = named.get(found.group(1) or found.group(2))
+        return found.group() if name is None else ("_state.flags[%s]" if found.group(1) else "%s") % name[0]
+    # "&A01_incid[0]" is the whole array.
+    flag = r"[A-F]\d\d_incid\[\d+\]"
+    return re.sub(r"(?<!&)_state\.(%s)|(?<![&.])\b(%s)" % (flag, flag), rename, text)
+
+
 def write_function(out, function, name, lines, alike=1):
     """Write a function of a scene as a method of the engine."""
     purpose = "; ".join(function.notes)
@@ -2404,9 +2615,12 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     silent = {function.method for function in functions if [text for _, text in function.body] == ["return 0;"]
               and re.search(r"playVideo\(\w+, &sub_%s," % function.address, everything)}
     counters = find_counters(functions)
+    named = name_flags(functions, texts)
+    with open(os.path.join(folder, FLAGS), "w", encoding="utf-8", newline="\n") as out:
+        write_flags(out, functions, named)
     for scene, parts in scenes.items():
         room, chapter = scene_room(scene), scene_room(scene) // 100
-        with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as out:
+        with io.StringIO() as out:
             if room % 100:
                 out.write("// The scene of room %d, made by tables.py from the drafts of lift.py.\n" % room)
             else:
@@ -2441,6 +2655,8 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                 actions = [action for action in room_actions(data, texts) if action[5] in installed] if data else []
                 if actions:
                     write_actions(out, data, spot_names(data, texts), actions, installed, parts.names)
+            with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as scene_file:
+                scene_file.write(with_flag_names(out.getvalue(), named))
 
 
 def spot_names(room, texts):
@@ -2678,7 +2894,7 @@ def run(table, functions, out, args):
         table(functions, text, args.game, args.drafts)
     else:
         table(functions, text, args.game)
-    out.write(with_animation_names(text.getvalue(), args.objects))
+    out.write(with_flag_names(with_animation_names(text.getvalue(), args.objects), args.flags))
 
 
 def main():
@@ -2693,6 +2909,7 @@ def main():
     functions = read_drafts(args.drafts)
     scenes = name_methods(functions, args.drafts)
     args.objects = {scene: parts.objects for scene, parts in scenes.items()}
+    args.flags = name_flags(functions, files.load_texts(args.game))
     if args.table == "all":
         folder = args.output or "tables"
         os.makedirs(folder, exist_ok=True)

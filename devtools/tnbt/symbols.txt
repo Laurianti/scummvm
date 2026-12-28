@@ -341,6 +341,17 @@ A1C997 windowActive
 407270 placeObjectName(x, y)    # on which side of the cursor the name goes
 407240 clearObjectName
 
+# --- the story: the variables that the functions reach with a computed number. They stay in their arrays, the others
+# get a name from tables.py. A line like "A01_incid[3] kFoundCan" gives one another name
+A04_incid[15-16]      # one for each of the robots of the stairs
+C02_incid[31-38]      # the pictures of the exam
+E01_incid[2-4]        # the buttons of the lift
+E01_incid[8-10]       # where they lead
+E07_incid[17-42]      # the boxes
+E17_incid[26-32]      # the lines about FitzRandolph
+F01_incid[44-47]      # the lines of two dialogues
+F01_incid[50-54]
+
 # --- dialogues
 4182E0 setOption(menu, option, visible, nextMenu, room, group, index, answerRoom, answerGroup, answerIndex, onlyOnce, silent, delay, event)    # see struct Option
 4184F0 showOption(menu, option, visible)

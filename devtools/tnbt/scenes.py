@@ -26,6 +26,7 @@ the code of the original and from the drafts.
 """
 
 import collections
+import glob
 import math
 import os
 import re
@@ -879,6 +880,10 @@ class Writer:
         if kind == "field":
             return self.place_of_field(node)
         if kind == "index":
+            if node[1] == ("field", ("name", "_state"), "flags", "."):
+                if node[2][0] != "name" or node[2][1] not in self.scenes.game.flags:
+                    raise NotUnderstood("_state.flags[]: %s does not have this name" % tables.FLAGS)
+                return str(self.scenes.game.place(node[2][1])), BYTE
             if node[1] == ("name", "animation"):
                 where = "ANIMATION(%d, %s)" % (self.objects.number, self.value(node[2])[0])
                 return where, self.scenes.structure("Animation")
@@ -1220,8 +1225,10 @@ class Scenes:
             self.libraries[imported.name].append((address, imported))
         self.methods, self.named, self.constants = {}, {}, {}
         self.helpers = {}           # the functions that are not in the original, by name
-        for name in sorted(os.listdir(folder)):
-            methods, self.constants[name] = read_scene(os.path.join(folder, name))
+        # The names of the variables of the story: a folder with only some scene files can do without them.
+        game.name_flags(os.path.join(folder, tables.FLAGS))
+        for path in sorted(glob.glob(os.path.join(folder, "*.cpp"))):
+            methods, self.constants[os.path.basename(path)] = read_scene(path)
             for method in methods:
                 if method.address:
                     self.methods[method.address] = method
@@ -1332,7 +1339,7 @@ class Scenes:
         """What a scene file calls the variable at a place, in the function at an address."""
         name = self.program.global_name(place)
         name = self.objects[address].names.get(name, name)
-        return "_state." + name if re.match(r"[A-F]\d\d_", name) else name
+        return self.game.field_name(name) if re.match(r"[A-F]\d\d_", name) else name
 
     # ----- what the functions of Python call
 
