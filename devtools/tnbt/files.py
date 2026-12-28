@@ -32,7 +32,7 @@ import zlib
 
 GAME = r"C:\GOG Games\The Next BIG Thing"
 
-TEXT_RECORD = 403    # 401 bytes of text, the speaker and the colour
+TEXT_RECORD = 403    # 401 bytes of text, the speaker and the channel of the voice
 TEXT_SIZE = 401
 NAMED_ENTRY = 49     # offset, size, kind and a name of 20 UTF-16 characters
 HOTSPOT_NAMES = 99   # the group of the texts that holds the names of the objects
@@ -91,7 +91,7 @@ def text_id(room, group, index, variant=0):
 
 
 def load_texts(game):
-    """Return {id: (text, speaker, colour)} from RESOURCE.003.
+    """Return {id: (text, speaker, channel of the voice)} from RESOURCE.003.
 
     The file is a count, the sorted ids, and one record of 403 bytes for each text. Every byte of
     a text is xored with the byte before it; the first one with the low byte of the record number.
@@ -294,9 +294,9 @@ def print_rooms_cpp(game, out):
 
 
 def print_texts(game, out, rooms):
-    for identifier, (text, speaker, colour) in sorted(load_texts(game).items()):
+    for identifier, (text, speaker, channel) in sorted(load_texts(game).items()):
         if not rooms or identifier // 100000 in rooms:
-            out.write("%8d  speaker %2d  colour %d  %s\n" % (identifier, speaker, colour, text))
+            out.write("%8d  speaker %2d  channel %d  %s\n" % (identifier, speaker, channel, text))
 
 
 def print_voices(game, out):
