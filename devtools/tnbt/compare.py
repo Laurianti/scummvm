@@ -58,7 +58,7 @@ DRAFTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 
 # Where a game is: see Game.keep().
 State = collections.namedtuple("State", "memory registers floats playing archives seen said heap frames ticks random "
-                                        "loaded video")
+                                        "loaded areas video")
 
 
 class Event(tuple):
@@ -122,7 +122,8 @@ class Game(play.Game):
         areas = self.changing + [(top - self.BELOW, min(top + 0x800, self.STACK)), (self.first_free, self.heap)]
         return State([(start, bytes(self.memory[start - self.BASE:stop - self.BASE])) for start, stop in areas],
                      self.registers[:], self.floats[:], dict(self.playing), dict(self.archives), set(self.seen),
-                     len(self.diary), self.heap, self.frames, self.ticks, self.random, self.loaded, self.video)
+                     len(self.diary), self.heap, self.frames, self.ticks, self.random, self.loaded, self.read_areas,
+                     self.video)
 
     def put_back(self, state):
         for start, data in state.memory:
@@ -132,7 +133,7 @@ class Game(play.Game):
         self.seen.clear()
         self.seen.update(state.seen)
         self.draws = self.stalls = 0
-        self.heap, self.frames, self.ticks, self.random, self.loaded, self.video = state[-6:]
+        self.heap, self.frames, self.ticks, self.random, self.loaded, self.read_areas, self.video = state[-7:]
         del self.diary[state.said:]
 
 
@@ -422,7 +423,8 @@ class Comparison:
             self.push(method, chosen[:len(method.parameters)])
             self.player.turns, self.player.limit = 0, game.frames + 2000
             try:
-                for (where, size, _), value in zip(function.compared if number else (), chosen[len(method.parameters):]):
+                values = chosen[len(method.parameters):]
+                for (where, size, _), value in zip(function.compared if number else (), values):
                     try:
                         game.write(where(game.registers[4] - 4), value, size)
                     except (NameError, MachineError):

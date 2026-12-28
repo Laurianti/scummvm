@@ -455,6 +455,7 @@ F01_incid[50-54]
 1FE9797 roomLayers         # how many layers the room has over its background: the scene sets it before it loads
 1FAC9C3 roomLayer[11] Layer   # layer 0 is the background, the others are drawn over it in order
 1FE79CF playerLayer Layer     # where the player is drawn
+1FE79B2 playerIsAnimation     # an animation takes the place of the player
 1FE7D83 playerLayer2 Layer    # ? the same for the figure that drawPlayer(0, 1) draws
 1FE88BF playerMask[4] Layer   # the alpha layers of the room: each one hides the player behind a part of the picture
 

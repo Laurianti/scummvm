@@ -102,6 +102,7 @@ class Game(Machine):
         self.records = {}                # {id of a text: its place in the memory of the texts}
         self.areas, self.sounds, self.chunks = {}, {}, {}        # what has been read from the disk
         self.loaded = None               # the room that is in memory
+        self.read_areas = None           # the archive and the chunk of its areas
         self.frames = self.ticks = self.random = 0       # the turns of the game, the clock, the random numbers
         self.draws = self.stalls = self.checked = 0      # to find out that the code is stuck
         self.playing = {}                # {(kind, channel): the turn of the game when a music started}
@@ -162,11 +163,12 @@ class Game(Machine):
         self.replace(address, function or (lambda: 0), size)
 
     def snapshot(self):
-        return (super().snapshot(), dict(self.archives), self.records, self.loaded, self.ticks, self.random, self.video,
-                {music: self.frames - started for music, started in self.playing.items()})
+        return (super().snapshot(), dict(self.archives), self.records, self.loaded, self.read_areas, self.ticks,
+                self.random, self.video, {music: self.frames - started for music, started in self.playing.items()})
 
     def restore(self, snapshot):
-        memory, archives, self.records, self.loaded, self.ticks, self.random, self.video, playing = snapshot
+        (memory, archives, self.records, self.loaded, self.read_areas, self.ticks, self.random, self.video,
+         playing) = snapshot
         super().restore(memory)
         self.archives = dict(archives)
         self.playing = {music: self.frames - turns for music, turns in playing.items()}
@@ -348,12 +350,14 @@ class Game(Machine):
         return this
 
     def on_readChunk(self):
-        """The only chunk that the scenes look into is the one of the maps of the room."""
+        """The scenes look into the areas and the maps of the room: room 108 has two of them."""
         name, number, target = self.archives[self.registers[1]], self.argument(0, 1), self.argument(1)
-        if number == files.AREAS_CHUNK + 1 and target == self.names["maps"]:
-            if name not in self.chunks:
-                self.chunks[name] = files.read_chunk(self.folder, name, number)
-            data = self.chunks[name]
+        if target == self.names["packedAreas"]:
+            self.read_areas = name, number
+        elif target == self.names["maps"]:
+            if (name, number) not in self.chunks:
+                self.chunks[name, number] = files.read_chunk(self.folder, name, number)
+            data = self.chunks[name, number]
             self.memory[target - self.BASE:target - self.BASE + len(data)] = data
         return 0
 
@@ -381,7 +385,7 @@ class Game(Machine):
         number, target = self.argument(0, 2), self.argument(1)
         room = self.program.rooms[number]
         if target == self.names["room"]:
-            self.loaded = number
+            self.loaded, self.read_areas = number, None
         for offset, value in zip((0, 2, 4, 8, 12, 16, 20, 24, 28, 32),
                                  (room["width"], room["height"]) + tuple(room["scroll"]) + tuple(room["player"])):
             self.write(target + offset, value, 2)
@@ -406,14 +410,15 @@ class Game(Machine):
         return 0
 
     def on_areaAt(self):
-        room = self.room()
-        if room not in self.areas:
-            data = files.read_chunk(self.folder, files.room_archive(room), files.AREAS_CHUNK)
-            runs = struct.iter_unpack("<HH", data)
-            self.areas[room] = b"".join(struct.pack("<H", area) * length for area, length in runs)
+        key = self.read_areas
+        if not key:
+            return 0
+        if key not in self.areas:
+            runs = struct.iter_unpack("<HH", files.read_chunk(self.folder, *key))
+            self.areas[key] = b"".join(struct.pack("<H", area) * length for area, length in runs)
         x, y = signed(self.argument(0, 2), 2), signed(self.argument(1, 2), 2)
         place = (y * self.get("room") + x) * 2
-        return int.from_bytes(self.areas[room][place:place + 2], "little") if place >= 0 else 0
+        return int.from_bytes(self.areas[key][place:place + 2], "little") if place >= 0 else 0
 
     # ----- time
 
@@ -687,7 +692,7 @@ class Game(Machine):
         self.write(this + 0x2E, frame, 2)
 
     def library_DrawFrame(self):
-        """An animation shows its frame on a layer, when it is not there already. The one before goes, or stays under."""
+        """An animation shows its frame on a layer, when it is not there already. The one before goes or stays under."""
         this, layer = self.registers[1], self.argument(0)
         if self.read(this + 0x2C, 1) and self.argument(1, 1):
             self.library_EraseFrame()
@@ -886,7 +891,7 @@ class Player:
         self.clicked = False             # the scene has not seen the click yet
         self.limit = self.FRAMES         # the turn of the game when the action has been going on for too long
         self.turns = self.throws = 0     # see look_around
-        self.present = {}                # {room: {area: (its widest run of pixels, the middle of it)}}
+        self.present = {}                # {chunk of the areas: {area: (its widest run of pixels, the middle of it)}}
         self.choices = []
         self.running = None              # the chapter that is running
         self.values, self.items, self.chapter = game.story_values(), [], 0
@@ -956,20 +961,18 @@ class Player:
 
     def objects(self):
         """The objects that are in the picture of the room now, with a point of each one: {number: (x, y)}."""
-        game, room = self.game, self.room()
-        if room not in self.present:
-            data, widest, place = b"", {}, 0
-            # A scene that is only watched has no archive, or something else in the place of the areas.
-            if room in game.program.rooms:
-                data = files.read_chunk(game.folder, files.room_archive(room), files.AREAS_CHUNK)
-            for area, length in struct.iter_unpack("<HH", data) if len(data) % 4 == 0 else ():
+        game, areas = self.game, self.game.read_areas
+        if areas not in self.present:
+            widest, place = {}, 0
+            # A scene that is only watched has no areas.
+            for area, length in struct.iter_unpack("<HH", files.read_chunk(game.folder, *areas)) if areas else ():
                 if length > widest.get(area, (0, 0))[0]:
                     widest[area] = (length, place + length // 2)
                 place += length
-            self.present[room] = widest
+            self.present[areas] = widest
         things, width = game.names["maps"] + 0x10000 - game.BASE, game.get("room")
         found = {}
-        for area, (length, place) in self.present[room].items():
+        for area, (length, place) in self.present[areas].items():
             thing = game.memory[things + area]
             if thing and length > found.get(thing, (0, 0))[0]:
                 found[thing] = (length, place)
@@ -1876,6 +1879,27 @@ def read_story(goal):
     return [(name, int(value)) for name, value in variables], re.findall(r"addItem\((\w+)\);", match.group(1))
 
 
+def prepare_visit(game, code, story, goal=None):
+    """What a visitor needs to go into a room: (where the chapter starts, way in, story, items).
+
+    The code is a room, or a room * 10 + the way in. The items are None for the ones of the start of the chapter."""
+    room, items = code // 10 if code > 999 else code, None
+    if goal:
+        (first, item_names), texts = read_story(goal), game.program.text_records
+        known = {tables.identifier(files.item_name(texts, room, item)): item for item in range(1, 32)}
+        story, items = first + story, [known[name] for name in item_names if name in known]
+    try:
+        for name, _ in story:
+            game.place(name)
+    except MachineError as error:
+        sys.exit(str(error))
+    # A chapter starts from its beginning, but for the last one: it goes on from the point where the story is.
+    if room > 601:
+        game.set("F00_incid[20]", 2 if room == 608 else 1, 1)
+    start = 5100 if files.SECOND_INVENTORY <= room < 600 else room // 100 * 1000
+    return start, code if code > 999 else code * 10 + 1, story, items
+
+
 def visit_room(folder, out, code, words, story, goal=None):
     """Do some actions in a room, or all of them, and write what the original does."""
     program = lift.load_program(folder)
@@ -1896,22 +1920,8 @@ def visit_room(folder, out, code, words, story, goal=None):
         sys.exit("room %d: there is nothing to do there" % room)
     if not chosen:
         sys.exit("room %d has no action like this. It has:\n    %s" % (room, "\n    ".join(names.values())))
-    items = None
-    if goal:
-        first, item_names = read_story(goal)
-        known = {tables.identifier(files.item_name(texts, room, item)): item for item in range(1, 32)}
-        story, items = first + story, [known[name] for name in item_names if name in known]
-    try:
-        for name, _ in story:
-            game.place(name)
-    except MachineError as error:
-        sys.exit(str(error))
-    # A chapter starts from its beginning, but for the last one: it goes on from the point where the story is.
-    start = 5100 if files.SECOND_INVENTORY <= room < 600 else room // 100 * 1000
-    if room > 601:
-        game.set("F00_incid[20]", 2 if room == 608 else 1, 1)
-    code = None if inventory else code if code > 999 else code * 10 + 1
-    visitor = Visitor(game, code, story, items, chosen)
+    start, code, story, items = prepare_visit(game, code, story, goal)
+    visitor = Visitor(game, None if inventory else code, story, items, chosen)
     reason = visitor.visit(start)
     for action, steps in visitor.results:
         out.write("%s: " % names[action])
