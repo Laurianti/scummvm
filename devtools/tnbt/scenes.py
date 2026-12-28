@@ -499,6 +499,7 @@ class Writer:
         self.switches = 0
         self.compared = {}          # {place: (size, the numbers that the function compares it with)}
         self.frame = {}             # {name of a variable: how far below E it is}
+        self.copies = {}            # {name of a variable: (what it is a copy of, how much less than it)}
 
     def write(self):
         statements = Parser(self.method).body()
@@ -727,6 +728,7 @@ class Writer:
         if right[0] == "set":
             self.set(*right[1:])        # a = b = 0;
             right = right[1]
+        self.note_copy(left, right)
         found = self.place(left)
         if not found:
             raise NotUnderstood("%s cannot be set" % (self.root(left) or "this"))
@@ -758,10 +760,26 @@ class Writer:
 
     # ----- what the function looks for
 
+    def note_copy(self, left, right):
+        """Keep in mind that a variable is a copy: "local_4 = state; local_4 -= 3; switch (local_4)"."""
+        if left[0] != "name":
+            return
+        source, less = self.copies.pop(left[1], (None, 0))
+        if right[0] == "binary" and right[1] in "+-" and right[2] == left and source:
+            number = self.constant(right[3])
+            if number is not None:
+                self.copies[left[1]] = source, less + (number if right[1] == "-" else -number)
+        elif right[0] in ("name", "field", "index", "cast") and self.constant(right) is None:
+            self.copies[left[1]] = right, 0
+
     def look_for(self, node, numbers):
         """Note the numbers that the function compares a variable with: compare.py puts them there."""
-        while node[0] == "cast":
-            node = node[2]
+        while node[0] == "cast" or node[0] == "name" and node[1] in self.copies:
+            if node[0] == "name":
+                node, less = self.copies[node[1]]
+                numbers = {number + less for number in numbers}
+            else:
+                node = node[2]
         found = self.place(node) if node[0] in ("name", "field", "index") else None
         if not found or found[1].struct or found[1].real:
             return
