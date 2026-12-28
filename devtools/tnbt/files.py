@@ -44,6 +44,18 @@ OBJECT_COLOURS = [bytes(c) for c in ((230, 25, 75), (60, 180, 75), (255, 225, 25
                                       (0, 128, 128), (220, 190, 255), (170, 110, 40), (128, 0, 0), (170, 255, 195),
                                       (128, 128, 0))]
 
+# The sprites of the player: banks of a table and one chunk for each direction.
+SPRITE_BANK = 9
+SPRITE_DIRECTIONS = 8
+SPRITE_FRAMES = 123
+SPRITE_FRAME = 44
+
+# How many bytes each pixel of a span takes, by the mode of the span.
+SPAN_BYTES = {0: 2, 1: 3, 4: 1, 5: 4, 6: 3, 7: 4, 8: 0}
+
+# The walking routes of a room are tables for this many zones.
+ROUTE_ZONES = 32
+
 # The chunks that every room archive starts with.
 BACKGROUND_CHUNK = 0
 AREAS_CHUNK = 1
@@ -358,6 +370,84 @@ def print_animations(game, out, names):
                     os.path.basename(path), number, len(frames), left, top, right, bottom, empty))
 
 
+def load_routes(path):
+    """Return the walking routes of a room archive: the crossings and the paths between its zones.
+
+    Chunk 3 holds two tables for 32 zones. The first gives, for a zone and the one next to it, up
+    to 20 points (x and y as 32-bit numbers, the list ends at x = 65535) where the player can
+    cross from one to the other: the original takes the nearest. The second gives, for any two
+    zones, up to 30 bytes: the zones to go through, in order, the last one being the goal.
+    """
+    chunks = read_chunk_table(path)
+    if len(chunks) <= ROUTES_CHUNK or chunks[ROUTES_CHUNK][1] != ROUTE_ZONES * ROUTE_ZONES * (160 + 30):
+        return None, None
+    with open(path, "rb") as archive:
+        archive.seek(chunks[ROUTES_CHUNK][0])
+        data = archive.read(chunks[ROUTES_CHUNK][1])
+    crossings, paths = {}, {}
+    for start in range(ROUTE_ZONES):
+        for goal in range(ROUTE_ZONES):
+            points = []
+            for point in range(20):
+                x, y = struct.unpack_from("<ii", data, (start * ROUTE_ZONES + goal) * 160 + point * 8)
+                if x == 65535:
+                    break
+                points.append((x, y))
+            if points and any(x or y for x, y in points):
+                crossings[(start, goal)] = points
+            steps = data[ROUTE_ZONES * ROUTE_ZONES * 160 + (start * ROUTE_ZONES + goal) * 30:][:30]
+            # Zone 0 is where the player cannot walk, and it fills the unused steps.
+            if start and goal and start != goal and goal in steps:
+                paths[(start, goal)] = list(steps[:steps.index(goal) + 1])
+    return crossings, paths
+
+
+def print_routes(game, out, names):
+    """The walking routes of the room archives: where the zones touch, and the way from each zone to the others."""
+    rooms = game_file(game, "Resource", "RESOURCE.[A-F][0-9][0-9]")
+    for path in [find_archive(game, name) for name in names] or sorted(glob.glob(rooms)):
+        crossings, paths = load_routes(path)
+        if not crossings and not paths:
+            continue
+        out.write("%s\n" % os.path.basename(path))
+        for (start, goal), points in sorted(crossings.items()):
+            where = "  ".join("%d,%d" % point for point in points)
+            out.write("  zone %2d to %2d next to it: cross at %s\n" % (start, goal, where))
+        for (start, goal), steps in sorted(paths.items()):
+            if len(steps) > 1:
+                out.write("  zone %2d to %2d: through %s\n" % (start, goal, " ".join(str(zone) for zone in steps[:-1])))
+        out.write("\n")
+
+
+def print_sprites(game, out):
+    """The sprites of the player in the RESOURCE.SPn archives, one archive for each chapter.
+
+    An archive holds four banks of nine chunks: a table of 8 directions by 123 frames, with 44
+    bytes for each frame (offset, spans of the body, spans of the shadow and two rectangles),
+    and one chunk of spans for each direction.
+    """
+    for path in sorted(glob.glob(game_file(game, "Resource", "RESOURCE.SP[0-9]"))):
+        chunks = read_chunk_table(path)
+        with open(path, "rb") as archive:
+            for bank in range(len(chunks) // SPRITE_BANK):
+                offset, size = chunks[bank * SPRITE_BANK]
+                if size != SPRITE_DIRECTIONS * SPRITE_FRAMES * SPRITE_FRAME:
+                    continue
+                archive.seek(offset)
+                table = archive.read(size)
+                frames = []
+                for direction in range(SPRITE_DIRECTIONS):
+                    start = direction * SPRITE_FRAMES * SPRITE_FRAME
+                    drawn = 0
+                    for frame in range(SPRITE_FRAMES):
+                        drawn += bool(struct.unpack_from("<I", table, start + frame * SPRITE_FRAME + 4)[0])
+                    frames.append(drawn)
+                pixels = sum(size for _, size in chunks[bank * SPRITE_BANK + 1:(bank + 1) * SPRITE_BANK])
+                out.write("%s  bank %d  chunks %2d-%-2d  frames in each direction %s  %d bytes\n" % (
+                    os.path.basename(path), bank, bank * SPRITE_BANK, (bank + 1) * SPRITE_BANK - 1,
+                    " ".join("%3d" % count for count in frames), pixels))
+
+
 def write_png(path, width, height, rows):
     """Write rows of RGBA pixels as a PNG picture."""
     def block(kind, data):
@@ -367,6 +457,76 @@ def write_png(path, width, height, rows):
     with open(path, "wb") as picture:
         picture.write(b"\x89PNG\r\n\x1a\n" + block(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)))
         picture.write(block(b"IDAT", zlib.compress(pixels, 6)) + block(b"IEND", b""))
+
+
+def draw_spans(data, position, count, pixels, width, left, top):
+    """Draw spans on a picture of RGBA pixels and return the position after them.
+
+    A span is x, y, a mode, a count and its pixels: mode 6 is blue, green, red; mode 7 adds the
+    alpha; mode 8 has no pixels and is a shadow; mode 4 is a shadow with one byte of alpha.
+    """
+    for _ in range(count):
+        x, y, mode, length = struct.unpack_from("<HHBH", data, position)
+        position += 7
+        at = ((y - top) * width + x - left) * 4
+        size = SPAN_BYTES[mode]
+        for index in range(length):
+            source = data[position + index * size:position + (index + 1) * size]
+            if mode == 6:
+                colour = bytes((source[2], source[1], source[0], 255))
+            elif mode == 7:
+                colour = bytes((source[2], source[1], source[0], source[3]))
+            else:
+                colour = bytes((0, 0, 0, source[0] if size else 96))
+            if 0 <= at + index * 4 < len(pixels):
+                pixels[at + index * 4:at + index * 4 + 4] = colour
+        position += length * size
+    return position
+
+
+def write_frame(game, name, chunk, frame, output):
+    """Write one frame of an animation of a room archive as a PNG picture, cut to its rectangle."""
+    path = find_archive(game, name)
+    offset, size = read_chunk_table(path)[chunk]
+    with open(path, "rb") as archive:
+        archive.seek(offset)
+        data = archive.read(size)
+    frames = read_frames(data)
+    if not frames or frame >= len(frames) or frames[frame][0] > frames[frame][1]:
+        sys.exit("%s chunk %d frame %d: not a frame of an animation, or an empty one" % (name, chunk, frame))
+    left, right, top, bottom = frames[frame]
+    width, height = right - left + 1, bottom - top + 1
+    start, spans = struct.unpack_from("<I8xH", data, 2 + 14 * frame)
+    pixels = bytearray(width * height * 4)
+    draw_spans(data, start, spans, pixels, width, left, top)
+    rows = [bytes(pixels[y * width * 4:(y + 1) * width * 4]) for y in range(height)]
+    write_png(output or "%s_%d_%d.png" % (name, chunk, frame), width, height, rows)
+    return left, top, width, height
+
+
+def write_sprite(game, name, bank, direction, frame, output):
+    """Write one frame of the player as a PNG picture: the body and, under it, the shadow."""
+    path = find_archive(game, name)
+    chunks = read_chunk_table(path)
+    with open(path, "rb") as archive:
+        archive.seek(chunks[bank * SPRITE_BANK][0] + (direction * SPRITE_FRAMES + frame) * SPRITE_FRAME)
+        start, body, shadow, *edges = struct.unpack("<11I", archive.read(SPRITE_FRAME))
+        if not body:
+            sys.exit("%s bank %d direction %d frame %d: empty" % (name, bank, direction, frame))
+        offset, size = chunks[bank * SPRITE_BANK + 1 + direction]
+        archive.seek(offset)
+        data = archive.read(size)
+    # The table gives the rectangle of the body and the one of the shadow: left, top, right, bottom.
+    left, top = min(edges[0], edges[4]), min(edges[1], edges[5])
+    width, height = max(edges[2], edges[6]) - left + 1, max(edges[3], edges[7]) - top + 1
+    pixels = bytearray(width * height * 4)
+    # The spans of the shadow come after the ones of the body, but the shadow goes under it.
+    after_body = draw_spans(data, start, body, bytearray(len(pixels)), width, left, top)
+    draw_spans(data, after_body, shadow, pixels, width, left, top)
+    draw_spans(data, start, body, pixels, width, left, top)
+    rows = [bytes(pixels[y * width * 4:(y + 1) * width * 4]) for y in range(height)]
+    write_png(output or "%s_%d_%d_%d.png" % (name, bank, direction, frame), width, height, rows)
+    return width, height
 
 
 def write_picture(game, out, room, output):
@@ -418,11 +578,12 @@ def extract_chunk(game, name, number, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command",
-                        choices=("rooms", "texts", "voices", "mouths", "sounds", "subtitles", "animations", "picture",
-                                 "chunks", "extract"))
+                        choices=("rooms", "texts", "voices", "mouths", "sounds", "subtitles", "animations", "frame",
+                                 "routes", "sprites", "sprite", "picture", "chunks", "extract"))
     parser.add_argument("what", nargs="*",
-                        help="rooms for texts; archives for animations; a room for picture; an archive for chunks; "
-                             "an archive and a chunk for extract")
+                        help="rooms for texts; archives for animations and routes; a room for picture; "
+                             "an archive for chunks; an archive and a chunk for extract; an archive, a chunk "
+                             "and a frame for frame; an archive, a bank, a direction and a frame for sprite")
     parser.add_argument("--game", default=GAME, help="folder of the game")
     parser.add_argument("--cpp", action="store_true", help="with rooms: write them as lines of C++")
     parser.add_argument("-o", "--output")
@@ -432,6 +593,20 @@ def main():
         if len(args.what) != 2:
             parser.error("extract takes an archive and a chunk number")
         extract_chunk(args.game, args.what[0], int(args.what[1]), args.output)
+        return
+    if args.command == "frame":
+        if len(args.what) != 3:
+            parser.error("frame takes an archive, a chunk and a frame")
+        numbers = [int(value) for value in args.what[1:]]
+        left, top, width, height = write_frame(args.game, args.what[0], numbers[0], numbers[1], args.output)
+        print("%d x %d pixels, at %d, %d in the room" % (width, height, left, top))
+        return
+    if args.command == "sprite":
+        if len(args.what) != 4:
+            parser.error("sprite takes an archive, a bank, a direction and a frame")
+        numbers = [int(value) for value in args.what[1:]]
+        width, height = write_sprite(args.game, args.what[0], numbers[0], numbers[1], numbers[2], args.output)
+        print("%d x %d pixels" % (width, height))
         return
     if args.command == "picture":
         if len(args.what) != 1:
@@ -451,6 +626,10 @@ def main():
         print_sounds(args.game, out)
     elif args.command == "subtitles":
         print_subtitles(args.game, out)
+    elif args.command == "routes":
+        print_routes(args.game, out, args.what)
+    elif args.command == "sprites":
+        print_sprites(args.game, out)
     elif args.command == "animations":
         print_animations(args.game, out, args.what)
     elif args.command == "chunks":
