@@ -1821,7 +1821,7 @@ def main():
     parser.add_argument("--game", default=files.GAME, help="folder of the game")
     parser.add_argument("--seconds", type=int, default=60, help="with game: how long to look for the short way")
     parser.add_argument("-o", "--output", help="a file for room, a folder for game (played, next to this script)")
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
     files.check_game(args.game)
     if args.command == "game":
         if args.what:
