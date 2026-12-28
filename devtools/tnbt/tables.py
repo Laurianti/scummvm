@@ -25,6 +25,7 @@ import argparse
 import bisect
 import collections
 import glob
+import io
 import os
 import re
 import struct
@@ -1097,7 +1098,7 @@ def ends_function(body, index):
     return True
 
 
-def translate(body, room, texts, names=None, other_lines=(), sounds=None):
+def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None):
     """Rewrite the calls of a draft that always have the same shape as calls of the engine.
 
     A line that is said and waited for becomes say(group, index), whoever says it; a line of the
@@ -1108,6 +1109,7 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None):
     """
     names = names or {}
     sounds = sounds or {}
+    objects = objects or {}
     lines = []
     skip = 0
     for index, (depth, text) in enumerate(body):
@@ -1157,6 +1159,7 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None):
         code_part = RANDOM.sub(lambda found: "_random.getRandomNumber(%d)" % (int(found.group(1)) - 1), code_part)
         code_part = FLAG.sub(lambda found: "_state." + found.group(), code_part)
         code_part = re.sub(r"\bsub_([0-9A-F]{6})\b", lambda found: names.get(found.group(1), found.group()), code_part)
+        code_part = re.sub(r"\bg_[0-9A-F]+\b", lambda found: objects.get(found.group(), found.group()), code_part)
         # The functions of the engine are methods of the same object, and its callbacks are called by name.
         code_part = re.sub(r"\(\*(\w+)\)\(", r"\1(", code_part.replace("engine.", ""))
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
@@ -1181,7 +1184,7 @@ def action_name(note):
     return camel({"talk": "talk to", "go": "go to"}.get(verb, verb) + " " + thing)
 
 
-def method_names(functions, installed, number, numbered=None):
+def method_names(functions, installed, number, numbered=None, objects=None):
     """Return {address: name} for the functions of a scene, and the addresses that say a line of another character.
 
     An action of the player gives its name to its function; the functions that the scene installs
@@ -1203,6 +1206,8 @@ def method_names(functions, installed, number, numbered=None):
                     ways.setdefault(arrival.group(1), int(codes[-1].group(1)))
     for function in functions:
         purpose = role(function, installed)
+        # The purpose names an animation by its address: use the name of the scene files.
+        purpose = re.sub(r"\bg_[0-9A-F]+\b", lambda found: (objects or {}).get(found.group(), found.group()), purpose)
         called = {found for _, text in function.statements() for found in re.findall(r"\bsub_([0-9A-F]{6})\(", text)}
         if not function.name.startswith("sub_"):
             name = function.name    # the name it has in symbols.txt
@@ -1272,6 +1277,30 @@ def method_names(functions, installed, number, numbered=None):
     return names, others
 
 
+# In an animation object of the original, the frame it shows is this many bytes from the start.
+FRAME_FIELD = 0x2E
+
+
+def animation_names(functions):
+    """Return {"g_1FEC380": "animation12"} for the animations of a scene that only have an address.
+
+    An animation is named after the chunk it is loaded from. The variable that holds its frame,
+    which sits inside the object, becomes "animation12.iFotogramaActual", the name that the
+    original gives to the same field of the animations it saves.
+    """
+    names, used = {}, set()
+    for function in functions:
+        for chunk, kind, target, _ in room_loads(function)[1]:
+            if kind == "animation" and re.fullmatch(r"g_[0-9A-F]+", target) and number(chunk) is not None:
+                name = "animation%d" % number(chunk)
+                if target not in names and name not in used:
+                    names[target] = name
+                    used.add(name)
+    for target, name in list(names.items()):
+        names["g_%X" % (int(target[2:], 16) + FRAME_FIELD)] = name + ".iFotogramaActual"
+    return names
+
+
 def name_methods(functions, game, drafts):
     """Give every function of every scene the name it has in the scene files.
 
@@ -1291,10 +1320,11 @@ def name_methods(functions, game, drafts):
         # Scenes that share their first room take the next one, so that the names stay different.
         first = ([number_ for number_ in numbers if number_ not in taken] + numbers + [0])[0]
         taken.add(first)
-        names, others = method_names(scene_functions, named, first, numbered)
+        objects = animation_names(scene_functions)
+        names, others = method_names(scene_functions, named, first, numbered, objects)
         for function in scene_functions:
             function.method = names[function.address]
-        scenes[scene] = (scene_functions, numbers, first, names, others, numbered)
+        scenes[scene] = (scene_functions, numbers, first, names, others, numbered, objects)
     return scenes
 
 
@@ -1350,7 +1380,7 @@ def write_actions(out, number, actions, installed, names, name):
     out.write("\t}\n}\n\n")
 
 
-def write_summary(out, game, scene_functions):
+def write_summary(out, game, scene_functions, objects):
     """Write, as comments, what the scene loads and where it sends the player."""
     for function in scene_functions:
         archive, loads = room_loads(function)
@@ -1372,7 +1402,8 @@ def write_summary(out, game, scene_functions):
                     where = "%3d frames at %d,%d - %d,%d" % (
                         len(frames), min(f[0] for f in drawn), min(f[2] for f in drawn),
                         max(f[1] for f in drawn), max(f[3] for f in drawn))
-                out.write("//   chunk %-3s %-26s %s%s\n" % (chunk, target, where, join(conditions)))
+                name = objects.get(target, target)
+                out.write("//   chunk %-3s %-26s %s%s\n" % (chunk, name, where, join(conditions)))
     exits = []
     for function in scene_functions:
         for _, text in function.statements():
@@ -1400,7 +1431,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     # A scene can call a function that sits in the file of another one.
     everywhere = {function.address: function.method for function in functions if function.scene}
     for scene, parts in scenes.items():
-        scene_functions, numbers, number_, names, others, numbered = parts
+        scene_functions, numbers, number_, names, others, numbered, objects = parts
         with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as out:
             out.write("// Scene %s of the original program, made by tables.py from the drafts of lift.py.\n" % scene)
             out.write("// The functions are drafts to rewrite: see the README.\n\n")
@@ -1412,7 +1443,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                         room, room, rooms[room]["width"], rooms[room]["height"], len(files.read_chunk_table(path)),
                         archive, files.BACKGROUND_CHUNK, files.AREAS_CHUNK, files.ROUTES_CHUNK))
             out.write("\n")
-            write_summary(out, game, scene_functions)
+            write_summary(out, game, scene_functions, objects)
             sounds = {}
             for chapter in sorted({room // 100 for room in numbers}, reverse=True):
                 path = files.game_file(game, "Resource", "RESOURCE.S%02d" % chapter)
@@ -1420,7 +1451,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     if entry[0] and entry[0] != "null.wav":
                         sounds[slot] = entry[0]
             for function in scene_functions:
-                lines = translate(function.body, number_, texts, everywhere, others, sounds)
+                lines = translate(function.body, number_, texts, everywhere, others, sounds, objects)
                 write_function(out, function, names[function.address], lines, alike.get(function.address, 1))
             for room in numbers:
                 actions = [action for action in room_actions(rooms[room], texts) if action[5] in numbered]
@@ -1604,11 +1635,33 @@ TABLES = collections.OrderedDict([
 NEED_DRAFTS = (print_state, print_tests, print_calls, print_unreached)
 
 
+SCENE_AT_START = re.compile(r"(?:scene +|\w[\w-]* +)?([A-F]\d\d(?:_[A-F]\d\d|_IFZ)*)(?= )")
+
+
+def with_animation_names(text, objects):
+    """Write the animations of a table with the names they have in the scene files.
+
+    A line that starts with a scene sets the scene of the lines that follow it.
+    """
+    lines = []
+    names = {}
+    for line in text.split("\n"):
+        scene = SCENE_AT_START.match(line)
+        if scene and scene.group(1) in objects:
+            names = objects[scene.group(1)]
+        elif line and not line.startswith(" "):
+            names = {}
+        lines.append(re.sub(r"\bg_[0-9A-F]+\b", lambda found: names.get(found.group(), found.group()), line))
+    return "\n".join(lines)
+
+
 def run(table, functions, out, args):
+    text = io.StringIO()
     if table in NEED_DRAFTS:
-        table(functions, out, args.game, args.drafts)
+        table(functions, text, args.game, args.drafts)
     else:
-        table(functions, out, args.game)
+        table(functions, text, args.game)
+    out.write(with_animation_names(text.getvalue(), args.objects))
 
 
 def main():
@@ -1621,7 +1674,8 @@ def main():
 
     files.check_game(args.game)
     functions = read_drafts(args.drafts)
-    name_methods(functions, args.game, args.drafts)
+    scenes = name_methods(functions, args.game, args.drafts)
+    args.objects = {scene: parts[6] for scene, parts in scenes.items()}
     if args.table == "all":
         folder = args.output or "tables"
         os.makedirs(folder, exist_ok=True)
