@@ -43,6 +43,8 @@ FLAG = re.compile(r"\b[A-F]\d\d_(?!Initialize_)\w+(?:\[\d+\])?")
 STORY = re.compile(r"(?<!&)\b[A-F]\d\d_incid\[\d+\]")
 CHANGE = re.compile(r"(%s)(?: ([-+|&]?=) |(\+\+|--))(.*);" % STORY.pattern)
 VIDEO = re.compile(r'openVideo\([^,]+, "DATAV\\\\(\w+\.000)"')
+# An animation that shows a frame: A01_DanAnim, or one of a group, g_1FEE090[C02_incid[28] * 2].
+DRAWN = re.compile(r"((?:[\w.]|\[(?:[^\[\]]|\[\w*\])*\])+)\.(Set|Draw)Frame\(")
 
 
 class Function:
@@ -66,6 +68,10 @@ class Function:
             return "%s %s" % (self.address, "; ".join(self.notes))
         known = self.method and not self.method.endswith(self.address)
         return "%s %s" % (self.address, self.method) if known else self.address
+
+    def text(self):
+        """All its lines."""
+        return "\n".join(text for _, text in self.body)
 
     def statements(self):
         """Yield (conditions, text) for every statement, with the conditions that lead to it.
@@ -866,8 +872,9 @@ def print_unvoiced(functions, out, game):
             out.write("%8d  %-52s %s\n" % (identifier_, index[identifier_][0][:52], texts[identifier_][0]))
 
 
-def print_speakers(functions, out, game):
-    """Who says the lines: for every speaker number, the objects the player talks to when it speaks.
+def print_speakers(functions, out, game, drafts=DRAFTS):
+    """Who says the lines: for every speaker number, the animations that talk, the effect that the sound library puts on
+    the voice, and the objects the player talks to when it speaks.
 
     The player is the speaker that turns up with every object. The colours are the ones that the
     original sets with texts.setLineColor(number, blue, green, red).
@@ -885,10 +892,41 @@ def print_speakers(functions, out, game):
             for identifier_ in named_texts(text, texts) if talking else []:
                 for name in talking:
                     heard[texts[identifier_][1]][name] += 1
+    scenes = name_methods(functions, drafts)
+    speech = {address: what for parts in scenes.values() for address, what in parts.speech.items()}
+    bodies = {function.address: function for function in functions if function.scene}
+    drawn, effects = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
+
+    def talking_animations(text):
+        """The animations that the functions named in a statement draw while they talk."""
+        found = set()
+        for address in re.findall(r"\bsub_([0-9A-F]{6})\b", text):
+            function = bodies.get(address)
+            match = re.fullmatch(r"draws (.+) while it talks", role(function, {})) if function else None
+            if match:
+                name = scenes[function.scene].objects.rename(match.group(1))
+                found.add(name if re.match(r"[A-F]\d\d_", name) else "%s of room %d" % (name, function.room))
+        return found
+
+    for function in bodies.values():
+        for starter, line, wait in spoken_lines(function.body, speech):
+            if not starter or not all(part.isdigit() for part in line):
+                continue
+            speaker = texts[files.text_id(*map(int, line))][1]
+            for effect in re.findall(r"\*\?bAudioFX(\w+?)@@\w+ = 1;", bodies[starter].text()):
+                effects[speaker][effect] += 1
+            # What waits for the line draws who is saying it. In a dialogue it can be one of two.
+            waiting = re.search(r"^sub_([0-9A-F]{6})", wait)
+            found = talking_animations(bodies[waiting.group(1)].text() if waiting else wait)
+            if len(found) == 1:
+                drawn[speaker][found.pop()] += 1
     for speaker in sorted(totals):
-        names = ", ".join("%s (%d)" % pair for pair in heard[speaker].most_common(4))
         colour = "  colour (blue, green, red) %d, %d, %d" % colours[speaker] if speaker in colours else ""
-        out.write("speaker %2d  %4d texts%s  %s\n" % (speaker, totals[speaker], colour, names))
+        out.write("speaker %2d  %4d texts%s\n" % (speaker, totals[speaker], colour))
+        for title, found in (("is", drawn), ("voice effect", effects), ("heard with", heard)):
+            names = ", ".join("%s (%d)" % pair for pair in found[speaker].most_common(6))
+            if names:
+                out.write("    %-13s %s\n" % (title, names))
 
 
 def print_puzzles(functions, out, game):
@@ -1248,7 +1286,7 @@ def role(function, installed):
         return "gives the frame of the mouth of %s" % ("the player" if mouths[0] == "playerMouthFrame" else "the other")
     # A condition is not a statement: this looks at every line of the function.
     lines = [text for _, text in function.body]
-    targets = {found for text in texts_ for found in re.findall(r"([\w.\[\]]+)\.SetFrame\(", text)}
+    targets = {found for text in texts_ for found, what in DRAWN.findall(text) if what == "Set"}
     if len(targets) == 1 and any("randomBlink(" in text for text in lines):
         return "moves the mouth of %s" % targets.pop()
     if len(targets) == 1 and all(".SetFrame(" in text for text in calls):
@@ -1262,7 +1300,7 @@ def role(function, installed):
         return "plays the video %s" % videos.pop()
     if len(calls) == 2 and calls[0].startswith("engine.say(") and calls[1] == "waitItemLine();":
         return "says a line over the close-up of an item"
-    drawn = {found for text in texts_ for found in re.findall(r"([\w.\[\]]+)\.DrawFrame\(", text)}
+    drawn = {found for text in texts_ for found, what in DRAWN.findall(text) if what == "Draw"}
     if len(drawn) == 1 and any(text.startswith("engine.updateLine(") for text in texts_) and len(texts_) <= 6:
         return "draws %s while it talks" % drawn.pop()
     gestures = set()
@@ -2449,7 +2487,7 @@ TABLES = collections.OrderedDict([
     ("tests", print_tests),
     ("interface", print_interface),
 ])
-NEED_DRAFTS = (print_state, print_tests, print_calls, print_unreached)
+NEED_DRAFTS = (print_state, print_tests, print_calls, print_unreached, print_speakers)
 
 
 SCENE_AT_START = re.compile(r"(?:scene +|\w[\w-]* +)?([A-F]\d\d)(?= )")

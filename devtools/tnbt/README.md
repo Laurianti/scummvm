@@ -282,8 +282,9 @@ The condition holds everything that leads there: the `if`s around, and the ones 
 
 - `lines`: every text that a function names, with the functions that say it.
 - `choices`: the dialogue menus: every line the player can choose, the answer, and when.
-- `speakers`: for every speaker number, how many texts, the colour of its lines, and the
-  objects the player talks to when it speaks.
+- `speakers`: for every speaker number, how many texts, the colour of its lines, the animations that
+  move the mouth while it talks, which tell who it is, the effect of the sound library on its voice,
+  like `Robot`, and the objects the player talks to when it speaks.
 - `sounds`: the sounds (kind 2) and the music (kind 1) of each scene, with the name they have
   in the sound archive of the chapter.
 - `videos`: the videos that each scene opens, and the frames it plays of them.
