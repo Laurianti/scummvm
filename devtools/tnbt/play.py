@@ -63,11 +63,11 @@ class Game(Machine):
     """
 
     # The functions of the engine that only draw, play or wait: the scenes do not look at what they do.
-    SILENT = """InitSpriteCapitulo clearLayerList clearObjectName closeHelp closeVideo computePlanes decodeAreas
+    SILENT = """InitSpriteCapitulo clearLayerList clearObjectName closeHelp closeVideo decodeAreas
         deleteResourceFile drawControl drawInventoryItems drawPlayer drawPlayerSprite drawScene endInventoryScreen
         freeItemIcons freeRoomLayers handleInterface initControl listLayers loadAlphaLayer loadInventoryScreen
         loadPlayerGestures logMouse logNumber logNumbers logString logText openHelp operator_delete placeObjectName
-        presentFrame processMessages redrawPlayer refreshScreen renderInterface reportStackFailure scrollFor scrollTo
+        presentFrame processMessages redrawPlayer refreshScreen renderInterface reportStackFailure scrollTo
         scrollToPlayer setLight setPlayerMouth swprintf_s updateCursor updatePlayer waitCloseUpLine waitHelpLine
         waitInventory waitItemLine""".split()
     # How many bytes the functions of Windows and of DirectX take off the stack.
@@ -337,6 +337,10 @@ class Game(Machine):
         for offset, value in zip((0, 2, 4, 8, 12, 16, 20, 24, 28, 32),
                                  (room["width"], room["height"]) + tuple(room["scroll"]) + tuple(room["player"])):
             self.write(target + offset, value, 2)
+        for start, planes in zip((44, 460), room["planes"]):
+            for number, *points in planes:
+                for index, value in enumerate(points):
+                    self.write_float(target + start + number * 52 + index * 4, value, 4)
         table, size = target + self.names["objects"] - self.names["room"], self.program.structures["Object"].size
         for thing in room["objects"]:
             place = table + thing["id"] * size

@@ -171,8 +171,8 @@ def load_rooms(game):
         width, height = reader.take("2H")
         scroll = reader.take("4H")
         player = reader.take("4H")
-        for _ in range(2):
-            reader.skip(reader.byte() * 37)    # an id and nine numbers: height and slope
+        # For the height of the player and for its tilt: a number and three points, that make a plane.
+        planes = [[reader.take("B9f") for _ in range(reader.byte())] for _ in range(2)]
         for _ in range(reader.byte()):
             reader.skip(reader.byte() * 29)    # lights
         objects = []
@@ -188,7 +188,7 @@ def load_rooms(game):
         actions = [reader.take("BBHB") for _ in range(reader.byte())]
         items = [reader.take("BBHB") for _ in range(reader.byte())]
         rooms.append({"id": room, "width": width, "height": height, "scroll": scroll, "player": player,
-                      "objects": objects, "actions": actions, "items": items, "end": reader.position})
+                      "planes": planes, "objects": objects, "actions": actions, "items": items, "end": reader.position})
     return rooms
 
 
