@@ -22,6 +22,7 @@
 """Read the data files of The Next BIG Thing: rooms, texts, voices, sounds, video subtitles, archives."""
 
 import argparse
+import concurrent.futures
 import glob
 import os
 import re
@@ -49,6 +50,9 @@ APPROACHES = {0: "turns to it", 1: "walks there", 2: "walks there, facing any wa
 # texts name them: function 49E3E0 of the original. Item 6 is the apple, then the magnetized apple (21).
 SECOND_INVENTORY = 510
 SECOND_ITEM_NAMES = {1: 15, 2: 16, 3: 17, 4: 18, 5: 19, 6: 20, 7: 22, 8: 23, 9: 24, 10: 25, 11: 26, 12: 27, 13: 28}
+
+# The sheets of the animations: the longest side of a frame and the width of the picture, in pixels.
+SHEET_CELL, SHEET_WIDTH = 160, 1600
 
 # The colours of the objects in the pictures of the rooms.
 OBJECT_COLOURS = [bytes(c) for c in ((230, 25, 75), (60, 180, 75), (255, 225, 25), (0, 130, 200), (245, 130, 48),
@@ -527,29 +531,157 @@ def write_png(path, width, height, rows):
         picture.write(block(b"IDAT", zlib.compress(pixels, 6)) + block(b"IEND", b""))
 
 
-def draw_spans(data, position, count, pixels, width, left, top):
+def draw_spans(data, position, count, pixels, width, left, top, step=1):
     """Draw spans on a picture of RGBA pixels and return the position after them.
 
     A span is x, y, a mode, a count and its pixels: mode 6 is blue, green, red; mode 7 adds the
     alpha; mode 8 has no pixels and is a shadow; mode 4 is a shadow with one byte of alpha.
+    A step of 4 draws one pixel out of 4, in both directions: a small picture.
     """
     for _ in range(count):
         x, y, mode, length = struct.unpack_from("<HHBH", data, position)
         position += 7
-        at = ((y - top) * width + x - left) * 4
         size = SPAN_BYTES[mode]
-        for index in range(length):
-            source = data[position + index * size:position + (index + 1) * size]
-            if mode == 6:
-                colour = bytes((source[2], source[1], source[0], 255))
-            elif mode == 7:
-                colour = bytes((source[2], source[1], source[0], source[3]))
+        first = (left - x) % step
+        drawn = len(range(first, length, step))
+        at = ((y - top) // step * width + (x - left + first) // step) * 4
+        if drawn and (y - top) % step == 0 and 0 <= at <= len(pixels) - 4 * drawn:
+            here, end = position + first * size, position + length * size
+            alpha = b"\x60" * drawn if mode == 8 else b"\xff" * drawn
+            if mode in (6, 7):
+                for channel, place in ((0, 2), (1, 1), (2, 0)):
+                    pixels[at + channel:at + 4 * drawn:4] = data[here + place:end:size * step]
+                if mode == 7:
+                    alpha = data[here + 3:end:size * step]
             else:
-                colour = bytes((0, 0, 0, source[0] if size else 96))
-            if 0 <= at + index * 4 < len(pixels):
-                pixels[at + index * 4:at + index * 4 + 4] = colour
+                for channel in range(3):
+                    pixels[at + channel:at + 4 * drawn:4] = bytes(drawn)
+                if size:
+                    alpha = data[here:end:size * step]
+            pixels[at + 3:at + 4 * drawn:4] = alpha
         position += length * size
     return position
+
+
+# The digits of the sheets, 3 pixels by 5: one number for each row, the bits are the pixels.
+DIGITS = ((7, 5, 5, 5, 7), (2, 6, 2, 2, 7), (7, 1, 7, 4, 7), (7, 1, 7, 1, 7), (5, 5, 7, 1, 1),
+          (7, 4, 7, 1, 7), (7, 4, 7, 5, 7), (7, 1, 1, 1, 1), (7, 5, 7, 5, 7), (7, 5, 7, 1, 7))
+LABEL = 14    # the height of the strip with the number of a frame
+
+
+def draw_label(pixels, width, left, top, length, value):
+    """Draw the strip with the number of a frame, white on dark, with digits twice their size."""
+    for y in range(LABEL):
+        at = ((top + y) * width + left) * 4
+        pixels[at:at + length * 4] = b"\x30\x30\x30\xff" * length
+    for place, digit in enumerate(str(value)):
+        for y, row in enumerate(DIGITS[int(digit)]):
+            for x in range(3):
+                if row >> (2 - x) & 1 and 2 + place * 8 + x * 2 + 2 <= length:
+                    for line in (0, 1):
+                        at = ((top + 2 + y * 2 + line) * width + left + 2 + place * 8 + x * 2) * 4
+                        pixels[at:at + 8] = b"\xff" * 8
+
+
+def write_sheet(output, frames):
+    """Write many frames in one PNG picture, small, in order and with their numbers.
+
+    A frame is its rectangle (left, right, top, bottom) and a function that draws it, or None when it is empty:
+    the empty ones are left out. Every frame is cut to the rectangle that holds them all, so that what moves
+    is seen moving. Return how many times smaller the frames are.
+    """
+    drawn = [(number, *frame) for number, frame in enumerate(frames) if frame]
+    left, top = min(edges[0] for _, edges, _ in drawn), min(edges[2] for _, edges, _ in drawn)
+    width = max(edges[1] for _, edges, _ in drawn) - left + 1
+    height = max(edges[3] for _, edges, _ in drawn) - top + 1
+    step = max(1, -(-max(width, height) // SHEET_CELL))
+    # The strip needs 28 pixels for a number of three digits.
+    cell = max(-(-width // step), 28)
+    tall = -(-height // step)
+    columns = max(1, min(len(drawn), SHEET_WIDTH // (cell + 4)))
+    total, rows = columns * (cell + 4), -(-len(drawn) // columns) * (LABEL + tall + 4)
+    pixels = bytearray(total * rows * 4)
+    for place, (number, _, draw) in enumerate(drawn):
+        across, down = place % columns * (cell + 4), place // columns * (LABEL + tall + 4)
+        draw_label(pixels, total, across, down, cell, number)
+        picture = bytearray(cell * tall * 4)
+        draw(picture, cell, left, top, step)
+        for y in range(tall):
+            at = ((down + LABEL + y) * total + across) * 4
+            pixels[at:at + cell * 4] = picture[y * cell * 4:(y + 1) * cell * 4]
+    write_png(output, total, rows, [bytes(pixels[y * total * 4:(y + 1) * total * 4]) for y in range(rows)])
+    return step
+
+
+def animation_drawings(data):
+    """Return the frames of an animation chunk as write_sheet takes them; None for another chunk."""
+    def drawing(number):
+        start, spans = struct.unpack_from("<I8xH", data, 2 + 14 * number)
+        return lambda *picture: draw_spans(data, start, spans, *picture)
+
+    frames = read_frames(data)
+    return frames and [(edges, drawing(number)) if edges[0] <= edges[1] else None
+                       for number, edges in enumerate(frames)]
+
+
+def sprite_drawings(game, name, bank, direction):
+    """Return the frames of the player in one direction, as write_sheet takes them."""
+    table, data = read_chunk(game, name, bank * SPRITE_BANK), read_chunk(game, name, bank * SPRITE_BANK + 1 + direction)
+    frames = []
+    for number in range(SPRITE_FRAMES):
+        start, body, shadow, *edges = struct.unpack_from(
+            "<11I", table, (direction * SPRITE_FRAMES + number) * SPRITE_FRAME)
+        rectangle = (min(edges[0], edges[4]), max(edges[2], edges[6]), min(edges[1], edges[5]), max(edges[3], edges[7]))
+
+        def draw(pixels, *place, start=start, body=body, shadow=shadow):
+            draw_sprite(data, start, body, shadow, pixels, *place)
+
+        frames.append((rectangle, draw) if body else None)
+    return frames
+
+
+def draw_sprite(data, start, body, shadow, pixels, *place):
+    """Draw a frame of the player. The spans of the shadow come after the ones of the body, but it goes under it."""
+    after_body = draw_spans(data, start, body, bytearray(len(pixels)), *place)
+    draw_spans(data, after_body, shadow, pixels, *place)
+    draw_spans(data, start, body, pixels, *place)
+
+
+def sheets_of(game, name, folder):
+    """Write the sheets of one archive, one for each animation or direction of the player; return a line for each."""
+    path = find_archive(game, name)
+    name = os.path.basename(path)
+    lines = []
+    if ".SP" in name:
+        sheets = [("%d_%d" % (bank, direction), sprite_drawings(game, name, bank, direction))
+                  for bank in sprite_banks(path) for direction in range(SPRITE_DIRECTIONS)]
+    else:
+        sheets = ((str(chunk), animation_drawings(read_chunk(game, name, chunk)))
+                  for chunk in range(len(read_chunk_table(path))))
+    for number, frames in sheets:
+        if frames and any(frames):
+            output = os.path.join(folder, "%s_%s.png" % (name, number))
+            step = write_sheet(output, frames)
+            size = "full size" if step == 1 else "%d times smaller" % step
+            lines.append("%s  %3d frames, %s\n" % (output, sum(1 for frame in frames if frame), size))
+    return lines
+
+
+def write_sheets(game, out, names, folder):
+    """Write a sheet for every animation of some archives, or of every room."""
+    folder = folder or "sheets"
+    os.makedirs(folder, exist_ok=True)
+    names = names or [room_archive(room["id"]) for room in load_rooms(game) if room["id"] > 100 and room["id"] % 100]
+    with concurrent.futures.ProcessPoolExecutor() as pool:
+        for lines in pool.map(sheets_of, [game] * len(names), names, [folder] * len(names)):
+            out.write("".join(lines))
+
+
+def sprite_banks(path):
+    """The banks of sprites that an archive of the player really has."""
+    chunks = read_chunk_table(path)
+    return [number for number in range(len(chunks) // SPRITE_BANK)
+            if chunks[number * SPRITE_BANK][1] == SPRITE_DIRECTIONS * SPRITE_FRAMES * SPRITE_FRAME]
 
 
 def write_frame(game, name, chunk, frame, output):
@@ -572,8 +704,7 @@ def write_sprite(game, name, bank, direction, frame, output):
     """Write one frame of the player as a PNG picture: the body and, under it, the shadow."""
     path = find_archive(game, name)
     chunks = read_chunk_table(path)
-    banks = [number for number in range(len(chunks) // SPRITE_BANK)
-             if chunks[number * SPRITE_BANK][1] == SPRITE_DIRECTIONS * SPRITE_FRAMES * SPRITE_FRAME]
+    banks = sprite_banks(path)
     if bank not in banks or not 0 <= direction < SPRITE_DIRECTIONS or not 0 <= frame < SPRITE_FRAMES:
         sys.exit("%s has the banks %s, with the directions 0-%d and the frames 0-%d" % (
             name, ", ".join(str(number) for number in banks) or "none", SPRITE_DIRECTIONS - 1, SPRITE_FRAMES - 1))
@@ -589,10 +720,7 @@ def write_sprite(game, name, bank, direction, frame, output):
     left, top = min(edges[0], edges[4]), min(edges[1], edges[5])
     width, height = max(edges[2], edges[6]) - left + 1, max(edges[3], edges[7]) - top + 1
     pixels = bytearray(width * height * 4)
-    # The spans of the shadow come after the ones of the body, but the shadow goes under it.
-    after_body = draw_spans(data, start, body, bytearray(len(pixels)), width, left, top)
-    draw_spans(data, after_body, shadow, pixels, width, left, top)
-    draw_spans(data, start, body, pixels, width, left, top)
+    draw_sprite(data, start, body, shadow, pixels, width, left, top)
     rows = [bytes(pixels[y * width * 4:(y + 1) * width * 4]) for y in range(height)]
     write_png(output or "%s_%d_%d_%d.png" % (name, bank, direction, frame), width, height, rows)
     return width, height
@@ -643,9 +771,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command",
                         choices=("rooms", "texts", "voices", "mouths", "sounds", "subtitles", "animations", "frame",
-                                 "routes", "sprites", "sprite", "picture", "chunks", "extract"))
+                                 "sheets", "routes", "sprites", "sprite", "picture", "chunks", "extract"))
     parser.add_argument("what", nargs="*",
-                        help="rooms for texts; archives for animations and routes; a room for picture; "
+                        help="rooms for texts; archives for animations, sheets and routes; a room for picture; "
                              "an archive for chunks; an archive and a chunk for extract; an archive, a chunk "
                              "and a frame for frame; an archive, a bank, a direction and a frame for sprite")
     parser.add_argument("--game", default=GAME, help="folder of the game")
@@ -654,7 +782,7 @@ def main():
     args = parser.parse_args()
     check_game(args.game)
     # The words of a command are numbers, but for the archive that some commands start with.
-    if args.command in ("animations", "routes", "chunks"):
+    if args.command in ("animations", "sheets", "routes", "chunks"):
         numbers = []
     elif args.command in ("texts", "picture"):
         numbers = args.what
@@ -674,6 +802,9 @@ def main():
         numbers = [int(value) for value in args.what[1:]]
         left, top, width, height = write_frame(args.game, args.what[0], numbers[0], numbers[1], args.output)
         print("%d x %d pixels, at %d, %d in the room" % (width, height, left, top))
+        return
+    if args.command == "sheets":
+        write_sheets(args.game, sys.stdout, args.what, args.output)
         return
     if args.command == "sprite":
         if len(args.what) != 4:

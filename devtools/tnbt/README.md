@@ -44,7 +44,7 @@ and `tables` out of git.
 | follow the story                               | `tables/goals.txt`: the 35 goals of the summary that the game shows to the player, how each one is reached, in the words of the game, and the variables that tell it |
 | know what a room loads                         | `tables/graphics.txt`, then `python files.py animations RESOURCE.A01` for the frames and the place of each animation |
 | know what the player can do in a room          | `python files.py rooms`: every object, where the player stands to use it, what each verb and each item runs; `tables/tests.txt` for the lines |
-| see an animation, the player or the hotspots   | `python files.py frame RESOURCE.A01 8 0`, `sprite RESOURCE.SP1 1 0 1`, `picture 101` |
+| see an animation, the player or the hotspots   | `python files.py sheets RESOURCE.A01 RESOURCE.SP1` for all the frames, `frame RESOURCE.A01 8 0` and `sprite RESOURCE.SP1 1 0 1` for one, `picture 101` for the hotspots |
 | find where a line is said                      | `tables/lines.txt`                                |
 | find the lines that the game never says        | `tables/check.txt` (a wrong number in the original) and `tables/unused.txt` (candidates) |
 | give a name to a flag                          | `tables/flags.txt`: who changes it, who reads it and which goal it closes; `tables/puzzles.dot` for the whole picture |
@@ -306,6 +306,7 @@ room 100, 200..., which is where the lines of that chapter are.
 | `animations [ARCHIVE...]`             | The animations of the rooms: frames and the part of the room they cover |
 | `routes [ARCHIVE...]`                 | The walking routes of the rooms: where the zones touch, and the way from each zone to the others |
 | `sprites`                             | The sprites of the player: banks and frames in each direction |
+| `sheets [ARCHIVE...]`                 | Writes a PNG picture for each animation, with all its frames, small and numbered; for `RESOURCE.SP1`... one for each bank and direction of the player. `-o` names the folder |
 | `frame ARCHIVE CHUNK FRAME`           | Writes one frame of an animation of a room as a PNG picture |
 | `sprite ARCHIVE BANK DIRECTION FRAME` | Writes one frame of the player as a PNG picture, with its shadow |
 | `picture ROOM`                        | Writes a see-through PNG of a room: every object in its colour, the walking zones in white. Put it over the background |
