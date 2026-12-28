@@ -173,8 +173,9 @@ def load_rooms(game):
         player = reader.take("4H")
         # For the height of the player and for its tilt: a number and three points, that make a plane.
         planes = [[reader.take("B9f") for _ in range(reader.byte())] for _ in range(2)]
-        for _ in range(reader.byte()):
-            reader.skip(reader.byte() * 29)    # lights
+        # Four groups of lights: red, green and blue on each corner of the player, then its shadow.
+        lights = [{number: values for number, *values in (reader.take("B12H4B") for _ in range(reader.byte()))}
+                  for _ in range(reader.byte())]
         objects = []
         for _ in range(reader.byte()):
             hotspot, icons, cursor, arrow, arrow_direction = reader.take("5B")
@@ -188,7 +189,8 @@ def load_rooms(game):
         actions = [reader.take("BBHB") for _ in range(reader.byte())]
         items = [reader.take("BBHB") for _ in range(reader.byte())]
         rooms.append({"id": room, "width": width, "height": height, "scroll": scroll, "player": player,
-                      "planes": planes, "objects": objects, "actions": actions, "items": items, "end": reader.position})
+                      "planes": planes, "lights": lights, "objects": objects, "actions": actions, "items": items,
+                      "end": reader.position})
     return rooms
 
 
@@ -540,11 +542,15 @@ def write_png(path, width, height, rows):
         picture.write(block(b"IDAT", zlib.compress(pixels, 6)) + block(b"IEND", b""))
 
 
+# How dark a shadow is for each of its values: the light of the room decides it, and it is seldom more than half.
+SHADOW = bytes(value // 2 for value in range(256))
+
+
 def draw_spans(data, position, count, pixels, width, left, top, step=1):
     """Draw spans on a picture of RGBA pixels and return the position after them.
 
     A span is x, y, a mode, a count and its pixels: mode 6 is blue, green, red; mode 7 adds the
-    alpha; mode 8 has no pixels and is a shadow; mode 4 is a shadow with one byte of alpha.
+    alpha; mode 8 has no pixels and is the inside of a shadow; mode 4 is its edge, one byte of alpha.
     A step of 4 draws one pixel out of 4, in both directions: a small picture.
     """
     for _ in range(count):
@@ -556,7 +562,7 @@ def draw_spans(data, position, count, pixels, width, left, top, step=1):
         at = ((y - top) // step * width + (x - left + first) // step) * 4
         if drawn and (y - top) % step == 0 and 0 <= at <= len(pixels) - 4 * drawn:
             here, end = position + first * size, position + length * size
-            alpha = b"\x60" * drawn if mode == 8 else b"\xff" * drawn
+            alpha = SHADOW[-1:] * drawn if mode == 8 else b"\xff" * drawn
             if mode in (6, 7):
                 for channel, place in ((0, 2), (1, 1), (2, 0)):
                     pixels[at + channel:at + 4 * drawn:4] = data[here + place:end:size * step]
@@ -566,7 +572,7 @@ def draw_spans(data, position, count, pixels, width, left, top, step=1):
                 for channel in range(3):
                     pixels[at + channel:at + 4 * drawn:4] = bytes(drawn)
                 if size:
-                    alpha = data[here:end:size * step]
+                    alpha = data[here:end:size * step].translate(SHADOW)
             pixels[at + 3:at + 4 * drawn:4] = alpha
         position += length * size
     return position

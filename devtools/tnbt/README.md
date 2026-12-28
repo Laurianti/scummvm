@@ -838,7 +838,8 @@ original, in `cache/code.asm`.
   The second gives, for any two zones, up to 30 bytes: the zones to go through, in order.
 - **Animations**: a count of frames, a table of 14 bytes for each frame (offset, left, right,
   top, bottom, number of spans), then the spans: x, y, mode, count and the pixels. Mode 6 is
-  BGR, 7 is BGR with alpha, 8 is a shadow without pixels, 4 a shadow with one byte of alpha.
+  BGR, 7 is BGR with alpha. The sprites of the player also have 8, the inside of the shadow, that has
+  no pixels, and 4, its edge, with one byte of alpha.
 - **Sprites of the player** (`RESOURCE.SP1`..., one for each chapter): four banks of nine
   chunks. A bank is a table of 8 directions by 123 frames, with 44 bytes for each frame (offset,
   spans of the body, spans of the shadow, the rectangle of the body and the one of the shadow),
@@ -847,7 +848,9 @@ original, in `cache/code.asm`.
   - its size, the limits of the scrolling and the ones of the player;
   - the planes for the height and the ones for the tilt of the player: a number and three points
     x, y, z, as floats;
-  - the lights: up to four groups of a number and 28 bytes;
+  - the lights: four groups, one for each of the maps from 2 to 5. A light has its number, then red,
+    green and blue, 16 bits each, on the four corners of the player (top left, top right, bottom
+    left, bottom right), then the colour of the shadow and how dark it is, out of 100, a byte each;
   - the objects, 27 bytes each: number, icons that the right button swaps, first icon, kind and
     direction of the arrow of an exit; then nine 16-bit numbers: the place where the player walks
     to, the one to turn to, the ones of the icon and of the name (x and y each), and one more;
