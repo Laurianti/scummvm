@@ -120,6 +120,8 @@ struct Plane 52              # three points of the room and the plane through th
     0x30 d
 
 struct Item 9                # see setItem
+    0x0 taken                # 1 while the player has it
+    0x1 place                # where it is in ucTablaObjetosCogidos
     0x2 picture
     0x3 firstFrame
     0x5 lastFrame

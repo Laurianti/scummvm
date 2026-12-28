@@ -271,15 +271,24 @@ def inventory_room(room):
     return SECOND_INVENTORY if SECOND_INVENTORY <= room < 600 else room // 100 * 100
 
 
-def item_name(texts, room, item):
-    """The inventory items of a chapter are named in the texts of its first room: 100, 200..."""
-    index = item if inventory_room(room) != SECOND_INVENTORY else SECOND_ITEM_NAMES.get(item, item)
-    # A name that only exists in another variant is the one of an item that changes.
-    for variant in range(10):
-        name = texts.get(text_id(room // 100 * 100, HOTSPOT_NAMES, index, variant), ("",))[0]
-        if name:
-            return name
-    return "item %d" % item
+def item_name(texts, room, item, known={}):
+    """The inventory items of a chapter are named in the texts of its first room: 100, 200...
+
+    Items with the same name are told apart by their number: "BUTTON 2".
+    """
+    inventory = inventory_room(room)
+    if inventory not in known:
+        names = {}
+        for number in SECOND_ITEM_NAMES if inventory == SECOND_INVENTORY else range(1, 32):
+            index = SECOND_ITEM_NAMES[number] if inventory == SECOND_INVENTORY else number
+            # A name that only exists in another variant is the one of an item that changes.
+            variants = (texts.get(text_id(room // 100 * 100, HOTSPOT_NAMES, index, variant), ("",))[0]
+                        for variant in range(10))
+            names[number] = next(filter(None, variants), "")
+        shared = [name for name in names.values() if list(names.values()).count(name) > 1]
+        known[inventory] = {number: "%s %d" % (name, number) if name in shared else name
+                            for number, name in names.items() if name}
+    return known[inventory].get(item) or "item %d" % item
 
 
 def icons(thing):

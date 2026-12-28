@@ -1434,8 +1434,8 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         code_part = objects.rename(code_part) if objects else code_part
         code_part = re.sub(r"\bobjects\[(\d+)\]", lambda found: "objects[%s]" % (
             (spots or {}).get(int(found.group(1)), found.group(1))), code_part)
-        code_part = re.sub(r"\.items\[(\d+)\]", lambda found: ".items[%s]" % (
-            identifier(files.item_name(texts, room, int(found.group(1))))), code_part)
+        code_part = re.sub(r"\b(items|tablaInfoObjetos)\[(\d+)\]", lambda found: "%s[%s]" % (
+            found.group(1), identifier(files.item_name(texts, room, int(found.group(2))))), code_part)
         code_part = re.sub(r"\.actions\[([1-4])\]", lambda found: ".actions[%s]" % (
             VERB_NAMES[int(found.group(1))]), code_part)
         # The functions of the engine are methods of the same object, and its callbacks are called by name.
