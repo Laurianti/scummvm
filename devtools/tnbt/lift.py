@@ -70,6 +70,7 @@ ACTION_NAMES = {1: 'look', 2: 'use', 3: 'talk', 4: 'go'}
 REGISTER_RE = re.compile(r'\b(e?[abcd]x|[abcd][lh]|e?[sd]i)\b')
 CODE_ADDRESS_RE = re.compile(r'[0-9A-F]{8}')
 LISTING_LINE_RE = re.compile(r'  ([0-9A-F]{8}): (\S.*)')
+FAR_LOCAL_RE = re.compile(r'\[ebp\+(FF[0-9A-F]{6})h\]')
 
 # While a draft is built, control characters mark places in its text. None of them is left in the output.
 CALL_TOKEN_RE = re.compile('\x01(\\d+)\x02')      # stands for the result of a call, see the class Call
@@ -235,6 +236,12 @@ def find_tool(name):
     return None
 
 
+def near_local(match):
+    """[ebp+FFFFFF4Ch], as the listing writes a local variable far from ebp, in the usual form: [ebp-0B4h]."""
+    digits = '%X' % ((1 << 32) - int(match.group(1), 16))
+    return '[ebp-%s%sh]' % ('0' if digits[0] > '9' else '', digits)
+
+
 def parse_listing(text, instructions):
     """Add the instructions of a dumpbin listing to a dict: {address: (mnemonic, operands)}.
 
@@ -245,7 +252,7 @@ def parse_listing(text, instructions):
             continue
         parts = match.group(2).rstrip().split(None, 1)
         mnemonic = parts[0]
-        operands = parts[1].strip() if len(parts) > 1 else ''
+        operands = FAR_LOCAL_RE.sub(near_local, parts[1].strip()) if len(parts) > 1 else ''
         if mnemonic in ('rep', 'repe', 'repne', 'lock') and operands:
             more = operands.split(None, 1)
             mnemonic += ' ' + more[0]
@@ -696,11 +703,16 @@ class Program:
         own_local = {}
         for target in call_sites:
             address = target
-            for _ in range(8):
+            # the first instructions set up the frame, the exception handler and the stack check
+            for _ in range(20):
                 mnemonic, operands = self.instructions.get(address, ('', ''))
                 match = re.fullmatch(r'dword ptr \[ebp-([0-9A-F]+)h?\],ecx', operands) if mnemonic == 'mov' else None
                 if match:
                     own_local[target] = parse_number(match.group(1))
+                    break
+                if mnemonic == 'call' and self.special_functions.get(direct_target(operands)) != '@chkstk':
+                    break
+                if mnemonic.startswith('j') or operands.startswith('ecx,'):
                     break
                 address = self.next_address(address)
                 if address is None:
@@ -834,10 +846,19 @@ class Program:
         if address in self.symbols:
             return self.symbols[address] if index is None else '%s[%s]' % (self.symbols[address], index)
         for base, (name, count, size) in self.arrays.items():
-            if base <= address < base + count * size and (address - base) % size == 0:
-                element = (address - base) // size
+            if not base <= address < base + count * size:
+                continue
+            element, offset = divmod(address - base, size)
+            if offset == 0:
                 return '%s[%s]' % (name, element if index is None else
                                    index if element == 0 else '%d + %s' % (element, index))
+            # a member of one of the objects of the array; an index counts bytes, so it is a multiple of the size
+            if index is None:
+                return '%s[%d].m_%X' % (name, element, offset)
+            match = re.fullmatch(r'(.+) \* %d' % size, index)
+            if match:
+                which = match.group(1) if element == 0 else '%d + %s' % (element, match.group(1))
+                return '%s[%s].m_%X' % (name, which, offset)
         saved = self.saved_variable_at(address)
         if not saved:
             return 'g_%X' % address if index is None else 'g_%X[%s]' % (address, index)
@@ -1786,6 +1807,14 @@ class BlockLifter:
                 registers[destination[1]] = Expression('esp', kind='esp')
                 return True
             expression = self.register_value(base_register) if base_register else None
+            if expression is not None and expression.kind == 'addr' and displacement:
+                # the register holds the address of an object: the displacement is an offset in it
+                expression = self.address_of((expression.extra + displacement) & 0xFFFFFFFF)
+                if index_register:
+                    scaled = binary('*', self.register_value(index_register), constant(scale), 3)
+                    expression = self.add(scaled, expression)
+                registers[destination[1]] = expression
+                return True
             if index_register:
                 scaled = binary('*', self.register_value(index_register), constant(scale), 3)
                 expression = scaled if expression is None else binary('+', expression, scaled, 4)
