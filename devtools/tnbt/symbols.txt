@@ -168,6 +168,13 @@ gameEngine.textControl.ctPersonaje[4] Mouth # 0 the player, 1 the other one
 4EE2E5 fseek
 4EE502 ftell
 4ED9F2 rand_s
+4EF976 rand
+4EF8F0 strstr
+4EF82D strncpy_s
+4EF805 itoa_s
+4ED3E5 strcat_s
+4ED715 throwException      # (object, type): how the original skips a scene when Esc is pressed
+4ED495 reportStackFailure  # what @cookie calls when the stack is broken
 40D290 openFile
 40D330 readFile       # (buffer, size, count, file), like fread
 40CEB0 randomNumber   # rand_s without arguments
@@ -204,12 +211,21 @@ A15197 paths[32] PathRow
 52CCC2 functions[300*4]  # functions[k] is called for an object and an action, see RESOURCE.TAB
 
 # --- timers: a function called every 10 ms puts 2 in each of them when it is time; who uses it puts 1
+430740 tick                # that function
+1660C9A timer10ms
 1660C99 timer20ms
+1660CAA timer30ms          # the inventory
 1660CAC timer40ms
+1660CAF sceneTimer40ms     # for the scenes
+1660CB0 sceneTimer40ms2    # nobody uses it
 1660CAB timer70ms
 1660C9B playerTimer        # every 80 ms, for the player
 1660C9E sceneTimers[8*1]   # every 80 ms, for the animations of the scene
+1660CA7 timer80ms
 1660CA6 cursorTimer        # every 100 ms
+1660CA9 soundTimer         # every 250 ms: the chapters see to their music and to the sounds in the background
+1660CAD timer1s
+1660CAE sceneTimer1s       # for the scenes
 1660C9D quartersOfSecond   # counts them, until somebody clears it
 1660C9C secondsPlayed
 1FE79AF idleSeconds        # since the player did something
@@ -289,6 +305,10 @@ A1C997 windowActive
 403100 updateScreen   # messages, then shows the frame every 40 ms or so?
 403140 presentFrame
 403D60 drawScene(redraw, withPlayer, Layer *target)
+403B90 clearLayerList
+403BD0 listLayers(ofRoom)    # the layers to show: 1 for the room with the player among them, 0 for the interface
+404010 renderInterface(always, target)
+40EDE0 freeRoomLayers
 
 # --- input and cursor
 401800 clearInput
@@ -307,6 +327,7 @@ A1C997 windowActive
 4177D0 drawText       # (font, room, group, index, variant, ...)
 417910 findText       # (id, result)
 417A70 wrapText
+416FA0 loadChapterTexts    # the texts and the mouths of the chapter, into textRecords
 416370 textWidth      # (text, font, end character)
 415010 drawLines
 414C60 maxTextWidth   # (font height)
@@ -330,6 +351,10 @@ A1C997 windowActive
 405BC0 drawPlayerAnimation   # (animation)
 4055D0 endPlayerAnimation(redraw)
 405610 drawPlayer(redraw, second)    # second is for playerLayer2
+405D10 redrawPlayer          # draws the player again, or the animation that takes its place
+4122F0 drawPlayerSprite
+413090 setPlayerMouth(frame)
+413E80 loadPlayerGestures    # ? (which, buffer): 17 more frames of the sprites, from a list of the program
 
 # --- videos
 4196D0 openVideo(slot, name)
@@ -380,7 +405,7 @@ A1C997 windowActive
 40C370 wstring_tidy       # std::wstring of the C++ library
 40D6F0 randomBlink        # (counter): 1 while the eyes are closed; they close for 2 frames, one time in 75
 40BF20 nearestWalkable(*x, *y, minX, maxX, minY, maxY)    # moves the point up or down to the walking zone
-40C0A0 startPlayerLine(room, group, index)
+40C0A0 startPlayerLine(room, group, index)    # over a close-up or the help
 412CC0 setPlayerState(state)    # ?
 407A40 updateLine(who, endsAction, canSkip, moveMouth, withText, withVoice, *saying, *line, *pause, *mouth, speaker, channel, whenSilent, *changed, *frame, nextFrame)    # one step of a spoken line: skip, state of the voice, end
 40A570 loadAlphaLayer(*archive, chunk, mask, buffer)    # a DDS chunk with 8 bits of alpha, into playerMask[mask]
@@ -401,6 +426,11 @@ A1C997 windowActive
 1FAC9B7 sceneHeight(x, y)          # of the scene: the height of the player at a point; the default is heightAt
 1FAC9BB sceneTilt(x, y)            # of the scene: how much the player leans at a point; the default is tiltAt
 1FAC9BF sceneScroll(x, y)          # ? of the scene: called before the room is drawn, when it is set
+40B890 waitForPlayerLine(canSkip, moveMouth, withText, withVoice)      # what waitPlayerLine does by default
+40B8E0 waitForLine(canSkip, moveMouth, withText, withVoice, function)  # waitLine; the function draws who talks
+40B950 waitFor(milliseconds, function)                                 # wait
+40B840 waitForPlayerState(state)                                       # waitPlayerState
+40B800 waitForPlayerStill                                              # waitPlayerStill
 1FE978F sceneMasks(Step step)      # of the scene: turns the masks on and off, before the player is drawn
 1FE9793 scenePlayerLayer(Step step, Layer *layer)    # of the scene: the layer of the room that the player comes after
 
@@ -416,6 +446,8 @@ A1C997 windowActive
 40BE10 heightAt(x, y)     # map 7 names a plane of the room and the plane gives the height, 1000 at most
 40BEB0 tiltAt(x, y)       # the same with map 8
 40B790 setStep(Step *step, x, y, direction, pose, zone, height, tilt, unknown)
+405D50 updatePlayer(runsAction)    # at every turn: the next step of the walk, its sound, the action once there, then draws
+40F0C0 computePlanes      # of the room: the planes of the heights and of the tilts, from their points
 
 # --- talking, dialogues, inventory
 40D7B0 mouthFrame         # (character): the next frame of the mouth while it talks, one more when the eyes blink
@@ -460,7 +492,7 @@ A1C997 windowActive
 # --- more of the engine, named after what they log
 401E40 initEngine         # log: "PSEngine Init"
 402CB0 finalizeEngine     # log: "PSEngine Finalize"
-402E20 resetEngine        # log: "PSEngine Reset"
+402E20 restartEngine      # log: "PSEngine Reset"
 404E10 runAction          # (function): log "< Action: %d >"
 405140 logMouse
 419C60 loadSubtitles      # log: "Loading subtitles..."
@@ -532,6 +564,9 @@ A1C997 windowActive
 487A60 drawSummary4(bufferUsed)
 4A0460 drawSummary5(bufferUsed)
 4CEE30 drawSummary6(bufferUsed)
+4D0D70 playEnding
+4D0AE0 showCredits(number)
+4D0890 drawCredits(area)
 
 # --- the icons of all the objects
 1FEB1B8 marks[32] Mark
@@ -552,3 +587,16 @@ A1C997 windowActive
 40B080 followPlayer             # ?
 4010C0 initControl(state, Layer *layer, unknown, x, y)    # ? a button of the interface
 429B00 showNoEffect             # ? half a second with another cursor, and a sound: the action does nothing
+
+# --- the dance of room 508
+1FF106C instruments[6*1]        # which music each of the six objects plays: 4 and 5 are not for a tango
+
+# --- the inventory on the screen
+41F2C0 loadInventoryScreen
+41F830 drawInventoryItems(except)
+41F930 closeInventory
+41F570 endInventoryScreen       # ?
+420190 waitInventory(milliseconds)
+401480 freeItemIcons
+1FEB475 inventoryClosing        # 1 when it must close
+1FEB484 afterInventory          # the number of the function to run when it has closed, or 0
