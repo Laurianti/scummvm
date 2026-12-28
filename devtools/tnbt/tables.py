@@ -1902,6 +1902,9 @@ def print_tests(functions, out, game, drafts=DRAFTS):
 # What is known of the chunks of RESOURCE.IFZ from the code of the original.
 CURSOR_SHEETS = {0: 52, 1: 64, 2: 72, 3: 84, 4: 96}
 FONTS = {57: 16, 5: 20, 7: 26, 9: 32, 11: 36, 13: 42, 15: 48}
+# Two pictures come in five sizes, like the cursors.
+PAUSE_PICTURES = {59: 52, 60: 64, 61: 72, 62: 84, 63: 96}
+LOADING_WHEELS = {64: 52, 65: 64, 66: 72, 67: 84, 68: 96}
 
 
 def print_interface(functions, out, game):
@@ -1916,9 +1919,15 @@ def print_interface(functions, out, game):
             if head[:4] == b"\x89PNG":
                 kinds[chunk] += " %dx%d" % (int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big"))
     loads = collections.defaultdict(list)
+    # What the callers of a function pass to it, when it is a number.
+    passed = collections.defaultdict(set)
+    for function in functions:
+        for _, text in function.statements():
+            for address, value in re.findall(r"\bsub_([0-9A-F]{6})\((\d+)\)", text):
+                passed[address].add(int(value))
     for function in functions:
         opened = False
-        for conditions, text in function.statements():
+        for _, text in function.statements():
             opened = opened or "RESOURCE.IFZ" in text
             if not opened:
                 continue
@@ -1927,11 +1936,15 @@ def print_interface(functions, out, game):
                 if call and number(call[0]) is not None:
                     where = call[target].lstrip("&")
                     loads[number(call[0])].append("%s by %s into %s" % (name, function.address, where))
-                # A chunk counted from a number is the first of a group: one for each size or part.
-                group = re.fullmatch(r"(.+) \+ (\d+)", call[0]) if call else None
+                # A chunk counted from a number is one of a group: the loop, or the callers, tell how many.
+                group = re.fullmatch(r"(\w+) \+ (\d+)", call[0]) if call else None
                 if group:
-                    first = "%s by %s as %s: the first of a group" % (name, function.address, call[0])
-                    loads[int(group.group(2))].append(first)
+                    loop = r"for \(%s = 0; %s < (\d+);" % (group.group(1), group.group(1))
+                    counts = [int(re.match(loop, line).group(1)) for _, line in function.body if re.match(loop, line)]
+                    members = range(counts[0]) if counts else sorted(passed[function.address]) or [0]
+                    for member in members:
+                        loads[int(group.group(2)) + member].append(
+                            "%s by %s, number %d of a group" % (name, function.address, member))
     for chunk in sorted(kinds):
         known = []
         if chunk in CURSOR_SHEETS:
@@ -1940,6 +1953,11 @@ def print_interface(functions, out, game):
             known.append("the font of %d pixels: 7 bytes for each character" % FONTS[chunk])
         if chunk - 1 in FONTS:
             known.append("the font of %d pixels: its pixels" % FONTS[chunk - 1])
+        if chunk in PAUSE_PICTURES:
+            known.append("the picture of the pause, for the cursors of %d pixels" % PAUSE_PICTURES[chunk])
+        if chunk in LOADING_WHEELS:
+            known.append("the wheel of the loading, 24 frames, 4 in a row, for the cursors of %d pixels"
+                         % LOADING_WHEELS[chunk])
         out.write("chunk %2d  %-22s %s\n" % (chunk, kinds[chunk], "; ".join(known + list(dict.fromkeys(loads[chunk])))))
 
 
