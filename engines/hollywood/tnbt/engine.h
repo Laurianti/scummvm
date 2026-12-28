@@ -24,6 +24,7 @@
 
 #include "engines/engine.h"
 #include "hollywood/runaway/graphics.h"
+#include "hollywood/tnbt/font.h"
 #include "hollywood/tnbt/room.h"
 #include "hollywood/tnbt/text.h"
 
@@ -38,10 +39,11 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
-	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80 };
+	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kCursorSize = 52 };
 	enum { kParkingLot = 101 };
 	enum { kHotspotNames = 99 };
 
+	bool loadInterface();
 	bool loadScene();
 	Common::U32String hotspotName(byte hotspot) const;
 	bool loadBackground(uint chunk);
@@ -50,6 +52,7 @@ private:
 	bool loadGraphic(uint chunk, RoomGraphic &graphic);
 	void processEvents();
 	void draw();
+	void drawHotspotName();
 
 	ChunkArchive _archive;
 	Graphics::ManagedSurface _screen;
@@ -57,12 +60,14 @@ private:
 	// Each pixel of the mask is an area. The maps give the walking zone, hotspot, depth and lighting of the areas.
 	Common::Array<uint16> _mask;
 	Common::Array<byte> _maps;
+	Font _font;
 	RoomInfo _room;
 	TextStore _texts;
 	RoomGraphic _liz;
 	RoomGraphic _foreground;
 	uint32 _gestureStart = 0;
 	bool _gesture = false;
+	Common::Point _mouse;
 	byte _hotspot = 0;
 };
 

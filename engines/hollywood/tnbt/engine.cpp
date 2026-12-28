@@ -27,6 +27,7 @@
 #include "common/memstream.h"
 #include "common/system.h"
 #include "engines/util.h"
+#include "graphics/cursorman.h"
 #include "graphics/framelimiter.h"
 #include "hollywood/debug.h"
 #include "hollywood/tnbt/engine.h"
@@ -53,8 +54,12 @@ Common::Error NextBigThingEngine::run() {
 	if (_system->getScreenFormat() != format)
 		return Common::kUnsupportedColorMode;
 	_screen.create(kWidth, kHeight, format);
-	if (!_texts.load() || !loadScene())
+	if (!loadInterface())
+		return Common::Error(Common::kReadingFailed, "Cannot load the interface");
+	if (!loadScene())
 		return Common::Error(Common::kReadingFailed, "Cannot load the first scene");
+	CursorMan.setDefaultArrowCursor();
+	CursorMan.showMouse(true);
 
 	Graphics::FrameLimiter limiter(_system, 60);
 	while (!shouldQuit()) {
@@ -65,6 +70,11 @@ Common::Error NextBigThingEngine::run() {
 		_system->updateScreen();
 	}
 	return Common::kNoError;
+}
+
+bool NextBigThingEngine::loadInterface() {
+	ChunkArchive archive;
+	return archive.open("RESOURCE.IFZ", 95, true) && _font.load(archive, Font::kSize36) && _texts.load();
 }
 
 bool NextBigThingEngine::loadScene() {
@@ -123,11 +133,10 @@ bool NextBigThingEngine::loadGraphic(uint chunk, RoomGraphic &graphic) {
 void NextBigThingEngine::processEvents() {
 	Common::Event event;
 	while (_eventMan->pollEvent(event)) {
-		if (event.type == Common::EVENT_MOUSEMOVE && hotspotAt(event.mouse) != _hotspot) {
-			_hotspot = hotspotAt(event.mouse);
-			debugC(2, kDebugScene, "Hotspot %d: %s", _hotspot, hotspotName(_hotspot).encode().c_str());
-		}
-		if (event.type == Common::EVENT_LBUTTONDOWN && !_gesture) {
+		if (event.type == Common::EVENT_MOUSEMOVE) {
+			_mouse = event.mouse;
+			_hotspot = hotspotAt(_mouse);
+		} else if (event.type == Common::EVENT_LBUTTONDOWN && !_gesture) {
 			_gesture = true;
 			_gestureStart = _system->getMillis();
 		}
@@ -143,7 +152,20 @@ void NextBigThingEngine::draw() {
 	_screen.simpleBlitFrom(_background, Common::Rect(kWidth, kHeight), Common::Point());
 	_liz.draw(_screen, Common::Point(), frame);
 	_foreground.draw(_screen, Common::Point());
+	drawHotspotName();
 	_system->copyRectToScreen(_screen.getPixels(), _screen.pitch, 0, 0, kWidth, kHeight);
+}
+
+void NextBigThingEngine::drawHotspotName() {
+	const Common::U32String name = hotspotName(_hotspot);
+	if (name.empty() || _hotspot >= RoomInfo::kHotspotCount)
+		return;
+	// The name goes on the side of the cursor that has more room on the screen.
+	const Common::Point hotspot = _room.namePoints[_hotspot];
+	const int width = _font.getStringWidth(name), margin = kCursorSize / 2;
+	const int x = hotspot.x < kWidth / 2 ? _mouse.x + margin : _mouse.x - margin - width;
+	const int y = hotspot.y < kHeight / 2 ? _mouse.y + margin : _mouse.y - margin - _font.getFontHeight();
+	_font.drawString(&_screen, name, x, y, width, _screen.format.RGBToColor(255, 255, 255));
 }
 
 } // End of namespace NextBigThing
