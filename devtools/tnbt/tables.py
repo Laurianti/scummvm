@@ -1226,7 +1226,9 @@ def role(function, installed):
         return "loads the room"
     if any("functions[" in text and "= &sub_" in text for text in texts_):
         return "installs the functions of the scene"
-    if len(calls) == 1 and "texts.startLine(" in calls[0]:
+    # Sometimes the other character has to stop before.
+    if calls and "texts.startLine(" in calls[-1] and (
+            len(calls) == 1 or len(calls) == 2 and calls[0].startswith("sub_") and "(1, a1, a2, a3, " in calls[1]):
         return "a line of another character"
     if any(".map_insert(" in text for text in texts_):
         return "gives the saved games the names of its variables"
@@ -1365,9 +1367,9 @@ def room_actions(room, texts):
                 yield thing["id"], name, 2, item, files.item_name(texts, room["id"], item), function
 
 
-OTHER_SAY = re.compile(r'(\w+)\((\d+), (\d+), (\d+)\);( // ".*")?$')
-WAIT_PLAYER_LINE = "(*waitPlayerLine)(1, 1, 1, 1);"
-WAIT_LINE = re.compile(r"\(\*waitLine\)\(1, 1, 1, 1, &\w+\);$")
+# What waits for the end of a line: of the player, of another character, or of both of them in a dialogue.
+WAITS = {"waitPlayerLine": "player", "waitLine": "other"}
+WAIT = re.compile(r"\(?\*?(?:sub_)?(\w+?)\)?\((?:1, 1, 1, 1(?:, &\w+)?)?\);")
 WALK = re.compile(r"engine\.walkTo\(gameEngine\.Sprite\.camAct\.x, gameEngine\.Sprite\.camAct\.y, "
                   r"(.+), (.+), (.+), 0, 1\);$")
 PLACE = re.compile(r"engine\.placePlayer\((.+), (.+), (.+), 0, 255\);$")
@@ -1540,18 +1542,65 @@ def fold_next_lines(lines, counters):
             one = re.fullmatch(r"(\w+)\((.+), %s(?: \+ (\d+))?\);" % re.escape(flag), lines[first][1])
             two = re.fullmatch(r"(\w+)\((.+), _random\.getRandomNumber\(%d\)(?: \+ (\d+))?\);" % (count - 1),
                                lines[again][1])
-            if (one and two and lines[step][1] == flag + "++;" and one.group(2, 3) == two.group(2, 3)
-                    and {one.group(1), two.group(1)} in ({"say", "startLine"}, {"startLine"}, {"showItem"})):
-                # The last line that a function says is not waited for: see translate().
-                last = two.group(1) == "startLine" and ends_function(lines, index + size - 1)
+            if (one and two and lines[step][1] == flag + "++;" and one.group(1, 2, 3) == two.group(1, 2, 3)
+                    and one.group(1) in ("say", "startLine", "startOther", "showItem")):
                 more = ", " + one.group(3) if one.group(3) else ""
                 result.append((lines[index][0], "%s(%s, nextLine(%s, %d%s));" % (
-                    "say" if last else two.group(1), one.group(2), flag, count, more)))
+                    one.group(1), one.group(2), flag, count, more)))
                 index += size
                 continue
         result.append(lines[index])
         index += 1
     return result
+
+
+def read_start(text, speech):
+    """The function that starts a line of text, "" for the one of the player, and its room, group and index."""
+    match = re.match(r"(engine\.say|sub_([0-9A-F]{6}))\(", text)
+    call = arguments(text, match.group(1)) if match and speech.get(match.group(2), "start") == "start" else None
+    return (match.group(2) or "", call) if call and len(call) == 3 and (
+        match.group(2) is None or match.group(2) in speech) else ("", None)
+
+
+def fold_waits(lines, waits, last=False):
+    """Write as say(3, 0) a line that starts and the statement that waits for its end.
+
+    The last line that a function starts is a say() too: nothing else happens until its end. This, and startLine() for
+    the lines of everybody that nobody waits for, are for the end, when "last" is set.
+    """
+    result = []
+    for index, (depth, text) in enumerate(lines):
+        before = re.match(r"start(Line|Other)\(", result[-1][1]) if result else None
+        wait = WAIT.fullmatch(text)
+        who = waits.get(wait.group(1)) if wait else None
+        if before and result[-1][0] == depth and who in ("both", {"Line": "player", "Other": "other"}[before.group(1)]):
+            result[-1] = depth, "say" + result[-1][1][before.end() - 1:]
+        else:
+            result.append((depth, text))
+    if last:
+        for index, (depth, text) in enumerate(result):
+            if re.match(r"start(Line|Other)\(", text):
+                name = "say" if ends_function(result, index) else "startLine"
+                result[index] = depth, name + text[text.index("("):]
+    return result
+
+
+def spoken_lines(body, speech):
+    """Yield the lines that a draft starts: what starts each one, its room, group and index, what waits for it or ""."""
+    between = re.compile(r"\S+\+\+;|\} else \{|\}|break;|case \d+:|default:")
+    waits = dict(WAITS, **speech)
+    for index, (_, text) in enumerate(body):
+        starter, call = read_start(text, speech)
+        if not call:
+            continue
+        after = index + 1
+        # What becomes nextLine() starts the line in two places, and then waits.
+        while after < len(body) and not call[2].isdigit() and (
+                between.fullmatch(body[after][1]) or (read_start(body[after][1], speech)[1] or [""])[:2] == call[:2]):
+            after += 1
+        wait = WAIT.fullmatch(body[after][1]) if after < len(body) else None
+        waited = wait and waits.get(wait.group(1), "start") != "start"
+        yield starter, call, wait.group() if waited else ""
 
 
 def fold_movies(lines, silent):
@@ -1654,18 +1703,19 @@ def drop_unused(lines):
     return result
 
 
-def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None, spots=None, reached=None,
+def translate(body, room, texts, names=None, speech=None, sounds=None, objects=None, spots=None, reached=None,
               silent=(), counters=()):
     """Rewrite the calls of a draft that always have the same shape as calls of the engine.
 
-    A line that is said and waited for becomes say(group, index), whoever says it; a line of the
-    player that the function does not wait for becomes startLine(group, index), unless it ends
-    the function. The other rules only shorten or name: nextFrame, goToRoom, walkTo, wait, the
+    A line that is said and waited for becomes say(group, index), whoever says it; one that the
+    function does not wait for becomes startLine(group, index), unless it ends the function. The
+    other rules only shorten or name: nextFrame, goToRoom, walkTo, wait, the
     items, the sounds, the random numbers, the saved variables, and the names given to the
     functions of the scene. Then come the habits of the original that take many lines: nextLine,
     playMovie, animate. Everything else stays as lift.py wrote it.
     """
     names = names or {}
+    speech = speech or {}
     sounds = sounds or {}
     lines = []
     skip = 0
@@ -1681,20 +1731,14 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
                     if value is None or reaches(condition, value) and not reaches(condition, value - 1)]
             words = "a step towards goal %s" if value is None else "the player has reached goal %s"
             text += " // " + words % " and ".join(map(str, done)) if done else ""
-        following = body[index + 1][1] if index + 1 < len(body) else ""
-        call = arguments(text, "engine.say") if text.startswith("engine.say(") else None
-        if call and len(call) == 3:
-            place = "" if call[0] == str(room) else call[0] + ", "
-            waited = following == WAIT_PLAYER_LINE
-            name = "say" if waited or ends_function(body, index) else "startLine"
+        starter, call = read_start(text, speech)
+        if call:
+            # These names are for fold_waits(), that writes the last ones.
+            name = "startOther" if starter else "startLine"
             words = text[text.find(' // "'):] if ' // "' in text else ""
-            text = "%s(%s%s, %s);%s" % (name, place, call[1], call[2], words)
-            skip = 1 if waited else 0
-        match = OTHER_SAY.match(text)
-        if match and match.group(1)[4:] in other_lines and WAIT_LINE.match(following):
-            place = "" if int(match.group(2)) == room else match.group(2) + ", "
-            text = "say(%s%s, %s);%s" % (place, match.group(3), match.group(4), match.group(5) or "")
-            skip = 1
+            if words and starter:
+                words = " // %d: %s" % (texts[files.text_id(*map(int, call))][1], words[4:])
+            text = "%s(%s);%s" % (name, ", ".join(call[1:] if call[0] == str(room) else call), words)
         if [line for _, line in body[index:index + 3]] == NEXT_FRAME:
             text = "nextFrame();"
             skip = 2
@@ -1753,7 +1797,9 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         if option:
             code_part = "setOption(%s);" % ", ".join(option)
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
-    return drop_unused(fold_animations(fold_movies(fold_next_lines(lines, counters), silent)))
+    waits = dict(WAITS, **{names.get(address, address): who for address, who in speech.items()})
+    lines = fold_waits(fold_next_lines(fold_waits(lines, waits), counters), waits, True)
+    return drop_unused(fold_animations(fold_movies(lines, silent)))
 
 
 def camel(words):
@@ -1776,7 +1822,9 @@ def action_name(note):
 
 
 def method_names(functions, installed, numbered, objects, uses):
-    """Return {address: name} for the functions of a scene, and the addresses that say a line of another character.
+    """Return {address: name} for the functions of a scene, and {address: what it does} for the ones of the lines.
+
+    What it does is "start" for the line of another character, or who the function waits for, "other" or "both".
 
     An action of the player gives its name to its function; the functions that the scene installs, the
     ones whose shape tells their purpose and the ones that others use for a known purpose (uses) get a
@@ -1787,7 +1835,7 @@ def method_names(functions, installed, numbered, objects, uses):
                  "sceneHeight": "heightInRoom%d", "sceneTilt": "tiltInRoom%d", "sceneScroll": "scrollRoom%d",
                  "sceneMasks": "setMasksOfRoom%d", "scenePlayerLayer": "playerLayerOfRoom%d",
                  "updateLines": "updateLinesOfRoom%d"}
-    names, used, others = {}, collections.Counter(), set()
+    names, used, speech = {}, collections.Counter(), {}
     loaders = {function.address for function in functions if role(function, installed) == "loads the room"}
     # The function that enters a room calls one function for each way in: the code of the place
     # where the player is, which it compares, is the room times ten plus the way in.
@@ -1832,12 +1880,14 @@ def method_names(functions, installed, numbered, objects, uses):
             name = "room%dFunction%d" % (number, slot)
         elif purpose in fixed:
             name = fixed[purpose] % number
+            if name.startswith("wait"):
+                speech[function.address] = "both" if name.startswith("waitChoice") else "other"
         elif purpose.startswith("draws the player as "):
             target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", purpose.split()[4]))
             name = "draw%sAsTalkingPlayer%d" % (target[:1].upper() + target[1:], number)
         elif purpose == "a line of another character":
             name = "otherLine%d" % number
-            others.add(function.address)
+            speech[function.address] = "start"
         elif purpose.startswith("sets the frame of "):
             target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", purpose[18:]))
             name = "set%sFrame%d" % (target[:1].upper() + target[1:], number)
@@ -1880,7 +1930,7 @@ def method_names(functions, installed, numbered, objects, uses):
             if not user.endswith(tuple(names)) and "Helper" not in user:
                 helpers[user] += 1
                 names[function.address] = "%sHelper%d" % (user, helpers[user])
-    return names, others
+    return names, speech
 
 
 class Animations:
@@ -2014,14 +2064,14 @@ def linear(text):
     return dict(parts)
 
 
-Scene = collections.namedtuple("Scene", "functions names others installed objects")
+Scene = collections.namedtuple("Scene", "functions names speech installed objects")
 
 
 def name_methods(functions, drafts):
     """Give every function of every scene the name it has in the scene files.
 
-    Return, for each scene, its functions, their names, the ones that say the line of another
-    character, what the scene installs by number, and the names of its animations.
+    Return, for each scene, its functions, their names, the ones that start a line or wait for it, what
+    the scene installs by number, and the names of its animations.
     """
     by_scene = collections.OrderedDict()
     for function in functions:
@@ -2034,10 +2084,10 @@ def name_methods(functions, drafts):
     for scene, scene_functions in by_scene.items():
         numbered, named = read_installed(os.path.join(drafts, "scene_%s.cpp" % scene))
         objects = Animations(scene_functions)
-        names, others = method_names(scene_functions, named, numbered, objects, uses)
+        names, speech = method_names(scene_functions, named, numbered, objects, uses)
         for function in scene_functions:
             function.method = names[function.address]
-        scenes[scene] = Scene(scene_functions, names, others, numbered, objects)
+        scenes[scene] = Scene(scene_functions, names, speech, numbered, objects)
     return scenes
 
 
@@ -2147,6 +2197,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     scenes = name_methods(functions, drafts)
     # A scene can call a function that sits in the file of another one.
     everywhere = {function.address: function.method for function in functions if function.scene}
+    speech = {address: what for parts in scenes.values() for address, what in parts.speech.items()}
     everything = "\n".join(text for function in functions for _, text in function.body if "playVideo(" in text)
     reached = goal_variables(functions)
     # What a video calls at each of its frames: most of these functions do nothing.
@@ -2182,7 +2233,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                               % function.address)
                     continue
                 spots = spot_names(rooms.get(function.room), texts)
-                lines = translate(function.body, function.room, texts, everywhere, parts.others, sounds, parts.objects,
+                lines = translate(function.body, function.room, texts, everywhere, speech, sounds, parts.objects,
                                   spots, reached, silent, counters)
                 write_function(out, function, parts.names[function.address], lines, alike.get(function.address, 1))
             for number_, installed in parts.installed.items():

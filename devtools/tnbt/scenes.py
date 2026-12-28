@@ -620,9 +620,7 @@ class Writer:
         if kind == "do it" and node[1][0] == "call" and node[1][1][0] == "name" and node[1][1][1] in SHORT_CALLS:
             self.short_call(node[1][1][1], node[1][2])
         elif kind == "do it":
-            if last and node[1][:2] == ("call", ("name", "say")) and not self.scenes.waits(
-                    self.method.address, self.line_of(node[1][2])):
-                node = "do it", ("call", ("name", "startLine"), node[1][2])
+            self.last = last
             self.do_it(node[1])
         elif kind == "block":
             self.body(node[1], last)
@@ -1133,11 +1131,16 @@ class Writer:
         numbers = [self.value(node)[0] for node in nodes]
         return ", ".join(numbers if len(numbers) == 3 else [str(self.room)] + numbers)
 
+    def place_of(self, nodes, last):
+        """What tells apart the lines of a function: which of the three numbers are written there, if it is the last."""
+        written = [node[0] == "number" for node in nodes]
+        return "(%d, %s, %s)" % (self.method.address, written if len(nodes) == 3 else [True] + written, last)
+
     def call_say(self, nodes):
-        return "SAY(%s)" % self.line_of(nodes)
+        return "SAY(%s, %s)" % (self.place_of(nodes, self.last), self.line_of(nodes))
 
     def call_startLine(self, nodes):
-        return "START_LINE(%s)" % self.line_of(nodes)
+        return "START_LINE(%s, %s)" % (self.place_of(nodes, True), self.line_of(nodes))
 
     def call_nextLine(self, nodes):
         """nextLine(flag, 3, 1): the lines from 1 to 3 in their order, once each, and then any of them."""
@@ -1223,9 +1226,13 @@ class Scenes:
                 else:
                     self.helpers[method.name] = method
         # The drafts tell the room of each function, and which animation is behind the name "animation12".
-        self.rooms, self.objects, self.groups, self.last_lines = {}, {}, [], set()
+        self.rooms, self.objects, self.groups = {}, {}, []
         self.timers = {}            # {function: the timer that its animations of the player wait for}
-        for scene in tables.name_methods(tables.read_drafts(drafts), drafts).values():
+        self.ways = collections.defaultdict(list)               # {function: how it says its lines}
+        self.voices = collections.defaultdict(collections.Counter)      # {(room, speaker): how it says its lines}
+        scenes = tables.name_methods(tables.read_drafts(drafts), drafts)
+        speech = {address: what for scene in scenes.values() for address, what in scene.speech.items()}
+        for scene in scenes.values():
             scene.objects.number = len(self.groups)
             scene.objects.addresses = {name: int(address[2:], 16) for address, name in scene.objects.names.items()}
             self.groups.append(scene.objects.groups)
@@ -1236,9 +1243,10 @@ class Scenes:
                 found = re.search(r"if \((sceneTimers)\[(\d)\] == 2\)", "\n".join(text for _, text in function.body))
                 if found:
                     self.timers[address] = "index", ("name", found.group(1)), ("number", found.group(2))
-                for index, (_, text) in enumerate(function.body):
-                    if text == tables.WAIT_PLAYER_LINE and tables.ends_function(function.body, index):
-                        self.last_lines.add((address, function.body[index - 1][1]))
+                for starter, line, wait in tables.spoken_lines(function.body, speech):
+                    self.ways[address].append((starter, line, wait))
+                    if all(number.isdigit() for number in line):
+                        self.voices[function.room, self.speaker(*map(int, line))][starter, wait] += 1
         self.items = {}
         self.texts, self.free = {}, game.END - 0x20000      # where the strings are: far from everything else
         self.trail = []             # [(how many things the game had done, line)] for each statement that has run
@@ -1325,9 +1333,29 @@ class Scenes:
 
     # ----- what the functions of Python call
 
-    def waits(self, address, line):
-        """Whether the original waits for a line of text that ends a function: nearly always it does not."""
-        return any(one == address and text.startswith("engine.say(%s);" % line) for one, text in self.last_lines)
+    def speaker(self, room, group, index):
+        """The number of who says a line of text, or None."""
+        record = self.program.text_records.get(files.text_id(room, group, index))
+        return record[1] if record else None
+
+    def way(self, place, *line):
+        """How the original says a line in a function: the function that starts it, "" for say(), and what waits for it.
+
+        For a line that comes from somewhere else it is how that character talks in the room.
+        """
+        address, written, last = place
+        usual = self.voices.get((self.rooms.get(address), self.speaker(*line)))
+        usual = [way for way, _ in usual.most_common()] if usual else []
+        found = []
+        for starter, numbers, wait in self.ways.get(address, ()):
+            if all(number == str(one) or not number.isdigit() for number, one in zip(numbers, line)):
+                fixed = [number.isdigit() for number in numbers]
+                # Often the original does not wait for the last line.
+                found.append((fixed == written, sum(fixed), bool(usual) and starter == usual[0][0], bool(wait) != last,
+                              starter, wait))
+        if found:
+            return max(found)[4:]
+        return next((way for way in usual if way[1]), usual[0] if usual else None)
 
     def text(self, literal):
         """Put a string in memory, always in the same place. Return its address."""
@@ -1388,19 +1416,22 @@ class Scenes:
             call(function, *arguments, this=place)
             return place
 
-        def start_line(room, group, index):
-            """Start a line of text. Return whether the player says it."""
-            record = self.program.text_records.get(files.text_id(room, group, index))
-            chapter = memory[names["chapter"] - base]
-            own = not record or record[1] == self.PLAYERS.get(chapter)
-            call(functions["say" if own else "startOtherLine"], room, group, index, this=engine)
-            return own
-
-        def say(room, group, index):
-            if start_line(room, group, index):
-                call_pointer("waitPlayerLine", 1, 1, 1, 1)
+        def start_line(place, *line):
+            """Start a line of text. Return what waits for its end."""
+            own = self.speaker(*line) in (None, self.PLAYERS.get(memory[names["chapter"] - base]))
+            starter, wait = self.way(place, *line) or ("" if own else None, "")
+            if starter:
+                call(int(starter, 16), *line)
             else:
-                call_pointer("waitLine", 1, 1, 1, 1, 0)
+                call(functions["startOtherLine" if starter is None else "say"], *line, this=engine)
+            return wait or ("" if place[2] else "(*waitPlayerLine)" if own else "(*waitLine)")
+
+        def say(place, *line):
+            wait = start_line(place, *line)
+            if wait.startswith("(*"):
+                call_pointer(wait[2:wait.index(")")], 1, 1, 1, 1, 0)
+            elif wait:
+                call(int(wait[4:10], 16), *[1] * wait.count("1, 1, 1, 1") * 4)
 
         def next_frame():
             call_pointer("sceneAnimate")

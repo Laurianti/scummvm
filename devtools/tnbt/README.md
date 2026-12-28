@@ -180,9 +180,10 @@ Everything else is left as `lift.py` wrote it.
 | In the drafts                                                       | In the scene files            |
 |---------------------------------------------------------------------|-------------------------------|
 | `engine.say(101, 2, 0);` then `(*waitPlayerLine)(1, 1, 1, 1);`      | `say(2, 0);`                  |
-| `engine.say(101, 2, 0);` as the last thing the function does        | `say(2, 0);`                  |
-| `engine.say(101, 2, 0);` anywhere else                              | `startLine(2, 0);`            |
-| `sub_401A80(101, 3, 0);` then `(*waitLine)(1, 1, 1, 1, &sub_401AC0);`, where the first only starts the line of another character | `say(3, 0);` |
+| `sub_401A80(101, 3, 0);`, that starts the line of another character, then `(*waitLine)(1, 1, 1, 1, &sub_401AC0);` | `say(3, 0);` |
+| one of the two, then a function of the scene that waits: `sub_401B00(1, 1, 1, 1);`, or `sub_401C00();` in a dialogue | `say(3, 0);` |
+| one of the two, as the last thing the function does                 | `say(3, 0);`                  |
+| one of the two, anywhere else                                       | `startLine(3, 0);`            |
 | `(*sceneAnimate)();` `(*sceneDraw)(0, 1);` `engine.updateScreen();` | `nextFrame();`                |
 | `engine.goToRoom(1021, 0);`                                         | `goToRoom(kRoom102, 1);`      |
 | `engine.walkTo(camAct.x, camAct.y, 630, 890, 3, 0, 1);`             | `walkTo(630, 890, 3);`        |
@@ -205,7 +206,11 @@ Everything else is left as `lift.py` wrote it.
 
 - `say` waits for the line; `startLine` does not. The speaker of a line is in its text, so the
   same `say` stands for the player and for the others; the function that the original passes
-  to draw the mouth of the other character is dropped.
+  to draw the mouth of the other character is dropped. When somebody else is talking the comment
+  tells who: `say(3, 0); // 9: "Good evening."` is a line of speaker 9 of `tables/speakers.txt`.
+- In a dialogue the original waits with a function of the scene, `waitChoice101`. After the lines it
+  also waits for the animations that have just been started, so the scene files still call it after
+  the gestures.
 - A line of another room keeps the room: `say(0, 1, 0);`.
 - The number of `goToRoom` is room × 10 + the way in. The other argument is kept when it is not 0:
   with `doubleClicked` the player appears in the next room without walking in.
@@ -489,7 +494,7 @@ scene_A01.cpp:140 lookLamp101
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3230 of the 3249 functions of the scenes do what the original does, and
-none does something else. The 19 left do not run here: `-v` tells why. 32,751 of the 34,748
+none does something else. The 19 left do not run here: `-v` tells why. 32,018 of the 33,932
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see
