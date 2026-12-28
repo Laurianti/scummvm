@@ -456,6 +456,7 @@ F01_incid[50-54]
 1FAC9C3 roomLayer[11] Layer   # layer 0 is the background, the others are drawn over it in order
 1FE79CF playerLayer Layer     # where the player is drawn
 1FE79B2 playerIsAnimation     # an animation takes the place of the player
+1FE97DC light                 # how much light there is, from 0.0 to 1.0: see setLight
 1FE7D83 playerLayer2 Layer    # ? the same for the figure that drawPlayer(0, 1) draws
 1FE88BF playerMask[4] Layer   # the alpha layers of the room: each one hides the player behind a part of the picture
 
@@ -477,7 +478,7 @@ F01_incid[50-54]
 407E20 updateChoices      # ? the mouse over the lines to choose from
 4014B0 addItem(item)      # puts it in the inventory
 401530 removeItem(item)   # takes it out of the inventory and closes the gap
-40B100 setLight           # (value): PSGFX_LightKnob
+40B100 setLight           # (value): how much light there is on everything, from 0.0 to 1.0
 
 # --- the items in close-up and the help
 41FFD0 showItem(item, room, group, index, unknown, milliseconds)    # plays the frames of the item in its video, with a line

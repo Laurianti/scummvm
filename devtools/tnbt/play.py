@@ -68,7 +68,7 @@ class Game(Machine):
         freeItemIcons freeRoomLayers handleInterface initControl listLayers loadAlphaLayer loadInventoryScreen
         loadPlayerGestures logMouse logNumber logNumbers logString logText openHelp operator_delete placeObjectName
         presentFrame processMessages redrawPlayer refreshScreen renderInterface reportStackFailure scrollTo
-        scrollToPlayer setLight setPlayerMouth swprintf_s updateCursor updatePlayer waitCloseUpLine waitHelpLine
+        scrollToPlayer setPlayerMouth swprintf_s updateCursor updatePlayer waitCloseUpLine waitHelpLine
         waitInventory waitItemLine""".split()
     # How many bytes the functions of Windows and of DirectX take off the stack.
     WINDOWS = {"GetTickCount": 0, "SetRect": 20, "PtInRect": 12, "IntersectRect": 12, "CopyRect": 8, "OffsetRect": 12,
@@ -110,9 +110,10 @@ class Game(Machine):
         self.timers = [self.names[name] - self.BASE for name in self.TIMERS]
         self.timers += [self.names["sceneTimers"] - self.BASE + number for number in range(8)]
         self.replace_functions()
-        # Two counters that the engine sets when it starts.
+        # What the engine sets when it starts: two counters and the light.
         self.set("playerPause", 7, 1)
         self.set("otherPause", 7, 1)
+        self.write_float(self.names["light"], 1.0, 4)
 
     def replace_functions(self):
         """Put the methods of this class in the place of the functions of the program and of its libraries."""
@@ -563,6 +564,11 @@ class Game(Machine):
             while place >= 0:
                 self.memory[target - base + place] = new
                 place = values.find(old, place + 1)
+
+    def on_setLight(self):
+        """The scenes that change the light little by little look at how much there is."""
+        value = struct.unpack("<f", struct.pack("<I", self.argument(0)))[0]
+        self.write_float(self.names["light"], max(0.0, min(1.0, value)), 4)
 
     # ----- lines, items and videos
 

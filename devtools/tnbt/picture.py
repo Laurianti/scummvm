@@ -68,7 +68,6 @@ class Game(play.Game):
 
     def __init__(self, program, folder):
         self.alphas, self.moves = {}, {}        # {address of a layer: how much one sees it}, {the same: how far it is}
-        self.light = 1.0                        # of the whole room
         self.gesture = 0                        # the last animation that was in the place of the player
         self.character = None                   # the chapter and the numbers of the sprites of the player
         self.masks = {}                         # {number of an alpha layer: (archive, chunk)}
@@ -119,9 +118,6 @@ class Game(play.Game):
 
     def library_Move(self):
         self.moves[self.registers[1]] = int(self.number(0)), int(self.number(1))
-
-    def on_setLight(self):
-        self.light = self.number(0)
 
     def on_drawPlayerAnimation(self):
         self.gesture = self.argument(0)
@@ -259,8 +255,9 @@ class Room:
                     self.draw_animation(canvas, animation, layer)
             if number == order and game.character and game.alphas.get(game.names["playerLayer"], 255):
                 self.draw_player(canvas)
-        if game.light != 1:
-            canvas.darken(game.light)
+        light = game.single(game.names["light"])
+        if light != 1:
+            canvas.darken(light)
         return canvas
 
     def draw_animation(self, canvas, animation, layer=None):

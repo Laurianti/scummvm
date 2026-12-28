@@ -113,6 +113,7 @@ class Game(compare.Game):
             self.alphas[self.loaded, layer][self.argument(0, 1)].add(self.caller())
 
     def on_setLight(self):
+        super().on_setLight()
         if self.playing_on:
             self.lights[self.loaded].add(self.caller())
 
