@@ -2931,6 +2931,19 @@ def saved_variable_lines(program):
     return lines
 
 
+def load_program(game):
+    """Read the program of the game, with its texts, its rooms and the names of symbols.txt."""
+    exe = os.path.join(game, 'The Next Big Thing.exe')
+    if not os.path.exists(exe):
+        sys.exit('%s: The Next BIG Thing is not in this folder. Name its folder with --game' % game)
+    dumpbin, undname = find_tool('dumpbin.exe'), find_tool('undname.exe')
+    if not os.path.exists(os.path.join(CACHE_FOLDER, 'code.asm')) and not dumpbin:
+        sys.exit('dumpbin.exe not found: it comes with the C++ tools of Visual Studio')
+    executable = Executable(exe)
+    return Program(executable, load_listing(exe, dumpbin, executable), load_imports(exe, dumpbin, undname),
+                   Symbols(os.path.join(TOOL_FOLDER, 'symbols.txt')), files.load_texts(game), files.load_rooms(game))
+
+
 def main():
     """Read the program and run the command of the command line."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -2942,16 +2955,7 @@ def main():
     parser.add_argument('-o', '--output', help='file to write, or with "scene all" the folder of the drafts')
     args = parser.parse_args()
 
-    exe = os.path.join(args.game, 'The Next Big Thing.exe')
-    if not os.path.exists(exe):
-        sys.exit('%s: The Next BIG Thing is not in this folder. Name its folder with --game' % args.game)
-    dumpbin, undname = find_tool('dumpbin.exe'), find_tool('undname.exe')
-    if not os.path.exists(os.path.join(CACHE_FOLDER, 'code.asm')) and not dumpbin:
-        sys.exit('dumpbin.exe not found: it comes with the C++ tools of Visual Studio')
-    executable = Executable(exe)
-    program = Program(executable, load_listing(exe, dumpbin, executable), load_imports(exe, dumpbin, undname),
-                      Symbols(os.path.join(TOOL_FOLDER, 'symbols.txt')),
-                      files.load_texts(args.game), files.load_rooms(args.game))
+    program = load_program(args.game)
     lines = []
 
     if args.command == 'func':

@@ -1,24 +1,27 @@
 # Tools for The Next BIG Thing
 
-The game keeps the logic of its scenes inside its program, not in script files. These three
+The game keeps the logic of its scenes inside its program, not in script files. These four
 scripts take out of the program and of the data files everything that can be taken out
 automatically, so that writing a scene starts from named functions and tables instead of a
-disassembly.
+disassembly. The last one also runs the code of the original, without pictures and sounds: it
+tells what an action has to do.
 
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
 | `lift.py`   | the program of the game       | a C++-like draft of every function                  |
 | `tables.py` | the drafts and the data files | one C++ file for each room, and 30 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
+| `play.py`   | the program and the data files | what the original does for every action |
 
 They only work with The Next BIG Thing.
 
-## In three commands
+## In four commands
 
 ```
 python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
 python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
+python play.py room 101           what the original does for every action of room 101
 ```
 
 Each takes a few seconds. You need:
@@ -41,6 +44,7 @@ and `tables` out of git.
 | I want to...                                   | Look at                                           |
 |------------------------------------------------|---------------------------------------------------|
 | write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
+| know what the original does for an action      | `python play.py room 101 look trunk`: lines, walks, items, sounds, changes, one after the other |
 | follow the story                               | `tables/goals.txt`: the 35 goals of the summary that the game shows to the player, how each one is reached, in the words of the game, and the variables that tell it |
 | see how the rooms are connected                | `tables/map.dot`, a graph for Graphviz: what the player does to go from one to another |
 | know what a room loads                         | `tables/graphics.txt`, then `python files.py animations RESOURCE.A01` for the frames and the place of each animation |
@@ -57,7 +61,7 @@ and `tables` out of git.
 | write less                                     | `tables/shapes.txt`: the functions that are the same in many scenes; `tables/unreached.txt`: the ones that nothing calls |
 | test a room                                    | `tables/tests.txt`: every action with the lines it can say |
 | check my reading of a function                 | `python lift.py func 401000`: the draft of the original function |
-| give a name to a function or a variable        | add a line to `symbols.txt` and run the three commands again |
+| give a name to a function or a variable        | add a line to `symbols.txt` and run the first two commands again |
 
 ## The scene files
 
@@ -295,6 +299,62 @@ whose text does not exist is one of the original: the game shows nothing there. 
 of such a line is a number from 1 to 6, the check also shows the text of the same group under
 room 100, 200..., which is where the lines of that chapter are.
 
+## play.py
+
+`play.py` runs the machine code of the original on a small processor written in Python,
+`machine.py`. The scenes, the dialogues and the inventory are the original code. What the engine
+draws, plays, waits for or reads from the disk is replaced by a few lines of Python. So it can
+tell what the original does without starting the game.
+
+### One action
+
+```
+python play.py room 101                            every action of room 101
+python play.py room 101 look trunk                 one action, or the ones that hold these words
+python play.py room 101 look trunk A01_incid[1]=1  with this value in the story
+python play.py room 100                            what the player does with the items of chapter 1
+```
+
+It takes a few seconds, and the answer is written like the scene files. An invented example:
+
+```
+use KEY with DOOR: function 401500
+    // 1, with A01_incid[4] = 0
+    walkTo(630, 890, 3); // at DOOR
+    say(12, 0); // 3: "It fits."
+    removeItem(kKey);
+    changeZone(4, 0);
+    _state.A01_incid[4] = 1; // was 0
+    // 2, with A01_incid[4] = 1
+    say(12, 1); // 3: "It is open already."
+```
+
+- An action is repeated until it gives nothing new. Each result starts with its number and with
+  the variables that its code looked at. The changes of the story come last.
+- The number before the words is who says them: see `tables/speakers.txt`.
+- The player comes in by the way in 1. `room 1012` is the way in 2 of room 101.
+- Without anything else the story is the one of the start of the chapter. Many objects are not in
+  their room yet, and what one does with them "cannot be done with this story".
+
+### What it does not tell
+
+- How things look and how long they take. There are no pictures, and every timer is always due:
+  what happens has the order of the original, not its times.
+- Which frames the animations show: see `tables/frames.txt`.
+- Everything that chance can bring: the random numbers are always the same ones.
+
+### Where the original freezes
+
+In room 201 the original can go round in circles for ever: do not write function 455BA0 as it is.
+When the player uses the FALCON SPIRIT it draws the lines to choose among the ones that have not
+been said yet, and it does not see that there are none left:
+
+- of the first group, when `B00_incid[20]`, `B03_incid[5]` and `B03_incid[7]` are set and
+  `B01_incid[7]` is neither 0 nor 31;
+- of the third group, when `B01_incid[9]` is 255 and `B01_incid[10]` is 0.
+
+`python play.py room 201 use falcon B01_incid[9]=255` shows the second case.
+
 ## files.py
 
 | Command                               | What it gives                                              |
@@ -421,8 +481,7 @@ copy of `x` in a variable of its own, `new ResourceFile(...)` for the memory and
 line for the copy of a structure.
 
 What the check does not prove: that every condition has the right direction and that every
-expression is right. Only a few functions were compared by hand with the disassembly. Compare a
-draft with the game before trusting a detail.
+expression is right. When a detail matters, ask `play.py` what the original does.
 
 ### Known limits
 
