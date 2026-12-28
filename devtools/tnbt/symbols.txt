@@ -196,3 +196,7 @@ A1D7D2 saveFile       # writes the saved variables as XML
 42D3F0 wstring_from       # from a string of the program
 40C4E0 wstring_assign     # (text, length)
 40C5E0 wstring_assign_part
+
+# --- each turn of the loop of a scene
+4044A0 handleClick        # ? what the player clicked: walks there or runs the action of the object
+428D90 handleInterface    # ? the inventory and the other parts of the interface

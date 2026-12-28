@@ -53,9 +53,14 @@ class Function:
         self.name = name          # "say", or "sub_436AD0" when it has no name yet
         self.result = "void"      # the type that the function returns
         self.parameters = ""      # "int a1, int a2"
+        self.method = ""          # the name it has in the scene files: "lookLamp101"
 
     def label(self):
-        return "%s %s" % (self.address, "; ".join(self.notes)) if self.notes else self.address
+        """The address and what the function is: the action of the player, or the name of the scene files."""
+        if self.notes:
+            return "%s %s" % (self.address, "; ".join(self.notes))
+        known = self.method and not self.method.endswith(self.address)
+        return "%s %s" % (self.address, self.method) if known else self.address
 
     def statements(self):
         """Yield (conditions, text) for every statement, with the conditions that lead to it.
@@ -213,29 +218,35 @@ def said(text):
     return match.group(1) if match else None
 
 
+def room_loads(function):
+    """Return the archive that a function opens and what it loads from it: (chunk, kind, object, conditions)."""
+    archive, loads = None, []
+    for conditions, text in function.statements():
+        match = re.search(r'ResourceFile\(L"(RESOURCE\.[A-F]\d\d)"', text)
+        if match:
+            archive = match.group(1)
+        if not archive:
+            continue
+        # The first condition only says that the archive was opened.
+        conditions = [c for c in conditions if not re.fullmatch(r"\*local_\w+", c)]
+        call = arguments(text, "readChunk") or arguments(text, "readChunkInTwo")
+        if call and number(call[0]) is not None:
+            loads.append((call[0], ROLES.get(number(call[0]), "data"), "", conditions))
+        call = arguments(text, "loadAlphaLayer")
+        if call:
+            loads.append((call[1], "alpha layer %s" % call[2], "", conditions))
+        call = arguments(text, "loadAnimation")
+        if call:
+            loads.append((call[0], "animation", call[3].lstrip("&"), conditions))
+    return archive, loads
+
+
 def print_graphics(functions, out, game):
     """What every scene loads from the archive of its room, in the order of the original."""
     for function in functions:
-        archive, loads = None, []
-        for conditions, text in function.statements():
-            match = re.search(r'ResourceFile\(L"(RESOURCE\.[A-F]\d\d)"', text)
-            if match:
-                archive = match.group(1)
-            if not archive:
-                continue
-            # The first condition only says that the archive was opened.
-            conditions = [c for c in conditions if not re.fullmatch(r"\*local_\w+", c)]
-            call = arguments(text, "readChunk") or arguments(text, "readChunkInTwo")
-            if call and number(call[0]) is not None:
-                loads.append((call[0], ROLES.get(number(call[0]), "data"), "", conditions))
-            call = arguments(text, "loadAlphaLayer")
-            if call:
-                loads.append((call[1], "alpha layer %s" % call[2], "", conditions))
-            call = arguments(text, "loadAnimation")
-            if call:
-                loads.append((call[0], "animation", call[3].lstrip("&"), conditions))
+        archive, loads = room_loads(function)
         if loads:
-            out.write("scene %s  %s  loaded by %s\n" % (function.scene, archive, function.address))
+            out.write("scene %s  %s  loaded by %s\n" % (function.scene, archive, function.label()))
             for chunk, role, target, conditions in loads:
                 out.write("  chunk %-4s %-14s %-24s%s\n" % (chunk, role, target, join(conditions)))
             out.write("\n")
@@ -956,7 +967,7 @@ def role(function, installed):
 
 
 def print_calls(functions, out, game, drafts=DRAFTS):
-    """Every function of every scene: what it is for, who calls it and what it calls."""
+    """Every function of every scene: its name in the scene files, its purpose, who calls it and what it calls."""
     by_scene = collections.defaultdict(list)
     for function in functions:
         if function.scene:
@@ -975,13 +986,15 @@ def print_calls(functions, out, game, drafts=DRAFTS):
             callees[function.address] = found
             for address in found:
                 callers[address].append(function.address)
+        names = {function.address: function.method or function.address for function in by_scene[scene]}
         out.write("scene %s\n" % scene)
         for function in by_scene[scene]:
-            out.write("  %s  %s\n" % (function.address, role(function, installed)))
+            purpose = role(function, installed)
+            out.write("  %s  %s%s\n" % (function.address, names[function.address], ": " + purpose if purpose else ""))
             if callers[function.address]:
-                out.write("      called by %s\n" % ", ".join(callers[function.address]))
+                out.write("      called by %s\n" % ", ".join(names[address] for address in callers[function.address]))
             if callees[function.address]:
-                out.write("      calls     %s\n" % ", ".join(callees[function.address]))
+                out.write("      calls     %s\n" % ", ".join(names[address] for address in callees[function.address]))
         out.write("\n")
 
 
@@ -1157,6 +1170,17 @@ def method_names(functions, installed, number):
     callbacks = {"sceneDraw": "drawRoom%d", "sceneAnimate": "animateRoom%d", "sceneObjects": "showObjectsOfRoom%d"}
     names, used, others = {}, collections.Counter(), set()
     loaders = {function.address for function in functions if role(function, installed) == "loads the room"}
+    # The function that enters a room calls one function for each way in: the code of the place
+    # where the player is, which it compares, is the room times ten plus the way in.
+    ways = {}
+    for function in functions:
+        statements = list(function.statements())
+        if loaders & {found for _, text in statements for found in re.findall(r"\bsub_([0-9A-F]{6})\(", text)}:
+            for conditions, text in statements:
+                arrival = re.fullmatch(r"sub_([0-9A-F]{6})\(\);", text)
+                codes = [re.search(r"== (\d{4})$", condition) for condition in conditions]
+                if arrival and codes and codes[-1]:
+                    ways.setdefault(arrival.group(1), int(codes[-1].group(1)))
     for function in functions:
         purpose = role(function, installed)
         called = {found for _, text in function.statements() for found in re.findall(r"\bsub_([0-9A-F]{6})\(", text)}
@@ -1164,6 +1188,10 @@ def method_names(functions, installed, number):
             name = function.name    # the name it has in symbols.txt
         elif function.notes:
             name = action_name(function.notes[0]) + str(number)
+        elif function.address in ways:
+            name = "room%dWayIn%d" % (ways[function.address] // 10, ways[function.address] % 10)
+        elif not purpose and any(text == "engine.endRoom();" for _, text in function.statements()):
+            name = "leaveRoom%d" % number
         elif purpose in installed:
             name = callbacks.get(purpose, "room%%d_%s" % purpose) % number
         elif not purpose and called & loaders:
@@ -1187,6 +1215,32 @@ def method_names(functions, installed, number):
         used[name] += 1
         names[function.address] = name if used[name] == 1 else "%s_%s" % (name, function.address)
     return names, others
+
+
+def name_methods(functions, game, drafts):
+    """Give every function of every scene the name it has in the scene files.
+
+    Return, for each scene, its functions, the room that numbers its names, the functions that
+    say the line of another character, and what the scene installs by number.
+    """
+    rooms = {room["id"] for room in files.load_rooms(game)}
+    by_scene = collections.OrderedDict()
+    for function in functions:
+        if function.scene:
+            by_scene.setdefault(function.scene, []).append(function)
+    scenes = collections.OrderedDict()
+    taken = set()
+    for scene, scene_functions in by_scene.items():
+        numbered, named = read_installed(os.path.join(drafts, "scene_%s.cpp" % scene))
+        numbers = [number_ for number_ in scene_rooms(scene) if number_ in rooms]
+        # Scenes that share their first room take the next one, so that the names stay different.
+        first = ([number_ for number_ in numbers if number_ not in taken] + numbers + [0])[0]
+        taken.add(first)
+        names, others = method_names(scene_functions, named, first)
+        for function in scene_functions:
+            function.method = names[function.address]
+        scenes[scene] = (scene_functions, numbers, first, names, others, numbered)
+    return scenes
 
 
 def write_function(out, function, name, lines):
@@ -1239,27 +1293,53 @@ def write_actions(out, number, actions, installed, names, name):
     out.write("\t}\n}\n\n")
 
 
+def write_summary(out, game, scene_functions):
+    """Write, as comments, what the scene loads and where it sends the player."""
+    for function in scene_functions:
+        archive, loads = room_loads(function)
+        animations = [load for load in loads if load[1] == "animation" and number(load[0]) is not None]
+        path = files.game_file(game, "Resource", archive or "")
+        if not animations or not os.path.exists(path):
+            continue
+        chunks = files.read_chunk_table(path)
+        out.write("// %s loads these animations from %s:\n" % (function.method, archive))
+        with open(path, "rb") as opened:
+            for chunk, _, target, conditions in animations:
+                frames = []
+                if number(chunk) < len(chunks):
+                    opened.seek(chunks[number(chunk)][0])
+                    frames = files.read_frames(opened.read(min(chunks[number(chunk)][1], 2 + 14 * 4096))) or []
+                drawn = [frame for frame in frames if frame[0] <= frame[1]]
+                where = ""
+                if drawn:
+                    where = "%3d frames at %d,%d - %d,%d" % (
+                        len(frames), min(f[0] for f in drawn), min(f[2] for f in drawn),
+                        max(f[1] for f in drawn), max(f[3] for f in drawn))
+                out.write("//   chunk %-3s %-26s %s%s\n" % (chunk, target, where, join(conditions)))
+    exits = []
+    for function in scene_functions:
+        for _, text in function.statements():
+            call = arguments(text, "engine.goToRoom")
+            if call and number(call[0]) is not None and number(call[0]) // 10 not in exits:
+                exits.append(number(call[0]) // 10)
+    if exits:
+        out.write("// It sends the player to: %s.\n" % ", ".join("room %d" % room for room in sorted(exits)))
+    out.write("\n")
+
+
 def print_skeleton(functions, folder, game, drafts=DRAFTS):
     """One file for each scene, in the layout of the Runaway 3 code.
 
-    It holds the Room line and the hotspots of its rooms, every function of the scene as a method
-    of the engine, with a name and with the calls that could be translated, and the switch that
-    runs the function of each action of the player.
+    It holds the Room line and the hotspots of its rooms, what the scene loads, every function
+    of the scene as a method of the engine, with a name and with the calls that could be
+    translated, and the switch that runs the function of each action of the player.
     """
     texts = files.load_texts(game)
     rooms = {room["id"]: room for room in files.load_rooms(game)}
     os.makedirs(folder, exist_ok=True)
-    by_scene = collections.OrderedDict()
-    for function in functions:
-        if function.scene:
-            by_scene.setdefault(function.scene, []).append(function)
     taken = set()
-    for scene, scene_functions in by_scene.items():
-        numbered, named = read_installed(os.path.join(drafts, "scene_%s.cpp" % scene))
-        numbers = [number for number in scene_rooms(scene) if number in rooms]
-        number = ([number for number in numbers if number not in taken] + numbers + [0])[0]
-        taken.add(number)
-        names, others = method_names(scene_functions, named, number)
+    for scene, parts in name_methods(functions, game, drafts).items():
+        scene_functions, numbers, number_, names, others, numbered = parts
         with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as out:
             out.write("// Scene %s of the original program, made by tables.py from the drafts of lift.py.\n" % scene)
             out.write("// The functions are drafts to rewrite: see the README.\n\n")
@@ -1271,6 +1351,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                         room, room, rooms[room]["width"], rooms[room]["height"], len(files.read_chunk_table(path)),
                         archive, files.BACKGROUND_CHUNK, files.AREAS_CHUNK, files.ROUTES_CHUNK))
             out.write("\n")
+            write_summary(out, game, scene_functions)
             sounds = {}
             for chapter in sorted({room // 100 for room in numbers}, reverse=True):
                 path = files.game_file(game, "Resource", "RESOURCE.S%02d" % chapter)
@@ -1278,7 +1359,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     if entry[0] and entry[0] != "null.wav":
                         sounds[slot] = entry[0]
             for function in scene_functions:
-                lines = translate(function.body, number, texts, names, others, sounds)
+                lines = translate(function.body, number_, texts, names, others, sounds)
                 write_function(out, function, names[function.address], lines)
             for room in numbers:
                 actions = [action for action in room_actions(rooms[room], texts) if action[5] in numbered]
@@ -1288,6 +1369,23 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     name = name if name not in taken else "%sOfScene%s" % (name, scene.replace("_", ""))
                     taken.add(name)
                     write_actions(out, room, actions, numbered, names, name)
+
+
+def print_unreached(functions, out, game):
+    """The functions of the scenes that nothing calls, installs or points to: likely left over.
+
+    Before writing one of these, look for its address in the drafts: a table of pointers that
+    the tools do not follow would also keep it out of sight.
+    """
+    referred = set()
+    for function in functions:
+        for _, text in function.statements():
+            referred.update(found for found in re.findall(r"\bsub_([0-9A-F]{6})\b", text) if found != function.address)
+    for function in functions:
+        if function.scene and not function.notes and function.address not in referred:
+            # The functions that a scene installs are named after what they are installed for.
+            if function.method.endswith(function.address) or not function.method:
+                out.write("%-12s %s  %4d lines\n" % (function.scene, function.address, len(function.body)))
 
 
 def print_tests(functions, out, game, drafts=DRAFTS):
@@ -1375,6 +1473,7 @@ TABLES = collections.OrderedDict([
     ("api", print_api),
     ("strings", print_strings),
     ("calls", print_calls),
+    ("unreached", print_unreached),
     ("check", print_check),
     ("state", print_state),
     ("skeleton", print_skeleton),
@@ -1401,6 +1500,7 @@ def main():
 
     files.check_game(args.game)
     functions = read_drafts(args.drafts)
+    name_methods(functions, args.game, args.drafts)
     if args.table == "all":
         folder = args.output or "tables"
         os.makedirs(folder, exist_ok=True)
