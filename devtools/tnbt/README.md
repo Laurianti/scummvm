@@ -11,7 +11,7 @@ tells what an action has to do, and plays the whole game by itself.
 | `lift.py`   | the program of the game       | a C++-like draft of every function                  |
 | `tables.py` | the drafts and the data files | one C++ file for each room, and 30 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
-| `play.py`   | the program and the data files | what the original does for every action |
+| `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
 
 They only work with The Next BIG Thing.
 
@@ -45,6 +45,8 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 |------------------------------------------------|---------------------------------------------------|
 | write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
 | know what the original does for an action      | `python play.py room 101 look trunk`: lines, walks, items, sounds, changes, one after the other |
+| see whether the game can be completed          | `played/walkthrough.txt`: the actions from the start to the credits, tried on the code of the original |
+| start from any point of the game               | `played/stories.cpp`: for each goal, a function that sets the variables, the items and the room |
 | follow the story                               | `tables/goals.txt`: the 35 goals of the summary that the game shows to the player, how each one is reached, in the words of the game, and the variables that tell it |
 | see how the rooms are connected                | `tables/map.dot`, a graph for Graphviz: what the player does to go from one to another |
 | know what a room loads                         | `tables/graphics.txt`, then `python files.py animations RESOURCE.A01` for the frames and the place of each animation |
@@ -312,6 +314,7 @@ tell what the original does without starting the game.
 python play.py room 101                            every action of room 101
 python play.py room 101 look trunk                 one action, or the ones that hold these words
 python play.py room 101 look trunk A01_incid[1]=1  with this value in the story
+python play.py room 101 --after 2                  with the story as it is after goal 2
 python play.py room 100                            what the player does with the items of chapter 1
 ```
 
@@ -334,14 +337,22 @@ use KEY with DOOR: function 401500
 - The number before the words is who says them: see `tables/speakers.txt`.
 - The player comes in by the way in 1. `room 1012` is the way in 2 of room 101.
 - Without anything else the story is the one of the start of the chapter. Many objects are not in
-  their room yet, and what one does with them "cannot be done with this story".
+  their room yet, and what one does with them "cannot be done with this story". The numbers of
+  `--after` are the ones of `tables/goals.txt`; it needs what the next command writes.
 
 ### The whole game
 
 `python play.py game` starts from the first scene and tries everything, until it gets to the
-credits. It writes one file for each room, `played/rooms/room101.txt`, and one for the items of each
-chapter, `played/rooms/items100.txt`, with everything that came out of the 4403 actions that it tried,
-to compare with what your scene does.
+credits. Then it looks for the few actions that are needed, follows them from the start to the
+end, and writes in `played`:
+
+- `walkthrough.txt`: these actions, 274 with the ones to go from a room to another, with the lines
+  to choose in the dialogues, the items that come and go and the 35 goals.
+- `stories.cpp`: a function for each goal, that puts the variables, the items and the player where
+  they are when the goal has just been reached. A command of the debugger that calls them lets you
+  start from there.
+- `rooms/room101.txt`, `rooms/items100.txt`...: everything that came out of the 4403 actions that it
+  tried, to compare with what your scene does.
 
 ### What it does not tell
 
@@ -351,7 +362,7 @@ to compare with what your scene does.
 - Everything that chance can bring: the random numbers are always the same ones.
 - How to solve three puzzles where one has to see or to hear something: the exam of room 302, the
   sarcophagi of room 304 and the dance of room 508. There `play.py` reads the answer from the
-  variables.
+  variables, and the walkthrough only says that the right object changes every time.
 
 ### Where the original freezes
 

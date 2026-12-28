@@ -27,11 +27,14 @@ game                                        plays the whole game, and writes wha
 import argparse
 import bisect
 import collections
+import concurrent.futures
+import copy
 import math
 import os
 import re
 import struct
 import sys
+import time
 
 import files
 import lift
@@ -740,6 +743,7 @@ class Step:
         self.reads = frozenset()        # the addresses of the story that the game looked at
         self.before = []                # all the story before it, as story_values() gives it
         self.leads = 0                  # the code of the room where it ends
+        self.after = frozenset()        # see Shortener
 
 
 class Player:
@@ -1079,8 +1083,10 @@ class Explorer(Player):
         self.fresh, self.shown = collections.Counter(), set()
         self.follows, self.last = {}, None               # {(page, line): the page that came after it}
         self.state = None
+        self.parts = []                  # [(code, snapshot, number of the first step)] for each change of chapter
 
     def start_chapter(self, code):
+        self.parts.append((code, self.game.snapshot(), len(self.steps)))
         print("chapter %d" % (code // 1000), file=sys.stderr)
 
     def state_for(self, action):
@@ -1174,6 +1180,312 @@ class Explorer(Player):
         return best[1]
 
 
+class Follower(Player):
+    """Follows a list of steps, and finds by itself the way from the room of a step to the one of the next.
+
+    A step that cannot be done is skipped. One without an action stands for the start of a chapter, that can
+    have a dialogue.
+    """
+
+    MOVES = 40              # how many rooms it can go through between two steps
+    TRIES = 3               # how many times in a row it tries a door that stays closed
+    TURNS = 160             # how many turns of the game it waits for something that is not there
+    WAITS = 3               # how many times it waits before it tries the closed doors again
+
+    def __init__(self, game, exits):
+        super().__init__(game)
+        # {room: {action: room where it leads}}: the exits, and what was used again as one
+        self.exits = {room: {way: leads for way, (leads, times) in ways.items() if way[2] == 4 or times}
+                      for room, ways in exits.items()}
+        self.last_code = None            # the chapter where to stop, or None to go on until the end of the game
+        self.allowed = 1000              # how many steps it can skip before it gives up
+        self.marks = None                # when it is a list: the game before each step that is done
+        self.follow(())
+
+    def follow(self, plan):
+        """Set the steps to follow."""
+        self.plan, self.position = plan, 0
+        self.wanted = []                 # the lines to choose in the next dialogue
+        self.asked = collections.Counter()               # the other lines chosen since the last step
+        # The story and the items just before each step: {position: (story_values(), inventory())}.
+        self.found, self.skipped = {}, []                # skipped: the positions of the ones that could not be done
+        self.moves, self.waited, self.waits, self.away = 0, 0, 0, False
+        self.closed = collections.Counter()              # {(room, action): how many times a door did not open}
+
+    def start_chapter(self, code):
+        if self.last_code is not None and code // 1000 == self.last_code // 1000:
+            raise Finished("the part is over")
+        if self.position < len(self.plan) and not self.plan[self.position].action:
+            self.next_step(self.plan[self.position].choices)
+
+    def decide(self):
+        if self.waited % 20:
+            # While it waits it does not look around at every turn, that takes long.
+            self.waited += 1
+            return
+        if self.position == len(self.plan) or not self.plan[self.position].action:
+            raise Finished("the steps are over")
+        step = self.plan[self.position]
+        there = self.room() == step.room
+        action = self.find(step) if there else self.way_to(step.room)
+        if not action:
+            # Somebody who walks around, or a door that is about to open.
+            self.waited += 1
+            if self.waited <= self.TURNS:
+                return
+            if self.closed and self.waits < self.WAITS:
+                self.closed.clear()
+                self.waited, self.waits = 0, self.waits + 1
+                return
+            # A room that one leaves and enters again can have everything in its place.
+            if there and not self.away:
+                action = next((one for one in self.actions() if one[:3] in self.exits.get(self.room(), ())), None)
+            if not action:
+                self.skipped.append(self.position)
+                self.found[self.position] = self.game.story_values(), self.inventory()
+                if len(self.skipped) > self.allowed:
+                    raise Finished("%s of room %d cannot be done" % (step.action[:3], step.room))
+                self.next_step(())
+                self.waited = self.TURNS // 2
+                return
+            self.away = True
+            there = False
+        self.waited = 0
+        self.moves += 1
+        if there:
+            self.found[self.position] = self.game.story_values(), self.inventory()
+            if self.marks is not None:
+                self.marks.append((self.game.snapshot(), step))
+            self.next_step(step.choices)
+        elif self.moves > self.MOVES:
+            raise Finished("lost in room %d, on the way to room %d" % (self.room(), step.room))
+        self.asked.clear()
+        self.begin(action)
+
+    def next_step(self, choices):
+        self.position += 1
+        self.wanted, self.moves, self.waits, self.away = list(choices), 0, 0, False
+        self.closed.clear()
+
+    def find(self, step):
+        """The action of a step, if it can be done now."""
+        puzzle = self.PUZZLES.get(step.room, ())
+        if step.action.thing in puzzle:
+            # The right object is another one every time.
+            return next((one for one in self.actions() if one.thing in puzzle and one.what == step.action.what), None)
+        return next((one for one in self.actions() if one[:3] == step.action[:3]), None)
+
+    def done(self, step):
+        if self.room() == step.room:
+            self.closed[step.room, step.action[:3]] += 1
+
+    def way_to(self, target):
+        """The action that starts the shortest way to a room."""
+        available = {action[:3]: action for action in self.actions()}
+        seen, work = {self.room()}, [(self.room(), None)]
+        for room, first in work:
+            for way, leads in self.exits.get(room, {}).items():
+                if leads in seen or self.closed[room, way] >= self.TRIES or not first and way not in available:
+                    continue
+                if leads == target:
+                    return available[first or way]
+                seen.add(leads)
+                work.append((leads, first or way))
+        return None
+
+    def pick(self, page, options):
+        """A line that the step wants, else the way out of the dialogue, else the line that was chosen the least."""
+        for line in self.wanted:
+            for option, other, _ in options:
+                if other == line:
+                    self.wanted.remove(line)
+                    return option
+        option, line, _ = min(options, key=lambda one: (self.asked[one[1]], one[2] != 255, one[0]))
+        self.asked[line] += 1
+        return option
+
+    def go_on(self, start, plan):
+        """Follow a list of steps from a snapshot that decide() has taken. Return why it is over."""
+        self.follow(plan)
+        self.steps = []
+        try:
+            return self.resume(start)
+        except (Endless, MachineError):
+            return "stuck"
+
+
+class Shortener(Follower):
+    """Looks for the few steps that lead to the end, among all the ones that were done in one or more parts of the game.
+
+    "kept" holds the steps to follow, by their place in the list of all of them. "choices_of" holds the lines to
+    choose, for the dialogues where a few are enough.
+    """
+
+    def __init__(self, game, exits, parts, snapshot, last_code=None):
+        super().__init__(game, exits)
+        self.snapshot, self.last_code = snapshot, last_code
+        self.all, self.kept, self.choices_of = [], set(), {}
+        for steps in parts:
+            self.kept.add(len(self.all))
+            self.all.append(Step(0))
+            for step in steps:
+                last = self.all[-1]
+                if step.action:
+                    step.after = frozenset()    # what the game looked at later: it says what one finds in the room
+                    self.all.append(step)
+                    continue
+                # What happened by itself goes with what came before it: an action, or the start of the part.
+                last.choices, last.changes = last.choices + step.choices, last.changes + step.changes
+                last.gained, last.lost = last.gained + step.gained, last.lost + step.lost
+                last.after |= step.reads
+        for number, step in enumerate(self.all):
+            step.number = number
+        self.actions_done = [number for number, step in enumerate(self.all) if step.action]
+        self.goals = {goal for steps in parts for step in steps for goal in step.goals}      # the ones to reach
+
+    def step_with(self, number, choices=None):
+        """A step with fewer lines to choose."""
+        step = copy.copy(self.all[number])
+        step.choices = self.choices_of.get(number, step.choices) if choices is None else choices
+        return step
+
+    def from_start(self):
+        """Follow the steps that are kept, from the start. Return why it is over."""
+        game = self.game
+        game.restore(self.snapshot)
+        self.follow([self.step_with(number) for number in sorted(self.kept)])
+        self.clicked, self.step, self.steps, self.running = False, None, [], None
+        self.limit = game.frames + self.FRAMES
+        self.values, self.items, self.chapter = game.story_values(), [], 0
+        self.goals_done.clear()
+        try:
+            return self.run_chapters()
+        except Finished as reason:
+            return str(reason)
+        except (Endless, MachineError):
+            return "stuck"
+
+    # ----- which steps are needed
+
+    def touched(self, number):
+        """The variables that a step changed, and the items that it gave or took."""
+        step = self.all[number]
+        # Every inventory numbers its items from 1.
+        inventory = files.inventory_room(step.room)
+        return {address for address, _, _ in step.changes} | {(inventory, item) for item in step.gained + step.lost}
+
+    def items_of(self, number):
+        """The items that an action uses."""
+        step = self.all[number]
+        kind, thing, what = step.action[:3]
+        items = {"with": (what,), "join": (thing, what), "look at": (thing,)}.get(kind, ())
+        return {(files.inventory_room(step.room), item) for item in items}
+
+    def guess(self):
+        """Keep the steps that changed something that a later one looked at, starting from the last one."""
+        looked = set()
+        for number in self.actions_done:
+            # What the doors look at says whether they are open.
+            if self.all[number].leads // 10 != self.all[number].room:
+                looked |= self.all[number].reads
+        for number in reversed(self.actions_done):
+            if number == self.actions_done[-1] or self.all[number].goals or self.touched(number) & looked:
+                self.kept.add(number)
+                looked |= self.all[number].reads | self.all[number].after | self.all[number - 1].after
+                looked |= self.items_of(number)
+
+    def complete(self):
+        """Follow the steps from the start, and add the ones that turn out to be missing, until they lead to the end."""
+        while True:
+            reason, followed = self.from_start(), sorted(self.kept)
+            if self.is_over(reason) or len(followed) == len(self.all):
+                return reason
+            found = {followed[position]: values for position, values in self.found.items()}
+            last = self.actions_done[-1]
+            found[last] = self.game.story_values(), self.inventory()
+            wrong = [followed[position] for position in self.skipped]
+            wrong += [number for number in self.actions_done if set(self.all[number].goals) - self.goals_done]
+            seen = set()
+            if not any(self.explain(number, found, seen) for number in wrong + [last]):
+                # When nothing explains it: the last ones that were left out.
+                self.kept.update([number for number in self.actions_done if number not in self.kept][-20:])
+
+    def explain(self, number, found, seen):
+        """Add the steps without which one could not be done, or did not do what it had done the first time.
+
+        "found" says what the story was before each step, this time. Return False when nothing was different.
+        """
+        if number in seen or number not in found:
+            return False
+        seen.add(number)
+        step, (values, items) = self.all[number], found[number]
+        # What was different the first time: an item, something that the step looks at, or the rest of the room.
+        different = {address for address, _, _ in self.game.story_changes(values, step.before)}
+        room = set().union(*(one.reads | one.after for one in self.all[:number] if one.room == step.room))
+        for looked in ({(inventory, item) for inventory, item in self.items_of(number) if item not in items},
+                       different & step.reads, different & room):
+            makers = {one for one in self.actions_done if one < number and self.touched(one) & looked}
+            if makers - self.kept or makers & set(self.choices_of):
+                self.kept |= makers
+                for one in makers:
+                    self.choices_of.pop(one, None)
+                return True
+            # All the steps that made it so were done, but something was already different for them.
+            if any(self.explain(one, found, seen) for one in sorted(makers, reverse=True)):
+                return True
+        return False
+
+    # ----- leaving out what is not needed
+
+    def is_over(self, reason):
+        return reason in ("the part is over", "the end") and self.goals <= self.goals_done
+
+    def reaches_end(self, start, plan):
+        self.goals_done.clear()
+        return self.is_over(self.go_on(start, plan))
+
+    def shorten(self, seconds):
+        """Leave out the steps that the game can do without, starting from the last ones.
+
+        Every attempt starts from the game as it was before the steps that it leaves out: so it only
+        has to play the ones after them, that are few already.
+        """
+        until = time.monotonic() + seconds
+        self.marks = marks = []
+        self.from_start()
+        self.marks, self.allowed = None, len(self.skipped)
+        kept, size, index = [], 1, len(marks)
+        while index and time.monotonic() < until:
+            size = min(size, index)
+            if self.reaches_end(marks[index - size][0], kept):
+                index -= size
+                size *= 2
+            elif size > 1:
+                size //= 2
+            else:
+                index -= 1
+                before, step = marks[index]
+                kept.insert(0, self.fewer_choices(before, step, kept, until))
+        self.allowed = 1000
+        self.kept = {number for number in self.kept if not self.all[number].action}
+        self.kept |= {step.number for _, step in marks[:index]} | {step.number for step in kept}
+        self.choices_of = {step.number: step.choices for step in kept if step.choices != self.all[step.number].choices}
+
+    def fewer_choices(self, start, step, others, until):
+        """Leave out of a step the lines of the dialogue that do not matter."""
+        size = len(step.choices)
+        while size:
+            first = 0
+            while first < len(step.choices) and time.monotonic() < until:
+                shorter = self.step_with(step.number, step.choices[:first] + step.choices[first + size:])
+                if self.reaches_end(start, [shorter] + others):
+                    step = shorter
+                else:
+                    first += size
+            size //= 2
+        return step
+
+
 class Visitor(Player):
     """Goes into a room with a story of its own, and does there what it is told, every time from the same point.
 
@@ -1183,10 +1495,10 @@ class Visitor(Player):
     TIMES = 10              # how many times an action is repeated at most
     ENTRIES = 3             # how many times it tries to enter, when the story takes the player elsewhere
 
-    def __init__(self, game, code, story, actions):
+    def __init__(self, game, code, story, items, actions):
         super().__init__(game)
         self.code = code                 # where to go: room * 10 + the way in, or None to stay where the chapter starts
-        self.story = story               # [(variable, value)]
+        self.story, self.start_items = story, items      # [(variable, value)]; the items, or None for the usual ones
         self.pending = list(actions)                     # [(kind, object, verb or item)]
         self.results = []                                # [(action, steps)]
         self.current, self.mark, self.entries = None, None, 0
@@ -1219,8 +1531,12 @@ class Visitor(Player):
         self.begin(self.action(*self.current))
 
     def set_story(self):
+        game = self.game
         for name, value in self.story:
-            self.game.set(name, value, self.game.size_of(name))
+            game.set(name, value, game.size_of(name))
+        if self.start_items is not None:
+            game.set("gameEngine.Chapter.ucTotalObjetosCogidos", 0, 1)
+            self.give(self.start_items)
 
     def give(self, items):
         game = self.game
@@ -1267,6 +1583,11 @@ def words_for(texts, room, action):
     name = files.object_name(texts, room, thing) or "object %d" % thing
     return "%s %s" % (files.VERBS[what], name) if kind == "do" else "use %s with %s" % (
         files.item_name(texts, room, what), name)
+
+
+def goal_words(texts, goal):
+    """The first sentence with which the summary of the game tells a goal that is done."""
+    return texts[files.text_id(0, 90, goal, 0)][0]
 
 
 def write_results(out, game, steps):
@@ -1316,11 +1637,86 @@ def write_rooms(folder, game, steps):
                 write_results(out, game, same)
 
 
+def write_walkthrough(out, game, steps):
+    """The steps from the start to the end, with what changes and the goals that they reach."""
+    texts = game.program.text_records
+    room = None
+    for step in steps:
+        if step.room != room:
+            room = step.room
+            out.write("\nroom %d\n" % room)
+        if step.action:
+            leads = step.leads // 10
+            out.write("    %s%s%s\n" % (
+                words_for(texts, room, step.action),
+                "  (the right one changes every time)" if step.action.thing in Player.PUZZLES.get(room, ()) else "",
+                "" if leads == room or step.leads in (THE_END, MENU) else "  -> room %d" % leads))
+        for line in step.choices:
+            out.write('        "%s"\n' % game.words_of(*line))
+        for sign, items in (("+", step.gained), ("-", step.lost)):
+            for item in items:
+                out.write("        %s %s\n" % (sign, files.item_name(texts, room, item)))
+        for goal in step.goals:
+            out.write("        GOAL %d: %s\n" % (goal, goal_words(texts, goal)))
+
+
+def write_stories(out, game, steps, last_story):
+    """A function for each goal, that puts the story where it is when the goal has just been reached."""
+    texts = game.program.text_records
+    out.write("// The story of the original when each goal has just been reached, in the walkthrough of play.py.\n"
+              "// A command of the debugger that calls these functions lets one start from any point of the game.\n")
+    for index, step in enumerate(steps):
+        values = steps[index + 1].before if index + 1 < len(steps) else last_story
+        for goal in step.goals:
+            out.write("\n// %s\nvoid NextBigThingEngine::storyAtGoal%d() {\n" % (goal_words(texts, goal), goal))
+            for (address, size, _), data in zip(game.story, values):
+                if size <= 4 and any(data):
+                    out.write("\t_state.%s = %d;\n" % (game.story_name(address), int.from_bytes(data, "little")))
+                elif size > 4:
+                    for offset, value in enumerate(data):
+                        if value:
+                            out.write("\t_state.%s = %d;\n" % (game.story_name(address + offset), value))
+            for item in step.items:
+                out.write("\taddItem(%s);\n" % tables.identifier(files.item_name(texts, step.room, item)))
+            if step.leads not in (THE_END, MENU):
+                out.write("\tgoToRoom(kRoom%d, %d);\n" % (step.leads // 10, step.leads % 10))
+            out.write("}\n")
+
+
 # ----- the commands
 
 
-def play_game(folder, output):
-    """Play the whole game and write everything."""
+def search_part(task):
+    """Look for the short way through a part of the game: runs in a process of its own."""
+    folder, exits, steps, snapshot, last_code, seconds = task
+    shortener = Shortener(Game(lift.load_program(folder), folder), exits, [steps], snapshot, last_code)
+    shortener.guess()
+    shortener.complete()
+    shortener.shorten(seconds)
+    return shortener.kept, shortener.choices_of
+
+
+def search_way(folder, explorer, seconds):
+    """Find the few steps that lead to the end of the game. Return the Shortener that has followed them."""
+    parts, tasks = [], []
+    for number, (_, snapshot, first) in enumerate(explorer.parts):
+        code, _, last = explorer.parts[number + 1] if number + 1 < len(explorer.parts) else (None, None, None)
+        parts.append(explorer.steps[first:last])
+        tasks.append((folder, dict(explorer.exits), parts[-1], snapshot, code, seconds))
+    with concurrent.futures.ProcessPoolExecutor(max(1, min(len(tasks), (os.cpu_count() or 2) // 2))) as pool:
+        found = list(pool.map(search_part, tasks))
+    # All the parts together: something that a part can do without can be needed by a later one.
+    whole = Shortener(Game(explorer.game.program, folder), explorer.exits, parts, explorer.parts[0][1])
+    first = 0
+    for steps, (kept, choices) in zip(parts, found):
+        whole.kept |= {first + number for number in kept}
+        whole.choices_of.update((first + number, lines) for number, lines in choices.items())
+        first += 1 + sum(1 for step in steps if step.action)
+    return whole, whole.complete()
+
+
+def play_game(folder, output, seconds):
+    """Play the whole game, find the short way to the end and write everything."""
     program = lift.load_program(folder)
     explorer = Explorer(Game(program, folder))
     reason = explorer.play(1000)
@@ -1332,9 +1728,32 @@ def play_game(folder, output):
             if kind == "freeze":
                 print("room %d, %s: %s" % (step.room, words_for(program.text_records, step.room, step.action), text),
                       file=sys.stderr)
+    if reason != "the end":
+        return
+    print("looking for the short way", file=sys.stderr)
+    follower, reason = search_way(folder, explorer, seconds)
+    print("%s, after %d actions; %d goals reached" % (
+        reason, sum(1 for step in follower.steps if step.action), len(follower.goals_done)), file=sys.stderr)
+    with open(os.path.join(output, "walkthrough.txt"), "w", encoding="utf-8", newline="\n") as out:
+        out.write("The way from the start to the end of the game, tried on the code of the original by play.py.\n")
+        write_walkthrough(out, follower.game, follower.steps)
+    with open(os.path.join(output, "stories.cpp"), "w", encoding="utf-8", newline="\n") as out:
+        write_stories(out, follower.game, follower.steps, follower.values)
 
 
-def visit_room(folder, out, code, words, story):
+def read_story(goal):
+    """The story that "game" has written for a goal: [(variable, value)] and the names of the items."""
+    path = os.path.join(PLAYED, "stories.cpp")
+    if not os.path.exists(path):
+        sys.exit("%s is not there: run the command game first" % path)
+    match = re.search(r"::storyAtGoal%d\(\) \{\n(.*?)\n\}" % goal, open(path, encoding="utf-8").read(), re.DOTALL)
+    if not match:
+        sys.exit("%s: there is no goal %d" % (path, goal))
+    variables = re.findall(r"_state\.([\w\[\]]+) = (\d+);", match.group(1))
+    return [(name, int(value)) for name, value in variables], re.findall(r"addItem\((\w+)\);", match.group(1))
+
+
+def visit_room(folder, out, code, words, story, goal=None):
     """Do some actions in a room, or all of them, and write what the original does."""
     program = lift.load_program(folder)
     texts, game = program.text_records, Game(program, folder)
@@ -1354,6 +1773,11 @@ def visit_room(folder, out, code, words, story):
         sys.exit("room %d: there is nothing to do there" % room)
     if not chosen:
         sys.exit("room %d has no action like this. It has:\n    %s" % (room, "\n    ".join(names.values())))
+    items = None
+    if goal:
+        first, item_names = read_story(goal)
+        known = {tables.identifier(files.item_name(texts, room, item)): item for item in range(1, 32)}
+        story, items = first + story, [known[name] for name in item_names if name in known]
     try:
         for name, _ in story:
             game.place(name)
@@ -1364,7 +1788,7 @@ def visit_room(folder, out, code, words, story):
     if room > 601:
         game.set("F00_incid[20]", 2 if room == 608 else 1, 1)
     code = None if inventory else code if code > 999 else code * 10 + 1
-    visitor = Visitor(game, code, story, chosen)
+    visitor = Visitor(game, code, story, items, chosen)
     reason = visitor.visit(start)
     for action, steps in visitor.results:
         out.write("%s: " % names[action])
@@ -1383,14 +1807,17 @@ def main():
     parser.add_argument("command", choices=("room", "game"))
     parser.add_argument("what", nargs="*", help="for room: its number, what the player does (every action when nothing "
                                                 "is said), and the variables of the story, like A01_incid[3]=1")
+    parser.add_argument("--after", type=int, metavar="GOAL",
+                        help="with room: start from the story as it is after a goal, that the command game has written")
     parser.add_argument("--game", default=files.GAME, help="folder of the game")
+    parser.add_argument("--seconds", type=int, default=60, help="with game: how long to look for the short way")
     parser.add_argument("-o", "--output", help="a file for room, a folder for game (played, next to this script)")
     args = parser.parse_args()
     files.check_game(args.game)
     if args.command == "game":
         if args.what:
             parser.error("game takes no words")
-        play_game(args.game, args.output or PLAYED)
+        play_game(args.game, args.output or PLAYED, args.seconds)
         return
     if not args.what or not args.what[0].isdigit():
         parser.error("room takes the number of a room")
@@ -1399,7 +1826,7 @@ def main():
         parser.error("a variable is set like this: A01_incid[3]=1")
     out = open(args.output, "w", encoding="utf-8", newline="\n") if args.output else sys.stdout
     visit_room(args.game, out, int(args.what[0]), " ".join(word for word in args.what[1:] if "=" not in word),
-               [(match.group(1), int(match.group(2))) for match in story])
+               [(match.group(1), int(match.group(2))) for match in story], args.after)
 
 
 if __name__ == "__main__":
