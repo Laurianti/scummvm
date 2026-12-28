@@ -38,7 +38,7 @@ from machine import MachineError, signed
 
 
 TOKEN_RE = re.compile(r'''(?P<space>\s+|//[^\n]*|/\*(?:[^*]|\*(?!/))*\*/)|(?P<string>L?"(?:[^"\\]|\\.)*")
-    |(?P<name>\?[\w@]+|[A-Za-z_]\w*(?:@\d+)?)|(?P<number>0x[0-9A-Fa-f]+|\d+\.\d+(?:e[-+]?\d+)?f?|\d+)
+    |(?P<name>\?[\w@]+|[A-Za-z_]\w*(?:@\d+)?)|(?P<number>0x[0-9A-Fa-f]+|\d+(?:\.\d+)?(?:e[-+]?\d+)?f?)
     |(?P<sign>->|\+\+|--|<<=|>>=|<<|>>|<=|>=|==|!=|&&|\|\||[-+*/%&|^]=|[-+*/%&|^~!<>=?:;,.(){}\[\]])''', re.VERBOSE)
 METHOD_RE = re.compile(r"^(\w+(?: \*)?) NextBigThingEngine::(\w+)\((.*)\) \{$")
 ADDRESS_RE = re.compile(r"^// ([0-9A-F]{6}) in the original")

@@ -534,6 +534,17 @@ FOLDING = {'+': lambda a, b: a + b, '-': lambda a, b: a - b, '*': lambda a, b: a
            '<<': lambda a, b: a << (b & 31), '>>': lambda a, b: a >> (b & 31)}
 
 
+def float_text(value, single):
+    """The shortest way to write a number with a point: 0.34f for 0.340000004, that is the nearest single one."""
+    nearest = struct.unpack('<f', struct.pack('<f', value))[0] if abs(value) < 1e38 else None
+    if value != nearest:
+        return repr(value)
+    text = next(text for text in ('%.*g' % (digits, value) for digits in range(1, 10))
+                if struct.unpack('<f', struct.pack('<f', float(text)))[0] == value)
+    # repr() writes 100.0 and not 1e+02. A double that the source had as a single one keeps its f
+    return repr(float(text)) + ('f' if single or float(text) != value else '')
+
+
 def binary(operator, left, right, precedence):
     """The expression of a binary operation, computed or simplified when its sides are numbers."""
     # the sign of x is 0 or -1: (x ^ sign) - sign is how the compiler writes its absolute value
@@ -1421,10 +1432,8 @@ class BlockLifter:
             return Expression(program.imports[address].name)
         if program.rdata_range[0] <= address < program.rdata_range[1]:
             if is_float or size == 8:
-                text = '%.9g' % program.executable.read_value('<d' if size == 8 else '<f', address)
-                if '.' not in text and 'e' not in text:
-                    text += '.0'
-                return Expression(text + ('' if size == 8 else 'f'))
+                value = program.executable.read_value('<d' if size == 8 else '<f', address)
+                return Expression(float_text(value, size == 4))
             return constant(program.executable.read_value({1: '<B', 2: '<H'}.get(size, '<I'), address))
         name = program.global_name(address)
         index = bisect.bisect_right(program.described_addresses, address) - 1
