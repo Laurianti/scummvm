@@ -59,6 +59,18 @@ State = collections.namedtuple("State", "memory registers floats playing archive
                                         "loaded video")
 
 
+class Event(tuple):
+    """Something that the game has done, (kind, text), and the turn when it did it."""
+
+    turn = 0
+
+
+def by_turn(events):
+    """The order in which some events are compared: the sounds that start with a frame of an animation come after it in
+    the original, and before it in the scene files, but in the same turn."""
+    return sorted(range(len(events)), key=lambda number: (events[number].turn, events[number][0] != "animation"))
+
+
 class Game(play.Game):
     """The game of play.py, that can quickly go back to where it was a moment ago."""
 
@@ -76,6 +88,15 @@ class Game(play.Game):
         self.heap += 0x2000
         self.first_free = self.heap     # before this there are the variables of the libraries
         self.changing = self.CHANGING + [(self.HEAP, self.first_free)]
+
+    # What the two runs have done is compared one thing after the other: here every frame is on its own.
+    def note(self, kind, text):
+        event = Event((kind, text))
+        event.turn = self.frames
+        self.diary.append(event)
+
+    def show_frame(self, chunk, frame):
+        self.note("animation", "animate(%d, %d, %d);" % (chunk, frame, frame))
 
     def note_line(self, call, room, group, index):
         words = super().note_line(call, room, group, index)
@@ -141,8 +162,8 @@ class ChapterPlayer(play.Explorer):
 
     def results_of(self, step):
         """What has come out of a step: what the game has done, then the changes of the story."""
-        return [text for _, text in step.events] + ["_state.%s = %d;" % (self.game.story_name(place), value)
-                                                    for place, _, value in step.changes]
+        return [step.events[number][1] for number in by_turn(step.events)] + [
+            "_state.%s = %d;" % (self.game.story_name(place), value) for place, _, value in step.changes]
 
     def check_steps(self):
         """Compare what has happened since the last time with what had happened in the other run."""
@@ -319,9 +340,13 @@ class Comparison:
     def find_difference(self, address, after, said, first, result):
         """What the game has done or left that is not like after the original, or None."""
         game, engine = self.game, self.game.names["engine"]
-        number, one, other = first_difference([text for _, text in said], [text for _, text in game.diary[first:]])
+        events = game.diary[first:]
+        order = by_turn(events)
+        number, one, other = first_difference([said[index][1] for index in by_turn(said)],
+                                              [events[index][1] for index in order])
         if number is not None:
-            return "%s: %s\n        the original: %s" % (self.line_at(first + number), other, one)
+            place = order[number] if number < len(order) else len(order)
+            return "%s: %s\n        the original: %s" % (self.line_at(first + place), other, one)
         for (start, stop), (_, data) in zip(game.changing, after.memory):
             now = game.memory[start - game.BASE:stop - game.BASE]
             for place, (one, other) in enumerate(zip(data, now), start) if now != data else ():

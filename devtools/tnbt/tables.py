@@ -1472,6 +1472,63 @@ def fold_movies(lines, silent):
     return result
 
 
+def read_loop(lines, index):
+    """The loop where the player shows some frames of an animation, that starts with its first frame.
+
+    Return how many lines it takes and the same as calls of animate(), or None. What the loop does at one of the frames
+    goes between two calls: animate(12, 1, 6); the sound; animate(12, 7, 18);
+    """
+    depth, text = lines[index]
+    start = re.fullmatch(r"(\S+)\.SetFrame\((\d+)\);", text)
+    end = next((number for number in range(index + 1, len(lines)) if lines[number][0] == depth
+                and lines[number][1].startswith("} while (")), 0)
+    if not start or not end or lines[index + 1] != (depth, "do {"):
+        return None
+    name, body = start.group(1), lines[index + 2:end]
+    until = re.fullmatch(r"\} while \(\(int16\)%s\.iFotogramaActual ([<>]) (\d+)\);" % re.escape(name), lines[end][1])
+    timer = re.fullmatch(r"if \((sceneTimers\[\d\]|playerTimer) == 2\) \{", body[0][1])
+    if not until or not timer:
+        return None
+    step, last = 1 if until.group(1) == "<" else -1, int(until.group(2))
+    head = ["%s.SetFrame((int16)%s.iFotogramaActual %s 1);" % (name, name, "+" if step > 0 else "-"),
+            "drawPlayerAnimation(&%s);" % name]
+    tail = [(depth + 2, timer.group(1) + " = 1;"), (depth + 1, "}"), (depth + 1, "sceneAnimate();"),
+            (depth + 1, "sceneDraw(0, 0);"), (depth + 1, "updateScreen();")]
+    if body[1:3] != [(depth + 2, one) for one in head] or body[-5:] != tail:
+        return None
+    # What happens at some frames: {frame: lines}.
+    moments, frame = collections.defaultdict(list), None
+    for level, text in body[3:-5]:
+        at = re.fullmatch(r"(?:\} else )?if \(\(int16\)%s\.iFotogramaActual == (\d+)\) \{" % re.escape(name), text)
+        if level == depth + 2 and (at or frame is not None and text == "}"):
+            frame = int(at.group(1)) if at else None
+        elif level > depth + 2 and frame is not None and name + "." not in text and not re.match(
+                r"(break|return|continue)\b", text):
+            moments[frame].append((level - 3, text))
+        else:
+            return None
+    frame, chunk = int(start.group(2)) + step, re.sub(r"^animation(\d+)$", r"\1", name)
+    # Before the first frame the loop can wait for a turn: what happens there has no place of its own.
+    if (last - frame) * step < 0 or any((one - frame) * step < 1 or (last - one) * step < 0 for one in moments):
+        return None
+    result = []
+    for moment in sorted(moments, reverse=step < 0):
+        result.append((depth, "animate(%s, %d, %d);" % (chunk, frame, moment - step)))
+        result += moments[moment]
+        frame = moment
+    return end + 1 - index, result + [(depth, "animate(%s, %d, %d);" % (chunk, frame, last))]
+
+
+def fold_animations(lines):
+    """Write as animate(12, 1, 18) the loops where the player shows some frames of an animation: 12 is its chunk."""
+    result, index = [], 0
+    while index < len(lines):
+        size, calls = read_loop(lines, index) or (1, [lines[index]])
+        result += calls
+        index += size
+    return result
+
+
 def drop_unused(lines):
     """Take out of the declarations of a function the variables that its translation does not use any more."""
     used = collections.Counter(name for _, text in lines for name in re.findall(r"\blocal_[0-9A-F]+\b", text))
@@ -1497,7 +1554,7 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
     the function. The other rules only shorten or name: nextFrame, goToRoom, walkTo, wait, the
     items, the sounds, the random numbers, the saved variables, and the names given to the
     functions of the scene. Then come the habits of the original that take many lines: nextLine,
-    playMovie. Everything else stays as lift.py wrote it.
+    playMovie, animate. Everything else stays as lift.py wrote it.
     """
     names = names or {}
     sounds = sounds or {}
@@ -1584,7 +1641,7 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         code_part = STEP.sub(lambda found: "playStep(%s%s);" % (
             found.group(2), "" if found.group(1) == UNDER_THE_PLAYER else ", " + found.group(1)), code_part)
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
-    return drop_unused(fold_movies(fold_next_lines(lines, counters), silent))
+    return drop_unused(fold_animations(fold_movies(fold_next_lines(lines, counters), silent)))
 
 
 def camel(words):

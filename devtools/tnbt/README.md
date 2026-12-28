@@ -195,6 +195,7 @@ Everything else is left as `lift.py` wrote it.
 | `SND_Reproducir(2, -1, 45, 1, 0, 0.3f, ...);`                       | `playSound(45, 0.3f);`, with the name of the sound as a comment |
 | `SND_ReproducirPasoAni(..., 0, 0.3f, 0.0f);`                        | `playStep(0.3f);`             |
 | `if (A01_incid[6] < 2)` a line and `A01_incid[6]++`, or else one of these lines by chance | `say(2, nextLine(_state.A01_incid[6], 2));` |
+| `animation12.SetFrame(0);`, then a loop that shows one more frame every time that a timer ends, until 18 | `animate(12, 1, 18);` |
 | `videos.openVideo(videoSlot, "DATAV\\VA02.000")`, with what plays it and closes it | `playMovie("VA02.000");` |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                      | `_state.A01_incid[6]`         |
@@ -218,6 +219,10 @@ Everything else is left as `lift.py` wrote it.
   sounds that keep a channel are left as they are.
 - `nextLine(flag, 2)` gives 0 and 1, once each, and then one of them by chance.
   `nextLine(flag, 2, 3)` does the same with 3 and 4.
+- `animate(12, 1, 18)` shows the frames from 1 to 18 of `animation12`, one every 80 ms, in the place
+  of the player. What starts with a frame comes just before it: in `animate(12, 1, 8);`
+  `playSound(45, 0.3f);` `animate(12, 9, 18);` the sound starts with frame 9. A loop that does
+  anything else is left as it is.
 - `playMovie("VA02.000", &playVideoVA02Helper1)` calls that function at every frame of the video.
 - The names of the items are the ones of `tables/items.txt`, and the saved variables are the
   fields of `tables/state.cpp`.
@@ -230,7 +235,8 @@ In the Runaway 3 code the closest calls are:
 | `say(2, nextLine(flag, 2))`                | `repeatLine(flag, row, count)`                            |
 | `goToRoom(kRoom102, 1)`                    | `enter(room, position, facing)`                           |
 | `walkTo(630, 890, 3)`                      | `walkTo(x, y, facing)`                                    |
-| `playSound(45, 0.3f)`, `playStep(0.3f)`    | `playEffect(sample)`, `playFootstep()`                    |
+| `animate(12, 1, 18)`                       | `animate(chunk, first, last)`                             |
+| `playSound`, `playStep` between two of them | `playEffect(sample)`, `playFootstep()` in `animationSound(chunk, frame, reverse)` |
 | `playMovie("VA02.000")`                    | `playMovie("DATAVB06.000")`                               |
 | `takeItem(kKey, 4, 0)`, `showItem(kKey, 4, 0)` | `take(item, speech)`, `showItem(item, speech)`        |
 | `removeItem(kKey)`                         | `removeItem(item)`                                        |
@@ -352,6 +358,11 @@ It takes a few seconds, and the answer is written like the scene files. An inven
 use KEY with DOOR: function 401500
     // 1, with A01_incid[4] = 0
     walkTo(630, 890, 3); // at DOOR
+    startPlayerAnimation();
+    animate(12, 1, 8);
+    playSound(45, 0.3f); // A01_Key.wav
+    animate(12, 9, 18);
+    endPlayerAnimation(1);
     say(12, 0); // 3: "It fits."
     removeItem(kKey);
     changeZone(4, 0);
@@ -386,7 +397,7 @@ end, and writes in `played`:
 
 - How things look and how long they take. There are no pictures, and every timer is always due:
   what happens has the order of the original, not its times.
-- Which frames the animations show: see `tables/frames.txt`.
+- How the other characters move meanwhile: that is what `states.py` is for.
 - Everything that chance can bring: the random numbers are always the same ones.
 - How to solve three puzzles where one has to see or to hear something: the exam of room 302, the
   sarcophagi of room 304 and the dance of room 508. There `play.py` reads the answer from the
@@ -458,17 +469,17 @@ scene_A01.cpp:140 lookLamp101
 ### How it compares
 
 1. It plays the chapters as `play.py` does. When the game calls a function the original runs, then
-   everything goes back to where it was and the one of the scene file runs. They must say and do the
-   same things in the same order, leave the same memory, last as many turns of the game and ask for
-   as many random numbers.
+   everything goes back to where it was and the one of the scene file runs. They must say, show and
+   do the same things in the same order, leave the same memory, last as many turns of the game and
+   ask for as many random numbers.
 2. It runs every function by itself too, with other values in the variables that it looks at, until
    nothing new comes out.
 3. It plays the chapters once more with the functions of the scene files in the place of the original
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3230 of the 3249 functions of the scenes do what the original does, and
-none does something else. The 19 left do not run here: `-v` tells why. 33,107 of the 35,105
-statements have run, and the 4,502 actions of the third step have the same results.
+none does something else. The 19 left do not run here: `-v` tells why. 32,751 of the 34,748
+statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see
 

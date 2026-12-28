@@ -95,7 +95,8 @@ class Game(Machine):
                             if STORY_RE.fullmatch(name))
         self.story_starts = [address for address, _, _ in self.story]
         self.watched = frozenset(address + offset for address, size, _ in self.story for offset in range(size))
-        self.archives = {}               # {address of a ResourceFile: name of the archive}
+        self.archives = {}               # {address of a ResourceFile: name of the archive; of an animation: its chunk}
+        self.shown = None                # the animation that the diary ends with: see show_frame()
         self.records = {}                # {id of a text: its place in the memory of the texts}
         self.areas, self.sounds, self.chunks = {}, {}, {}        # what has been read from the disk
         self.loaded = None               # the room that is in memory
@@ -279,7 +280,29 @@ class Game(Machine):
         return tables.identifier(files.item_name(self.program.text_records, self.room(), number))
 
     def note(self, kind, text):
-        self.diary.append((kind, text))
+        """Write something in the diary. What starts with a frame of an animation goes before it."""
+        event, chunk, first, last, turn = self.shown or (None,) * 5
+        if event and turn == self.frames and self.diary[-1:] == [event]:
+            self.diary.pop()
+            if first != last:
+                before = last - (1 if last > first else -1)
+                self.diary.append(("animation", "animate(%d, %d, %d);" % (chunk, first, before)))
+            self.diary.append((kind, text))
+            self.show_frame(chunk, last)
+        else:
+            self.diary.append((kind, text))
+
+    def show_frame(self, chunk, frame):
+        """An animation takes the place of the player: animate(8, 1, 12); tells its chunk and its frames."""
+        event, before, first, last, _ = self.shown or (None,) * 5
+        if event and before == chunk and self.diary[-1:] == [event] and (
+                abs(frame - last) < 2 and (first == last or (frame - last) * (last - first) >= 0)):
+            self.diary.pop()
+        else:
+            first = frame
+        event = "animation", "animate(%d, %d, %d);" % (chunk, first, frame)
+        self.shown = event, chunk, first, frame, self.frames
+        self.diary.append(event)
 
     def note_line(self, call, room, group, index):
         """Write down a line of text: say(2, 0); // 4: "What a strange lamp.", where 4 is who says it."""
@@ -326,6 +349,7 @@ class Game(Machine):
         self.write(animation + 4, 1, 1)
         self.write(animation + 0x18, self.chunks[name, chunk], 2)
         self.write(animation + 0x1A, 0xFFFF, 2)
+        self.archives[animation] = chunk
         return 0
 
     def on_readRoom(self):
@@ -473,7 +497,10 @@ class Game(Machine):
         self.note("gesture", "endPlayerAnimation(%d);" % self.argument(0, 1))
 
     def on_drawPlayerAnimation(self):
-        self.write(self.argument(0) + 0x2C, 0, 1)
+        animation = self.argument(0)
+        self.write(animation + 0x2C, 0, 1)
+        if animation in self.archives:
+            self.show_frame(self.archives[animation], signed(self.read(animation + 0x2E, 2), 2))
         return 0
 
     def on_loadPlayerSprites(self):

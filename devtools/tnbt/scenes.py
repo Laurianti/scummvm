@@ -492,7 +492,19 @@ SHORT_CALLS = {
             playVideo(videoSlot, FOLLOWER, 1, 0);
             videos.closeVideo(videoSlot);
         }
-        videoPlaying = 0;"""}
+        videoPlaying = 0;""",
+    "animate": """
+        ANIMATION.SetFrame(BEFORE);
+        do {
+            if (TIMER == 2) {
+                ANIMATION.SetFrame((int16)ANIMATION.iFotogramaActual + STEP);
+                drawPlayerAnimation(&ANIMATION);
+                TIMER = 1;
+            }
+            sceneAnimate();
+            sceneDraw(0, 0);
+            updateScreen();
+        } while ((int16)ANIMATION.iFotogramaActual != LAST);"""}
 
 
 def replace_names(node, values):
@@ -641,9 +653,15 @@ class Writer:
             values = {"NUMBER": nodes[0], "SIDE": nodes[1], "VOLUME": (nodes[2:] or [("number", "1.0f")])[0]}
         elif name == "playStep":
             values = {"SIDE": nodes[0], "GROUND": (nodes[1:] or [parse(tables.UNDER_THE_PLAYER).expression()])[0]}
-        else:
+        elif name == "playMovie":
             values = {"FILE": ("string", '"DATAV\\\\%s' % nodes[0][1][1:]),
                       "FOLLOWER": (nodes[1:] or [("number", "0")])[0]}
+        else:
+            first, last = self.constant(nodes[1]), self.constant(nodes[2])
+            step = 1 if first <= last else -1
+            values = {"ANIMATION": ("name", "animation" + nodes[0][1]) if nodes[0][0] == "number" else nodes[0],
+                      "BEFORE": ("number", str(first - step)), "STEP": ("number", str(step)), "LAST": nodes[2],
+                      "TIMER": self.scenes.timers.get(self.method.address, ("name", "playerTimer"))}
         line = self.line
         for _, _, statement in replace_names(parse(SHORT_CALLS[name]).body(), values):
             self.statement(line, statement, False)
@@ -1197,6 +1215,7 @@ class Scenes:
                     self.helpers[method.name] = method
         # The drafts tell the room of each function, and which animation is behind the name "animation12".
         self.rooms, self.objects, self.groups, self.last_lines = {}, {}, [], set()
+        self.timers = {}            # {function: the timer that its animations of the player wait for}
         for scene in tables.name_methods(tables.read_drafts(drafts), drafts).values():
             scene.objects.number = len(self.groups)
             scene.objects.addresses = {name: int(address[2:], 16) for address, name in scene.objects.names.items()}
@@ -1205,6 +1224,9 @@ class Scenes:
                 address = int(function.address, 16)
                 self.named.setdefault(function.method, address)
                 self.rooms[address], self.objects[address] = function.room, scene.objects
+                found = re.search(r"if \((sceneTimers)\[(\d)\] == 2\)", "\n".join(text for _, text in function.body))
+                if found:
+                    self.timers[address] = "index", ("name", found.group(1)), ("number", found.group(2))
                 for index, (_, text) in enumerate(function.body):
                     if text == tables.WAIT_PLAYER_LINE and tables.ends_function(function.body, index):
                         self.last_lines.add((address, function.body[index - 1][1]))
