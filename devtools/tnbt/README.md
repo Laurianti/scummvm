@@ -29,7 +29,7 @@ python states.py                  how the characters move, in played/states.cpp
 python compare.py                 runs the scene files and the original side by side
 ```
 
-`play.py` and `compare.py` take a minute each, the others a few seconds. You need:
+`play.py` and `compare.py` take a minute or two each, the others a few seconds. You need:
 
 - the game without copy protection, which is the GOG release: the program of the Steam release
   is encrypted;
@@ -498,12 +498,12 @@ scene_A01.cpp:140 lookLamp101
    do the same things in the same order, leave the same memory, last as many turns of the game and
    ask for as many random numbers.
 2. It runs every function by itself too, with other values in the variables that it looks at, until
-   nothing new comes out.
+   no new piece of it runs, nor of the original.
 3. It plays the chapters once more with the functions of the scene files in the place of the original
    ones: every action must give the same result.
 
-As `tables.py` writes them, 3230 of the 3249 functions of the scenes do what the original does, and
-none does something else. The 19 left do not run here: `-v` tells why. 31,920 of the 33,829
+As `tables.py` writes them, 3232 of the 3249 functions of the scenes do what the original does, and
+none does something else. The 17 left do not run here: `-v` tells why. 31,988 of the 33,829
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see
@@ -511,6 +511,7 @@ statements have run, and the 4,509 actions of the third step have the same resul
 - The statements that do not run: a function tells how many they are when you ask for it by name.
 - What is not played: a call that only loads or draws something can be missing. The timers are always
   due, so a timer that starts with another number makes no difference.
+- A `say` in the place of a `startLine`: where the original only starts a line, both are the same.
 - The engine of the original, in `out/before_scenes.cpp`: only the scenes are compared.
 
 ## Mistakes of the original

@@ -209,7 +209,7 @@ class Comparison:
 
     TIMES = 15              # how many times a function is compared while the game goes on
     IDLE, MOST = 8, 500     # by itself: how many tries where nothing new runs, and how many in all
-    PATIENCE = 6            # how many times more tries when some statements have not run yet
+    PATIENCE, CARE = 6, 3   # how many times more tries while a statement, or some code of the original, has not run
 
     def __init__(self, player, scenes, addresses):
         self.player, self.game, self.scenes, self.program = player, player.game, scenes, player.game.program
@@ -388,13 +388,27 @@ class Comparison:
                 if address not in self.different:
                     self.try_values(address, start)
 
+    def ways_through(self, address):
+        """Where the code of the original goes on after each of the jumps that look at something."""
+        ways = set()
+        for one in self.program.addresses_between(address, self.program.next_function(address)):
+            mnemonic, operands = self.program.instructions[one]
+            if mnemonic[0] == "j" and mnemonic != "jmp":
+                ways |= {int(operands, 16), self.program.next_address(one)}
+        return ways
+
     def try_values(self, address, start):
-        """Compare a function again and again, with other values in the variables that it looks at."""
+        """Compare a function again and again, with other values in the variables that it looks at.
+
+        It goes on while some statements, or some code of the original, run for the first time.
+        """
         game, function, method = self.game, self.functions[address], self.scenes.methods[address]
-        reached = self.scenes.reached[method.file]
+        reached, ways = self.scenes.reached[method.file], self.ways_through(address)
+        for way in ways:
+            game.blocks.pop(way, None)          # the machine puts them there again when they run
         dice, idle, enough = random.Random(address), 0, self.IDLE
         for number in range(self.MOST):
-            before = len(reached)
+            before = len(reached), len(ways - game.blocks.keys())
             self.push_arguments(method, dice)
             self.player.turns, self.player.limit = 0, game.frames + 2000
             try:
@@ -408,8 +422,9 @@ class Comparison:
                 self.reasons[address] = str(error)
                 idle += enough // 4         # the next tries will likely stop too
             game.put_back(start)
-            idle = 0 if len(reached) > before else idle + 1
-            enough = self.IDLE if function.lines <= reached else self.IDLE * self.PATIENCE
+            missing = ways - game.blocks.keys()
+            idle = 0 if (len(reached), len(missing)) != before else idle + 1
+            enough = self.IDLE * (self.PATIENCE if function.lines - reached else self.CARE if missing else 1)
             if idle >= enough or address in self.different:
                 break
 
