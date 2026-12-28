@@ -2666,7 +2666,67 @@ def render(function):
     numbers = range(1, function.statement_count + 1)
     function.lost_statements = sum(1 for number in numbers if written_statements[number] == 0)
     function.repeated_statements = sum(1 for number in numbers if written_statements[number] > 1)
-    return fold_copies(STATEMENT_MARK_RE.sub('', CALL_MARK_RE.sub('', text)))
+    return fold_switches(fold_new(fold_copies(STATEMENT_MARK_RE.sub('', CALL_MARK_RE.sub('', text)))))
+
+
+NEW_RE = re.compile(r'\n(\t*)(local_[0-9A-F]+) = operator_new\(\d+\);\n\1if \(\2\) \{\n'
+                    r'\1\t(local_[0-9A-F]+) = \2->(\w+\(.*\));\n\1\} else \{\n\1\t\3 = 0;\n\1\}'
+                    r'((?:\n\1local_[0-9A-F]+ = local_[0-9A-F]+;){0,2})')
+
+
+def fold_new(text):
+    """Write "variable = new Class(...)" for the memory, the constructor and the copies that the compiler made of it."""
+    dropped = []
+
+    def fold(match):
+        indent, memory, result, constructor, copies = match.groups()
+        chain = [memory, result]
+        copies = re.findall(r'(local_[0-9A-F]+) = (local_[0-9A-F]+);', copies)
+        while copies and copies[0][1] == chain[-1]:
+            chain.append(copies.pop(0)[0])
+        # only the last variable may be used by the rest of the function
+        inside = match.group()
+        for name in chain[:-1]:
+            if len(re.findall(r'\b%s\b' % name, text)) != len(re.findall(r'\b%s\b' % name, inside)) + 1:
+                return inside
+        dropped.extend(chain[:-1])
+        rest = ''.join('\n%s%s = %s;' % (indent, target, source) for target, source in copies)
+        return '\n%s%s = new %s;%s' % (indent, chain[-1], constructor, rest)
+
+    result = NEW_RE.sub(fold, text)
+    for name in dropped:
+        result = undeclare(result, name)
+    return result
+
+
+SWITCH_RE = re.compile(r'(\n\t*)(local_[0-9A-F]+) = (.+);\1switch \(\2\) \{')
+
+
+def fold_switches(text):
+    """Write "switch (value)" where the original first copies the value to a variable of its own."""
+    folded = []
+
+    def fold(match):
+        indent, name, value = match.groups()
+        # the declaration, the copy and the switch: nothing else may use the variable
+        if len(re.findall(r'\b%s\b' % name, text)) != 3:
+            return match.group()
+        folded.append(name)
+        return '%sswitch (%s) {' % (indent, value)
+
+    result = SWITCH_RE.sub(fold, text)
+    for name in folded:
+        result = undeclare(result, name)
+    return result
+
+
+def undeclare(text, name):
+    """Take a variable that is not used any more out of the declarations at the start of a draft."""
+    text = re.sub(r'(\n\t\w+ (?:local_[0-9A-F]+, )*)%s, ' % name, r'\1', text, count=1)
+    text = re.sub(r'(\n\t\w+ local_[0-9A-F]+(?:, local_[0-9A-F]+)*), %s;' % name, r'\1;', text, count=1)
+    text = re.sub(r'\n\t\w+ %s;' % name, '', text, count=1)
+    # without declarations the empty line after them goes too
+    return re.sub(r'\{\n\n', '{\n', text, count=1)
 
 
 COPY_RE = re.compile(r'(\t*)(\S+?)(\.|->)m_4 = (.+?)(\.|->)m_4;')
