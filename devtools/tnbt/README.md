@@ -186,7 +186,7 @@ Everything else is left as `lift.py` wrote it.
 |---------------------------------------------------------------------|-------------------------------|
 | `engine.say(101, 2, 0);` then `(*waitPlayerLine)(1, 1, 1, 1);`      | `say(2, 0);`                  |
 | `sub_401A80(101, 3, 0);`, that starts the line of another character, then `(*waitLine)(1, 1, 1, 1, &sub_401AC0);` | `say(3, 0);` |
-| one of the two, then a function of the scene that waits: `sub_401B00(1, 1, 1, 1);`, or `sub_401C00();` in a dialogue | `say(3, 0);` |
+| one of the two, then another function that waits: `sub_401B00(1, 1, 1, 1);`, `sub_401C00();` in a dialogue, `waitItemLine();` for an item | `say(3, 0);` |
 | one of the two, as the last thing the function does                 | `say(3, 0);`                  |
 | one of the two, anywhere else                                       | `startLine(3, 0);`            |
 | `(*sceneAnimate)();` `(*sceneDraw)(0, 1);` `engine.updateScreen();` | `nextFrame();`                |
@@ -213,6 +213,8 @@ Everything else is left as `lift.py` wrote it.
   same `say` stands for the player and for the others; the function that the original passes
   to draw the mouth of the other character is dropped. When somebody else is talking the comment
   tells who: `say(3, 0); // 9: "Good evening."` is a line of speaker 9 of `tables/speakers.txt`.
+- What changes just after a line, in the original, changes while somebody is saying it. In the scene
+  files it is before the line: `_state.A01_incid[4] = 1;` `say(12, 0);`.
 - In a dialogue the original waits with a function of the scene, `waitChoice101`. After the lines it
   also waits for the animations that have just been started, so the scene files still call it after
   the gestures.
@@ -501,7 +503,7 @@ scene_A01.cpp:140 lookLamp101
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3230 of the 3249 functions of the scenes do what the original does, and
-none does something else. The 19 left do not run here: `-v` tells why. 32,018 of the 33,932
+none does something else. The 19 left do not run here: `-v` tells why. 31,920 of the 33,829
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see

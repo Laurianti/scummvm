@@ -1463,7 +1463,7 @@ def room_actions(room, texts):
 
 
 # What waits for the end of a line: of the player, of another character, or of both of them in a dialogue.
-WAITS = {"waitPlayerLine": "player", "waitLine": "other"}
+WAITS = {"waitPlayerLine": "player", "waitItemLine": "player", "waitLine": "other"}
 WAIT = re.compile(r"\(?\*?(?:sub_)?(\w+?)\)?\((?:1, 1, 1, 1(?:, &\w+)?)?\);")
 WALK = re.compile(r"engine\.walkTo\(gameEngine\.Sprite\.camAct\.x, gameEngine\.Sprite\.camAct\.y, "
                   r"(.+), (.+), (.+), 0, 1\);$")
@@ -1475,35 +1475,51 @@ GO = re.compile(r"engine\.goToRoom\((\d+), (.+)\);$")
 SOUND = re.compile(r"SND_Reproducir\(2, -1, (.+), 1, 0, ([^,]+), 0\.0f, 0\.0f, 0\.0f, ([^,]+), \3, 0, 0, 1\);")
 STEP = re.compile(r"SND_ReproducirPasoAni\((.+), 0, ([^,]+), 0\.0f\);")
 UNDER_THE_PLAYER = "mapValue(6, gameEngine.Sprite.camAct.x, gameEngine.Sprite.camAct.y)"
+# A line that starts, before it gets its last name, and a variable of the game that changes.
+START = re.compile(r"start(Line|Other)\(")
+CHANGED = re.compile(r"((?:_state\.)?[A-F]\d\d_[\w\[\]]+|g_[0-9A-F]+)(?:\+\+| = [\w.\[\]]+);(?: // .*)?")
 RANDOM = re.compile(r"randomNumber\(\) % (\d+)")
 NEXT_FRAME = ["(*sceneAnimate)();", "(*sceneDraw)(0, 1);", "engine.updateScreen();"]
 LOOPS = ("while", "for", "do", "switch")
 
 
-def ends_function(body, index):
-    """True when nothing runs after a statement: it is the last one of its block and of the blocks around it."""
-    depth = body[index][0]
-    # A statement inside a loop or a switch can be followed by another turn or another case.
-    level = depth
-    for before in range(index - 1, -1, -1):
-        if body[before][0] < level and body[before][1].endswith("{"):
-            level = body[before][0]
-            if body[before][1].lstrip("} ").startswith(LOOPS):
-                return False
-    position = index + 1
+def next_statement(body, index):
+    """The place of the statement that runs after another one: len(body) at the end, or None when a loop goes on."""
+    depth, position = body[index][0], index + 1
+
+    def opening(level):
+        """Where the block at a depth starts, around the statement."""
+        return next(number for number in range(position - 1, -1, -1)
+                    if body[number][0] == level and body[number][1].endswith("{"))
+
     while position < len(body):
         level, text = body[position]
-        if level >= depth or not text.startswith("}") or text.startswith("} while"):
-            return False
-        position += 1
-        if text == "}":
+        if text == "break;":
+            # Out of the switch: the first block around that is one, or a loop.
+            level -= 1
+            while not body[opening(level)][1].startswith(LOOPS):
+                level -= 1
+            if not body[opening(level)][1].startswith("switch"):
+                return None
+            position = body.index((level, "}"), position) + 1
             depth = level
+        elif text.startswith("}") and level < depth:
+            if text.startswith("} while") or body[opening(level)][1].startswith(("while", "for", "do")):
+                return None
+            # The other branches do not run.
+            position = body.index((level, "}"), position) + 1
+            depth = level
+        elif text.startswith("case ") or text == "default:":
+            position += 1
         else:
-            # An else: skip the other branch, up to the line that closes it.
-            while position < len(body) and body[position][0] > level:
-                position += 1
-            depth = level + 1
-    return True
+            return position
+    return position
+
+
+def ends_function(body, index):
+    """True when nothing runs after a statement."""
+    after = next_statement(body, index)
+    return after == len(body) or after is not None and body[after][1] == "return;"
 
 
 def fold_changes(body):
@@ -1657,45 +1673,104 @@ def read_start(text, speech):
         match.group(2) is None or match.group(2) in speech) else ("", None)
 
 
+def last_lines(lines, end, depth):
+    """The places of the lines of text that start at the end of a block, one for each way through it, or None.
+
+    Some variables can change after a line."""
+    place = end - 1
+    while place >= 0 and lines[place][0] == depth and CHANGED.fullmatch(lines[place][1]):
+        place -= 1
+    if place < 0 or lines[place][0] != depth:
+        return None
+    if START.match(lines[place][1]):
+        return [place]
+    if place != end - 1 or lines[place][1] != "}":
+        return None
+    found, close = [], place
+    while True:
+        head = next(number for number in range(close - 1, -1, -1)
+                    if lines[number][0] == depth and lines[number][1].endswith("{"))
+        branch = last_lines(lines, close, depth + 1)
+        # Without an else there is a way with no line. The rest are loops and switches.
+        if branch is None or close == place and lines[head][1] != "} else {":
+            return None
+        found += branch
+        if lines[head][1].startswith("if ("):
+            return found
+        close = head
+
+
 def fold_waits(lines, waits, last=False):
     """Write as say(3, 0) a line that starts and the statement that waits for its end.
 
-    The last line that a function starts is a say() too: nothing else happens until its end. This, and startLine() for
-    the lines of everybody that nobody waits for, are for the end, when "last" is set.
+    The last line that a function starts is a say() too: nothing else happens until its end. This, startLine() for the
+    lines of everybody that nobody waits for, and the waits after an if, are for the end, when "last" is set.
     """
-    result = []
-    for index, (depth, text) in enumerate(lines):
-        before = re.match(r"start(Line|Other)\(", result[-1][1]) if result else None
+    def waiting(text, start):
+        """Whether a statement waits for the line of somebody."""
         wait = WAIT.fullmatch(text)
-        who = waits.get(wait.group(1)) if wait else None
-        if before and result[-1][0] == depth and who in ("both", {"Line": "player", "Other": "other"}[before.group(1)]):
-            result[-1] = depth, "say" + result[-1][1][before.end() - 1:]
-        else:
-            result.append((depth, text))
-    if last:
-        for index, (depth, text) in enumerate(result):
-            if re.match(r"start(Line|Other)\(", text):
-                name = "say" if ends_function(result, index) else "startLine"
-                result[index] = depth, name + text[text.index("("):]
+        return wait and waits.get(wait.group(1)) in ("both", {"Line": "player", "Other": "other"}[start])
+
+    def changes(place):
+        """Where the changes that come just after a line end."""
+        depth, after = result[place][0], place + 1
+        while last and after < len(result) and result[after][0] == depth and CHANGED.fullmatch(result[after][1]):
+            after += 1
+        return after
+
+    def finish(place, after, name):
+        """Give its name to a line. What changes after a say() goes before it, or it would only change at its end."""
+        depth, text = result[place]
+        after = after if name == "say" else place + 1
+        result[place:after] = result[place + 1:after] + [(depth, name + text[text.index("("):])]
+
+    result = list(lines)
+    for place in range(len(result) - 1, -1, -1):
+        depth, text = result[place]
+        start = START.match(text)
+        if last and not start and text != "}" and place and result[place - 1] == (depth, "}"):
+            before = last_lines(result, place, depth) if WAIT.fullmatch(text) else None
+            if before and all(waiting(text, START.match(result[one][1]).group(1)) and not is_looked_at(result, one)
+                              for one in before):
+                del result[place]
+                for one in before:
+                    finish(one, changes(one), "say")
+        if not start:
+            continue
+        after = changes(place)
+        if after < len(result) and result[after][0] == depth and waiting(result[after][1], start.group(1)) and not (
+                last and is_looked_at(result, place)):
+            del result[after]
+            finish(place, after, "say")
+        elif last:
+            ends = ends_function(result, after - 1) and not is_looked_at(result, place)
+            finish(place, after, "say" if ends else "startLine")
     return result
+
+
+def is_looked_at(lines, place):
+    """Whether what changes just after a line is in the line too: "startLine(3, flag); flag++;"."""
+    text = lines[place][1].split(" // ")[0]
+    for _, after in lines[place + 1:]:
+        match = CHANGED.fullmatch(after)
+        if not match:
+            return False
+        if match.group(1) in text:
+            return True
+    return False
 
 
 def spoken_lines(body, speech):
     """Yield the lines that a draft starts: what starts each one, its room, group and index, what waits for it or ""."""
-    between = re.compile(r"\S+\+\+;|\} else \{|\}|break;|case \d+:|default:")
     waits = dict(WAITS, **speech)
     for index, (_, text) in enumerate(body):
         starter, call = read_start(text, speech)
-        if not call:
-            continue
-        after = index + 1
-        # What becomes nextLine() starts the line in two places, and then waits.
-        while after < len(body) and not call[2].isdigit() and (
-                between.fullmatch(body[after][1]) or (read_start(body[after][1], speech)[1] or [""])[:2] == call[:2]):
-            after += 1
-        wait = WAIT.fullmatch(body[after][1]) if after < len(body) else None
-        waited = wait and waits.get(wait.group(1), "start") != "start"
-        yield starter, call, wait.group() if waited else ""
+        if call:
+            after = next_statement(body, index)
+            while after is not None and after < len(body) and CHANGED.fullmatch(body[after][1]):
+                after = next_statement(body, after)
+            wait = WAIT.fullmatch(body[after][1]) if after is not None and after < len(body) else None
+            yield starter, call, wait.group() if wait and waits.get(wait.group(1), "start") != "start" else ""
 
 
 def fold_movies(lines, silent):

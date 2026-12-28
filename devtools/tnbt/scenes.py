@@ -537,6 +537,7 @@ class Writer:
         self.labels = {}            # {label: (the switch where it is, the number of its group)}
         self.switches = 0
         self.compared = {}          # {place: (size, the numbers that the function compares it with)}
+        self.said = collections.Counter()       # {line of text: how many times the function has it}
         self.frame = {}             # {name of a variable: how far below E it is}
         self.copies = {}            # {name of a variable: (what it is a copy of, how much less than it)}
 
@@ -564,7 +565,7 @@ class Writer:
             for name, place in self.parameters.items():
                 self.add("v_%s = %s" % (name, self.read("E + %d" % place, self.locals[name])[0]))
         try:
-            self.body(statements, True)
+            self.body(statements)
         except NotUnderstood as error:
             raise NotUnderstood("line %d: %s" % (self.line, error))
         source = ["def run(E):"] + self.lines + ["COMPARED = ["]
@@ -595,20 +596,19 @@ class Writer:
     def add(self, text):
         self.lines.append("    " * self.depth + text)
 
-    def body(self, statements, last=False):
-        """Write some statements. "last" tells that the function ends after them."""
+    def body(self, statements):
         before = len(self.lines)
-        for number, (_, line, node) in enumerate(statements, 1):
-            self.statement(line, node, last and number == len(statements))
+        for _, line, node in statements:
+            self.statement(line, node)
         if len(self.lines) == before:
             self.add("pass")
 
-    def inner(self, statements, last=False):
+    def inner(self, statements):
         self.depth += 1
-        self.body(statements, last)
+        self.body(statements)
         self.depth -= 1
 
-    def statement(self, line, node, last):
+    def statement(self, line, node):
         kind, self.line = node[0], line
         if kind == "declare":
             self.declare(node[1], node[2])
@@ -620,16 +620,15 @@ class Writer:
         if kind == "do it" and node[1][0] == "call" and node[1][1][0] == "name" and node[1][1][1] in SHORT_CALLS:
             self.short_call(node[1][1][1], node[1][2])
         elif kind == "do it":
-            self.last = last
             self.do_it(node[1])
         elif kind == "block":
-            self.body(node[1], last)
+            self.body(node[1])
         elif kind == "if":
             self.add("if %s:" % self.test(node[1]))
-            self.inner(node[2], last)
+            self.inner(node[2])
             if node[3]:
                 self.add("else:")
-                self.inner(node[3], last)
+                self.inner(node[3])
         elif kind == "return":
             self.add("return %s" % self.value(node[1])[0] if node[1] else "return")
         elif kind == "while":
@@ -671,7 +670,7 @@ class Writer:
                       "TIMER": self.scenes.timers.get(self.method.address, ("name", "playerTimer"))}
         line = self.line
         for _, _, statement in replace_names(parse(SHORT_CALLS[name]).body(), values):
-            self.statement(line, statement, False)
+            self.statement(line, statement)
 
     def declare(self, type_name, names):
         for name, value, count, pointer in names:
@@ -1127,20 +1126,24 @@ class Writer:
     # ----- the calls that the scene files write in a shorter way: see README.md
 
     def line_of(self, nodes):
-        """The room, the group and the index of a line of text."""
-        numbers = [self.value(node)[0] for node in nodes]
-        return ", ".join(numbers if len(numbers) == 3 else [str(self.room)] + numbers)
+        """The room, the group and the index of a line of text, after what tells it apart from the others.
 
-    def place_of(self, nodes, last):
-        """What tells apart the lines of a function: which of the three numbers are written there, if it is the last."""
+        That is which of the three numbers are written there, and how many lines like it the function has before: the
+        same one, or any of its group when the function computes the index."""
+        nodes = nodes if len(nodes) == 3 else [("number", str(self.room))] + nodes
         written = [node[0] == "number" for node in nodes]
-        return "(%d, %s, %s)" % (self.method.address, written if len(nodes) == 3 else [True] + written, last)
+        like = tuple(node if fixed else None for node, fixed in zip(nodes, written))
+        before = self.said[like]
+        # The original has two lines in the place of one with nextLine().
+        self.said[like] += 2 if nodes[2][:2] == ("call", ("name", "nextLine")) else 1
+        return "(%d, %s, %d), %s" % (
+            self.method.address, written, before, ", ".join(self.value(node)[0] for node in nodes))
 
     def call_say(self, nodes):
-        return "SAY(%s, %s)" % (self.place_of(nodes, self.last), self.line_of(nodes))
+        return "SAY(%s)" % self.line_of(nodes)
 
     def call_startLine(self, nodes):
-        return "START_LINE(%s, %s)" % (self.place_of(nodes, True), self.line_of(nodes))
+        return "START_LINE(%s)" % self.line_of(nodes)
 
     def call_nextLine(self, nodes):
         """nextLine(flag, 3, 1): the lines from 1 to 3 in their order, once each, and then any of them."""
@@ -1343,19 +1346,19 @@ class Scenes:
 
         For a line that comes from somewhere else it is how that character talks in the room.
         """
-        address, written, last = place
+        address, written, before = place
         usual = self.voices.get((self.rooms.get(address), self.speaker(*line)))
         usual = [way for way, _ in usual.most_common()] if usual else []
         found = []
         for starter, numbers, wait in self.ways.get(address, ()):
             if all(number == str(one) or not number.isdigit() for number, one in zip(numbers, line)):
                 fixed = [number.isdigit() for number in numbers]
-                # Often the original does not wait for the last line.
-                found.append((fixed == written, sum(fixed), bool(usual) and starter == usual[0][0], bool(wait) != last,
-                              starter, wait))
+                found.append(((fixed == written, sum(fixed), bool(usual) and starter == usual[0][0]), (starter, wait)))
         if found:
-            return max(found)[4:]
-        return next((way for way in usual if way[1]), usual[0] if usual else None)
+            best = max(fit for fit, _ in found)
+            ways = [way for fit, way in found if fit == best]
+            return ways[min(before, len(ways) - 1)]
+        return usual[0] if usual else None
 
     def text(self, literal):
         """Put a string in memory, always in the same place. Return its address."""
@@ -1424,14 +1427,17 @@ class Scenes:
                 call(int(starter, 16), *line)
             else:
                 call(functions["startOtherLine" if starter is None else "say"], *line, this=engine)
-            return wait or ("" if place[2] else "(*waitPlayerLine)" if own else "(*waitLine)")
+            return wait
 
         def say(place, *line):
+            """Say a line and wait for it as the original does. Where it does not wait, the scene file can."""
             wait = start_line(place, *line)
             if wait.startswith("(*"):
                 call_pointer(wait[2:wait.index(")")], 1, 1, 1, 1, 0)
-            elif wait:
+            elif wait.startswith("sub_"):
                 call(int(wait[4:10], 16), *[1] * wait.count("1, 1, 1, 1") * 4)
+            elif wait:
+                call(functions[wait[:-3]])
 
         def next_frame():
             call_pointer("sceneAnimate")
