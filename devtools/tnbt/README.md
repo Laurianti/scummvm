@@ -13,7 +13,7 @@ changed still does what the original does.
 | `tables.py` | the drafts and the data files | one C++ file for each room, and 30 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
-| `states.py` | the scene files and the program | how everything that moves in the rooms moves, as tables |
+| `animations.py` | the scene files and the program | where the animations of each room are drawn and how they move, as tables |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
 They only work with The Next BIG Thing.
@@ -25,7 +25,7 @@ python lift.py scene all          the drafts of the 49 rooms and of the 6 chapte
 python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
 python play.py game               plays the original from the start to the credits, in played/
-python states.py                  how the characters move, in played/states.cpp
+python animations.py              the layers of the rooms and how they move, in played/animations/
 python compare.py                 runs the scene files and the original side by side
 ```
 
@@ -50,7 +50,8 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 |------------------------------------------------|---------------------------------------------------|
 | write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
 | change a function, and be sure that it still works | `python compare.py useLamp101`: runs it and the original, and tells the first thing that is different |
-| make the characters move                       | `played/states.cpp`: for each state of a character its frames, its sounds and the state that comes after |
+| draw the animations of a room                  | `played/animations/scene_A01.cpp`: which ones are behind the player, in front or in the place of the player, and what fades |
+| make the characters move                       | the same file: for each state of a character its frames, its sounds and the state that comes after |
 | know what the original does for an action      | `python play.py room 101 look trunk`: lines, walks, items, sounds, changes, one after the other |
 | see whether the game can be completed          | `played/walkthrough.txt`: the actions from the start to the credits, tried on the code of the original |
 | start from any point of the game               | `played/stories.cpp`: for each goal, a function that sets the variables, the items and the room |
@@ -461,26 +462,72 @@ end, and writes in `played`:
 
 - How things look and how long they take. There are no pictures, and every timer is always due:
   what happens has the order of the original, not its times.
-- How the other characters move meanwhile: that is what `states.py` is for.
+- How the other characters move meanwhile: that is what `animations.py` is for.
 - Everything that chance can bring: the random numbers are always the same ones.
 - How to solve three puzzles where one has to see or to hear something: the exam of room 302, the
   sarcophagi of room 304 and the dance of room 508. There `play.py` reads the answer from the
   variables, and the walkthrough only says that the right object changes every time.
 
-## states.py
+## animations.py
 
 ```
-python states.py                   all the rooms, in played/states.cpp
-python states.py 101 104           some rooms, on the screen
+python animations.py               all the rooms: played/animations/scene_A01.cpp...
+python animations.py 101 104       some rooms, on the screen
 ```
+
+It plays the game as `play.py` does, notes where the original draws each animation, then looks at how
+each one moves. There is a file for each room, with the name of its scene file.
+
+### Where they are drawn
+
+First comes a table of all the animations that the room loads, from the back to the front, as the
+`SceneLayerSpec` of the Hollywood Monsters code. An invented example:
+
+```cpp
+// The player is over layer 1 when y < 850, else layer 2.
+// The masks that hide a part of the player: chunk 4 always, chunk 5 when zone == 3.
+// Layers that fade: 1, in useLamp101.
+
+static const SceneLayerSpec kLayers101[] = {
+	{kSceneAnimationBehindActors,      9,   2, nullptr, 0, true,   0}, // 0: animation9, layer 0, painted; frame 0 when !kTookKey101, 1 when kTookKey101
+	{kSceneAnimationBehindActors,      7,  37, nullptr, 0, true,   0}, // 1: A01_FireAnim, layer 1; addLoop(1, 80, 37)
+	{kSceneAnimationScenePlaced,       6,  40, nullptr, 0, true,   0}, // 2: A01_LampAnim, layer 2, in front of the player when y < 850; kLampStates101
+	{kSceneAnimationActorReplacement, 12,  18, nullptr, 0, false,  0}  // 3: animation12; useKeyWithDoor101
+};
+```
+
+- A row has the chunk of the animation, how many frames it has, whether one can see it, and with which
+  frame, the first time that the player can act in the room. The comment has the number of the row, the
+  name of the animation in the scene file, and the layer where the original draws it.
+- The original draws the background, layer 0, then up to nine layers one over the other, and the
+  player right after one of them. What is on that layer or before it is behind the player, the rest
+  is in front. In 20 rooms that layer changes, nearly always with the place of the player: what is
+  behind at one place and in front at another is `kSceneAnimationScenePlaced`. `x`, `y` and `zone`
+  are the ones of the player.
+- `kSceneAnimationActorReplacement` is what the original draws in the place of the player.
+- `painted`: the frames that were there before stay under the new one. On layer 0 they become a part
+  of the background.
+- At the end there is how it moves:
+  - a call of `RealtimeAnimationTracks`, with the number of the row, the milliseconds and the frames.
+    The five animations with more than 256 frames do not fit there, and only have the numbers;
+  - the table of its states, that comes below, or `with` when it goes along with that table;
+  - the frame that it shows at each point of the story;
+  - or else the functions that draw it.
+- A mask is a chunk as large as the room, that hides the player where something of the background is
+  in front. The original does not use it for what it draws in the place of the player.
+
+There are 462 animations in these tables. The five that nobody has seen, all of room 508, are named
+in a comment.
+
+### How they move
 
 Nearly everything that moves in a room has a state, a number: in each state its animation goes from
 a frame to another one, and then another state comes. In the scene files this takes two long
-functions, one for the first frame of each state and one that moves the frames on. `states.py`
+functions, one for the first frame of each state and one that moves the frames on. `animations.py`
 runs them and writes what it sees, a line for each state. An invented example:
 
 ```cpp
-// _state.A01_LampAnim: chunk 6 of RESOURCE.A01, 40 frames. The state is in _state.A01_ucLampState:
+// _state.A01_LampAnim. The state is in _state.A01_ucLampState:
 // setLampState101 sets it, advanceLampState101 moves it on every 80 ms.
 static const AnimationState kLampStates101[] = {
 	{  0,   0,  1}, // 0: waits 10 to 42 turns; by chance also 2
@@ -497,7 +544,6 @@ static const AnimationState kLampStates101[] = {
   from` the first of the frames of the mouth.
 - How many turns a state waits, and what comes by chance, is what has been seen in 12 tries: the
   odds are in the function.
-- Before the tables there are the animations of the room that have no state and move by themselves.
 
 The 75 tables, with 659 states, stand for 147 functions, 7,900 lines of the scene files.
 
