@@ -311,11 +311,11 @@ def print_exits(functions, out, game):
 
 def actions_behind(functions):
     """Return {address: [what the player does]}: the actions that end up in a function, also through others."""
-    callers = collections.defaultdict(set)
+    callers = collections.defaultdict(list)
     for function in functions:
-        for _, text in function.body:
-            for address in re.findall(r"\bsub_([0-9A-F]{6})\(", text):
-                callers[address].add(function)
+        for address in {address: None for _, text in function.body
+                        for address in re.findall(r"\bsub_([0-9A-F]{6})\(", text)}:
+            callers[address].append(function)
     found = {}
     for function in functions:
         seen, work, actions = {function.address}, [function], []
