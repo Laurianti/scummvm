@@ -256,3 +256,10 @@ qtable (cyx)
 skycpt (lavosspawn)
 -------
     This tool generates the "SKY.CPT" file.
+
+
+tnbt (Laurianti)
+----
+    Scripts that read the program and the data files of The Next BIG Thing
+    and write, for the hollywood engine, drafts of its functions and tables
+    of what every scene loads, says and changes. See tnbt/README.md.
