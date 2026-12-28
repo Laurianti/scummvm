@@ -163,7 +163,7 @@ def load_rooms(game):
         for _ in range(reader.byte()):
             hotspot, kind, cursor, variant, direction = reader.take("5B")
             points = reader.take("9H")
-            facing = reader.take("4B")[3]
+            facing = reader.take("4B")[1]
             objects.append({"id": hotspot, "kind": kind, "cursor": cursor, "variant": variant, "direction": direction,
                             "walk": (points[0], points[1]), "icon": (points[4], points[5]),
                             "name": (points[6], points[7]), "facing": facing})
