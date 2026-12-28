@@ -2724,7 +2724,7 @@ def render(function):
     function.lost_statements = sum(1 for number in numbers if written_statements[number] == 0)
     function.repeated_statements = sum(1 for number in numbers if written_statements[number] > 1)
     text = fold_switches(fold_new(fold_copies(STATEMENT_MARK_RE.sub('', CALL_MARK_RE.sub('', text)))))
-    return fold_arrays(text, function)
+    return name_fields(fold_arrays(text, function), program)
 
 
 NEW_RE = re.compile(r'\n(\t*)(local_[0-9A-F]+) = operator_new\(\d+\);\n\1if \(\2\) \{\n'
@@ -2936,6 +2936,23 @@ def fold_copies(text):
         elif target != 'esp':
             lines[index - 1:index + 4] = ['%s%s = %s;' % (depth, target if arrow == '.' else '*' + target, source)]
     return '\n'.join(lines)
+
+
+def name_fields(text, program):
+    """Name the fields that a function reaches through a variable that only holds the address of objects of one kind.
+
+    "local_8->m_24" becomes "local_8->a" after "local_8 = &heightPlanes[local_9];"."""
+    types = {name: type_name for name, _, _, type_name in program.described.values() if type_name}
+    for pointer in sorted(set(re.findall(r'\b(local_[0-9A-F]+)->m_', text))):
+        values = [re.fullmatch(r'&([\w.]+)(?:\[(?:(?!\]\.).)*\])?', value)
+                  for value in re.findall(r'\b%s = (.+);' % pointer, text) if value != '0']
+        kinds = {types.get(value.group(1)) if value else None for value in values}
+        if len(kinds) != 1 or None in kinds:
+            continue
+        fields = program.structures[kinds.pop()].fields
+        text = re.sub(r'\b%s->(m_([0-9A-F]+))\b' % pointer, lambda match: '%s->%s' % (
+            pointer, fields.get(int(match.group(2), 16), match.groups())[0]), text)
+    return text
 
 
 # ---------------------------------------------------------------------------------------
