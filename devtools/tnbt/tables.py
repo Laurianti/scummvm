@@ -441,12 +441,70 @@ def print_flags(functions, out, game):
     def order(flag):
         return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", flag)]
 
+    reached = goal_variables(functions)
     for flag in sorted(set(writes) | set(reads), key=order):
-        out.write("%s\n" % flag)
+        out.write("%s%s\n" % (flag, "".join("  goal %d is done if %s" % pair for pair in reached.get(flag, ()))))
         for label in dict.fromkeys(writes[flag]):
             out.write("    changed by %s\n" % label)
         for label in dict.fromkeys(reads[flag]):
             out.write("    read by    %s\n" % label)
+        out.write("\n")
+
+
+def goals(functions):
+    """Return {goal: {1: conditions, 2: conditions}}: when a goal of the summary of the game is to do, and when done."""
+    found = collections.defaultdict(dict)
+    for function in functions:
+        if re.match(r"goalsOfChapter\d$", function.name):
+            for conditions, text in function.statements():
+                match = re.match(r"goals\[(\d+)\] = ([12]);$", text)
+                if match:
+                    found[int(match.group(1))][int(match.group(2))] = (function.name[-1], conditions)
+    return found
+
+
+def goal_variables(functions):
+    """Return {variable: [(goal, condition)]}: the variables that tell that a goal of the summary has been reached."""
+    found = collections.defaultdict(list)
+    for goal, states in sorted(goals(functions).items()):
+        if 2 in states:
+            for condition in states[2][1]:
+                match = re.fullmatch(r"!?(%s)( [=!<>]+ \d+)?" % FLAG.pattern, condition)
+                if match and condition not in states.get(1, ("", ()))[1]:
+                    found[match.group(1)].append((goal, condition))
+    return found
+
+
+def reaches(condition, value):
+    """True when a value of the variable of a condition makes it true."""
+    match = re.fullmatch(r"(!?)[\w\[\]]+(?: (==|!=|<|<=|>|>=) (\d+))?", condition)
+    if not match:
+        return False
+    if not match.group(2):
+        return bool(value) != bool(match.group(1))
+    other = int(match.group(3))
+    return {"==": value == other, "!=": value != other, "<": value < other, "<=": value <= other,
+            ">": value > other, ">=": value >= other}[match.group(2)]
+
+
+def print_goals(functions, out, game):
+    """The goals of the summary that the game shows to the player: when each one is found and when it is reached.
+
+    The words are the ones of the game, and they tell what the player has done: read in order they
+    are a walkthrough.
+    """
+    texts = files.load_texts(game)
+    for goal, states in sorted(goals(functions).items()):
+        chapter = next(iter(states.values()))[0]
+        out.write("goal %d, in the summary of chapter %s\n" % (goal, chapter))
+        for state, name in ((1, "to do"), (2, "done")):
+            if state in states:
+                conditions = states[state][1]
+                out.write("    %-6s%s\n" % (name, join(conditions) if conditions else "  always"))
+        parts = [texts[files.text_id(0, 90, goal, part)][0] for part in range(10)
+                 if files.text_id(0, 90, goal, part) in texts]
+        for part in parts:
+            out.write("        %s\n" % part)
         out.write("\n")
 
 
@@ -1225,7 +1283,7 @@ def drop_unused(lines):
     return result
 
 
-def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None, spots=None):
+def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None, spots=None, reached=None):
     """Rewrite the calls of a draft that always have the same shape as calls of the engine.
 
     A line that is said and waited for becomes say(group, index), whoever says it; a line of the
@@ -1243,6 +1301,13 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         if skip:
             skip -= 1
             continue
+        change = re.match(r"(%s)(?:\+\+| = (\w+));$" % FLAG.pattern, text)
+        if change and change.group(1) in (reached or {}):
+            value = number(change.group(2) or "")
+            done = [goal for goal, condition in reached[change.group(1)]
+                    if value is None or reaches(condition, value) and not reaches(condition, value - 1)]
+            words = "a step towards goal %s" if value is None else "the player has reached goal %s"
+            text += " // " + words % " and ".join(map(str, done)) if done else ""
         following = body[index + 1][1] if index + 1 < len(body) else ""
         call = arguments(text, "engine.say") if text.startswith("engine.say(") else None
         if call and len(call) == 3:
@@ -1687,6 +1752,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     scenes = name_methods(functions, drafts)
     # A scene can call a function that sits in the file of another one.
     everywhere = {function.address: function.method for function in functions if function.scene}
+    reached = goal_variables(functions)
     for scene, parts in scenes.items():
         room, chapter = scene_room(scene), scene_room(scene) // 100
         with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as out:
@@ -1713,7 +1779,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     continue
                 spots = spot_names(rooms.get(function.room), texts)
                 lines = translate(function.body, function.room, texts, everywhere, parts.others, sounds, parts.objects,
-                                  spots)
+                                  spots, reached)
                 write_function(out, function, parts.names[function.address], lines, alike.get(function.address, 1))
             for number_, installed in parts.installed.items():
                 data = rooms.get(number_)
@@ -1884,6 +1950,7 @@ TABLES = collections.OrderedDict([
     ("sounds", print_sounds),
     ("items", print_items),
     ("flags", print_flags),
+    ("goals", print_goals),
     ("choices", print_choices),
     ("moves", print_moves),
     ("frames", print_frames),
