@@ -200,3 +200,16 @@ A1D7D2 saveFile       # writes the saved variables as XML
 # --- each turn of the loop of a scene
 4044A0 handleClick        # ? what the player clicked: walks there or runs the action of the object
 428D90 handleInterface    # ? the inventory and the other parts of the interface
+
+# --- the player, the close-ups and the help
+40CE80 loadPlayerSprites  # (chapter, character, variant): a bank of RESOURCE.SP<chapter>
+411EB0 loadSpriteBank     # (chapter, character, variant, buffer, ...)
+40D550 directionBetween   # (x, y, to x, to y, direction or 255, ...): one of the 8 directions of the player
+40F330 scrollTo           # (x, y)
+40F440 waitAndClear       # (milliseconds, function, flag): waits, then clears the flag
+4079A0 updatePlayerLine   # one step of the line of the player
+4297F0 showCloseUp        # ? (picture, room, group, index, ...): a close-up that fills the screen, with a line of the player
+41AE80 waitCloseUpLine    # ? goes on drawing the close-up until the line ends
+41B050 openHelp           # ? gets the screen ready for the help: a picture of 500 x 325 at 1150, 287
+41B0F0 closeHelp          # ?
+431040 setChapter1Items   # (item, or 255 for all): the close-up of the items of chapter 1 that change
