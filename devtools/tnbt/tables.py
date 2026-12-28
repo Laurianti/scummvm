@@ -956,13 +956,33 @@ def role(function, installed):
         return "installs the functions of the scene"
     if len(calls) == 1 and "texts.startLine(" in calls[0]:
         return "a line of another character"
+    # A condition is not a statement: this looks at every line of the function.
+    lines = [text for _, text in function.body]
     targets = {found for text in texts_ for found in re.findall(r"([\w.\[\]]+)\.SetFrame\(", text)}
+    if len(targets) == 1 and any("randomBlink(" in text for text in lines):
+        return "moves the mouth of %s" % targets.pop()
     if len(targets) == 1 and all(".SetFrame(" in text for text in calls):
         return "sets the frame of %s" % targets.pop()
     loop = [text for depth, text in function.body if text.startswith("while (")]
     drawing = ("(*sceneAnimate)", "(*sceneDraw)", "(*updateLines)", "engine.updateScreen")
     if len(loop) == 1 and calls and all(text.startswith(drawing) for text in calls):
         return "waits %s" % loop[0][:-2].replace("while", "while", 1)
+    videos = {match.group(1) for text in lines for match in VIDEO.finditer(text)}
+    if len(videos) == 1 and any("engine.playVideo(" in text for text in texts_) and len(texts_) <= 12:
+        return "plays the video %s" % videos.pop()
+    if len(calls) == 2 and calls[0].startswith("engine.say(") and calls[1] == "waitItemLine();":
+        return "says a line over the close-up of an item"
+    drawn = {found for text in texts_ for found in re.findall(r"([\w.\[\]]+)\.DrawFrame\(", text)}
+    if len(drawn) == 1 and any(text.startswith("engine.updateLine(") for text in texts_) and len(texts_) <= 6:
+        return "draws %s while it talks" % drawn.pop()
+    gestures = set()
+    for text in texts_:
+        call = arguments(text, "engine.drawPlayerAnimation")
+        if call:
+            gestures.add(call[0].lstrip("&"))
+    starts = any(text == "player.startPlayerAnimation();" for text in texts_)
+    if len(gestures) == 1 and starts and not any(said(text) for text in texts_):
+        return "plays the gesture %s of the player" % gestures.pop()
     return ""
 
 
@@ -1210,6 +1230,20 @@ def method_names(functions, installed, number):
             target = re.search(r"\((.+?) (?:!=|==|<|>)", purpose)
             target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", target.group(1))) if target else ""
             name = "waitFor%s%d" % (target[:1].upper() + target[1:], number)
+        elif purpose.startswith("plays the video "):
+            name = "playVideo%s" % purpose[16:].split(".")[0]
+        elif purpose == "says a line over the close-up of an item":
+            said_ = next(text for _, text in function.statements() if text.startswith("engine.say("))
+            parts = [re.sub(r"\W+", "", part) for part in arguments(said_, "engine.say")]
+            name = "sayOverCloseUp%s" % "_".join(parts)
+        elif purpose.startswith(("moves the mouth of ", "draws ", "plays the gesture ")):
+            # The object is the fifth word of "moves the mouth of X", the second of "draws X while it
+            # talks" and the fourth of "plays the gesture X of the player".
+            kind = purpose.split()[0]
+            target = purpose.split()[{"moves": 4, "draws": 1, "plays": 3}[kind]]
+            target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", target))
+            pattern = {"moves": "move%sMouth%d", "draws": "draw%sTalking%d", "plays": "play%sGesture%d"}[kind]
+            name = pattern % (target[:1].upper() + target[1:], number)
         else:
             name = "room%d_%s" % (number, function.address)
         used[name] += 1
@@ -1341,7 +1375,10 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     os.makedirs(folder, exist_ok=True)
     taken = set()
     alike, _ = find_shapes(functions)
-    for scene, parts in name_methods(functions, game, drafts).items():
+    scenes = name_methods(functions, game, drafts)
+    # A scene can call a function that sits in the file of another one.
+    everywhere = {function.address: function.method for function in functions if function.scene}
+    for scene, parts in scenes.items():
         scene_functions, numbers, number_, names, others, numbered = parts
         with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as out:
             out.write("// Scene %s of the original program, made by tables.py from the drafts of lift.py.\n" % scene)
@@ -1362,7 +1399,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     if entry[0] and entry[0] != "null.wav":
                         sounds[slot] = entry[0]
             for function in scene_functions:
-                lines = translate(function.body, number_, texts, names, others, sounds)
+                lines = translate(function.body, number_, texts, everywhere, others, sounds)
                 write_function(out, function, names[function.address], lines, alike.get(function.address, 1))
             for room in numbers:
                 actions = [action for action in room_actions(rooms[room], texts) if action[5] in numbered]
