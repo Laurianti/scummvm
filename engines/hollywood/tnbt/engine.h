@@ -24,6 +24,7 @@
 
 #include "engines/engine.h"
 #include "hollywood/runaway/graphics.h"
+#include "hollywood/tnbt/room.h"
 #include "hollywood/tnbt/text.h"
 
 namespace Hollywood {
@@ -56,6 +57,7 @@ private:
 	// Each pixel of the mask is an area. The maps give the walking zone, hotspot, depth and lighting of the areas.
 	Common::Array<uint16> _mask;
 	Common::Array<byte> _maps;
+	RoomInfo _room;
 	TextStore _texts;
 	RoomGraphic _liz;
 	RoomGraphic _foreground;

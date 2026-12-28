@@ -69,7 +69,7 @@ Common::Error NextBigThingEngine::run() {
 
 bool NextBigThingEngine::loadScene() {
 	debugC(1, kDebugScene, "The Next BIG Thing: room %d", kParkingLot);
-	return _archive.open("RESOURCE.A01", 13, true) && loadBackground(0) &&
+	return _room.load(kParkingLot) && _archive.open("RESOURCE.A01", 13, true) && loadBackground(0) &&
 		loadMask(1) && loadGraphic(4, _foreground) && loadGraphic(8, _liz);
 }
 
@@ -87,7 +87,7 @@ bool NextBigThingEngine::loadBackground(uint chunk) {
 	if (!decoder.loadStream(stream))
 		return false;
 	_background.copyFrom(*decoder.getSurface());
-	return _background.w >= kWidth && _background.h >= kHeight && _background.format == _screen.format;
+	return _background.w == _room.width && _background.h == _room.height && _background.format == _screen.format;
 }
 
 bool NextBigThingEngine::loadMask(uint chunk) {
