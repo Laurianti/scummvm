@@ -1099,6 +1099,13 @@ class Writer:
     def call_startLine(self, nodes):
         return "START_LINE(%s)" % self.line_of(nodes)
 
+    def call_nextLine(self, nodes):
+        """nextLine(flag, 3, 1): the lines from 1 to 3 in their order, once each, and then any of them."""
+        where, type_ = self.place(nodes[0])
+        count, first = self.value(nodes[1])[0], self.value(nodes[2])[0] if nodes[2:] else "0"
+        self.look_for(nodes[0], range(int(count) + 1))
+        return "NEXT_LINE(%s, %d, %s, %s)" % (where, type_.size, count, first)
+
     def call_nextFrame(self, nodes):
         return "NEXT_FRAME()"
 
@@ -1356,6 +1363,13 @@ class Scenes:
             call_pointer("sceneDraw", 0, 1)
             call(functions["updateScreen"], this=engine)
 
+        def next_line(flag, size, count, first):
+            said = read(flag, size)
+            if said < count:
+                write(flag, said + 1, size)
+                return first + said
+            return first + call(functions["randomNumber"]) % count
+
         def walk_to(x, y, direction):
             place = names["gameEngine.Sprite.camAct"]
             call(functions["walkTo"], read(place + 3, 2), read(place + 5, 2), x, y, direction, 0, 1, this=engine)
@@ -1382,7 +1396,7 @@ class Scenes:
             "min": min, "max": max, "POW": pow, "SQRT": math.sqrt,
             "ACOS": lambda value: math.acos(max(-1.0, min(1.0, value))),
             "CALL": call_function, "NEW": new, "TEXT": self.text, "ANIMATION": self.animation,
-            "SAY": say, "START_LINE": start_line, "NEXT_FRAME": next_frame, "WALK_TO": walk_to,
+            "SAY": say, "START_LINE": start_line, "NEXT_LINE": next_line, "NEXT_FRAME": next_frame, "WALK_TO": walk_to,
             "CHANGE_MAP": change_map, "WAIT": lambda time: call_pointer("wait", time, 0),
             "PLACE_PLAYER": lambda x, y, way: call(functions["placePlayer"], x, y, way, 0, 255, this=engine),
             "GO_TO_ROOM": lambda code, skip: call(functions["goToRoom"], code, skip, this=engine)}

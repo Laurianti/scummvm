@@ -192,6 +192,7 @@ Everything else is left as `lift.py` wrote it.
 | `takeItem(5, 1, 101, 4, 0, 3, 0, 0, 0);`, `showItem(5, 101, 4, 0, 0, 500);` | `takeItem(kKey, 4, 0);`, `showItem(kKey, 4, 0);` |
 | `SND_Reproducir(2, -1, 45, 1, 0, 0.3f, ...);`                       | `playSound(45, 0.3f);`, with the name of the sound as a comment |
 | `SND_ReproducirPasoAni(..., 0, 0.3f, 0.0f);`                        | `playStep(0.3f);`             |
+| `if (A01_incid[6] < 2)` a line and `A01_incid[6]++`, or else one of these lines by chance | `say(2, nextLine(_state.A01_incid[6], 2));` |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                      | `_state.A01_incid[6]`         |
 | `engine.updateScreen()`, `(*sceneDraw)(0, 1)`                       | `updateScreen()`, `sceneDraw(0, 1)` |
@@ -212,6 +213,8 @@ Everything else is left as `lift.py` wrote it.
   on the left to 1 on the right. `playSound(45, 0.3f, 0.8f)` has a volume too, when it is not 1.
   `playStep` is a step on the ground where the player is, `playStep(0.3f, 2)` one on ground 2. The
   sounds that keep a channel are left as they are.
+- `nextLine(flag, 2)` gives 0 and 1, once each, and then one of them by chance.
+  `nextLine(flag, 2, 3)` does the same with 3 and 4.
 - The names of the items are the ones of `tables/items.txt`, and the saved variables are the
   fields of `tables/state.cpp`.
 
@@ -220,6 +223,7 @@ In the Runaway 3 code the closest calls are:
 | In these files                             | In the Runaway 3 code                                     |
 |--------------------------------------------|-----------------------------------------------------------|
 | `say(2, 0)`                                | `say(row, variant)`                                       |
+| `say(2, nextLine(flag, 2))`                | `repeatLine(flag, row, count)`                            |
 | `goToRoom(kRoom102, 1)`                    | `enter(room, position, facing)`                           |
 | `walkTo(630, 890, 3)`                      | `walkTo(x, y, facing)`                                    |
 | `playSound(45, 0.3f)`, `playStep(0.3f)`    | `playEffect(sample)`, `playFootstep()`                    |
@@ -459,7 +463,7 @@ scene_A01.cpp:140 lookLamp101
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3275 of the 3294 functions of the scenes do what the original does, and
-none does something else. The 19 left do not run here: `-v` tells why. 34,019 of the 36,017
+none does something else. The 19 left do not run here: `-v` tells why. 33,424 of the 35,422
 statements have run, and the 4,502 actions of the third step have the same results.
 
 ### What it does not see

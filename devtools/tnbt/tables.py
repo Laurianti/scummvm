@@ -1372,6 +1372,79 @@ def drop_unread(body, names):
                     and (one.split(" ")[0] in names or one.endswith("= esp;")))]
 
 
+def match_lines(lines, start, patterns):
+    """Whether some lines in a row are like some (depth from the first one, expression) pairs."""
+    return start + len(patterns) <= len(lines) and all(
+        depth == lines[start][0] + offset and re.fullmatch(pattern, text.split(" // ")[0])
+        for (offset, pattern), (depth, text) in zip(patterns, lines[start:start + len(patterns)]))
+
+
+def turn_of_lines(lines, index, counters):
+    """The three ways to say some lines in their order, once each, and then any of them.
+
+    Return the flag that counts them, how many lines there are, where the two calls and the step of the flag are,
+    and how many statements this takes, or None. With a switch nothing is said when the flag has gone further than
+    the last line: this happens when something else changes it too, so "counters" holds the ones that only count.
+    """
+    depth, text = lines[index]
+    rest = [(1, r".*"), (1, r".*"), (0, r"\} else \{"), (1, r".*"), (0, r"\}")]
+    match = re.fullmatch(r"if \((\S+) < (\d+)\) \{", text)
+    if match and match_lines(lines, index, [(0, r".*")] + rest):
+        return match.group(1), int(match.group(2)), index + 1, index + 2, index + 4, 6
+    match = re.fullmatch(r"(local_\w+) = (\S+);", text)
+    test = r"if \(%s >= 0 && %s <= \d+\) \{" % ((match.group(1),) * 2) if match else ""
+    if match and match_lines(lines, index, [(0, r".*"), (0, test)] + rest):
+        count = int(re.search(r"<= (\d+)", lines[index + 1][1]).group(1)) + 1
+        return match.group(2), count, index + 2, index + 3, index + 5, 7
+    match, count = re.fullmatch(r"switch \((\S+)\) \{", text), 0
+    while match and lines[index + count + 1:index + count + 2] == [(depth, "case %d:" % count)]:
+        count += 1
+    rest = [(0, r"case .*"), (1, r".*"), (1, r".*"), (1, r"break;"), (0, r"case %d:|default:" % count), (1, r".*"),
+            (0, r"\}")]
+    if count and match_lines(lines, index + count, rest) and match.group(1).replace("_state.", "") in counters:
+        return match.group(1), count, index + count + 1, index + count + 2, index + count + 5, count + 7
+    return None
+
+
+def find_counters(functions):
+    """The variables that start from 0 and that only one statement changes, one step at a time."""
+    changes = collections.defaultdict(list)
+    for function in functions:
+        for _, text in function.body:
+            match = re.match(r"(\S+?)(\+\+|--| [-+*/|&^]?= .+);", text)
+            if match:
+                changes[match.group(1)].append(match.group(2))
+    return {name for name, found in changes.items() if found == ["++"]}
+
+
+def fold_next_lines(lines, counters):
+    """Write as nextLine(flag, count) the way to say some lines in their order, once each, and then any of them.
+
+    "if (flag < 2) { startLine(3, flag); flag++; } else { say(3, _random.getRandomNumber(1)); }" becomes
+    "say(3, nextLine(flag, 2));".
+    """
+    result, index = [], 0
+    while index < len(lines):
+        turn = turn_of_lines(lines, index, counters)
+        if turn:
+            flag, count, first, step, again, size = turn
+            one = re.fullmatch(r"(\w+)\((.+), %s(?: \+ (\d+))?\);" % re.escape(flag), lines[first][1])
+            two = re.fullmatch(r"(\w+)\((.+), _random\.getRandomNumber\(%d\)(?: \+ (\d+))?\);" % (count - 1),
+                               lines[again][1])
+            if (one and two and lines[step][1] == flag + "++;" and one.group(2, 3) == two.group(2, 3)
+                    and {one.group(1), two.group(1)} in ({"say", "startLine"}, {"startLine"}, {"showItem"})):
+                # The last line that a function says is not waited for: see translate().
+                last = two.group(1) == "startLine" and ends_function(lines, index + size - 1)
+                more = ", " + one.group(3) if one.group(3) else ""
+                result.append((lines[index][0], "%s(%s, nextLine(%s, %d%s));" % (
+                    "say" if last else two.group(1), one.group(2), flag, count, more)))
+                index += size
+                continue
+        result.append(lines[index])
+        index += 1
+    return result
+
+
 def drop_unused(lines):
     """Take out of the declarations of a function the variables that its translation does not use any more."""
     used = collections.Counter(name for _, text in lines for name in re.findall(r"\blocal_[0-9A-F]+\b", text))
@@ -1388,14 +1461,16 @@ def drop_unused(lines):
     return result
 
 
-def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None, spots=None, reached=None):
+def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None, spots=None, reached=None,
+              counters=()):
     """Rewrite the calls of a draft that always have the same shape as calls of the engine.
 
     A line that is said and waited for becomes say(group, index), whoever says it; a line of the
     player that the function does not wait for becomes startLine(group, index), unless it ends
     the function. The other rules only shorten or name: nextFrame, goToRoom, walkTo, wait, the
     items, the sounds, the random numbers, the saved variables, and the names given to the
-    functions of the scene. Everything else stays as lift.py wrote it.
+    functions of the scene. Then comes nextLine, a habit of the original that takes many lines.
+    Everything else stays as lift.py wrote it.
     """
     names = names or {}
     sounds = sounds or {}
@@ -1482,7 +1557,7 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         code_part = STEP.sub(lambda found: "playStep(%s%s);" % (
             found.group(2), "" if found.group(1) == UNDER_THE_PLAYER else ", " + found.group(1)), code_part)
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
-    return drop_unused(lines)
+    return drop_unused(fold_next_lines(lines, counters))
 
 
 def camel(words):
@@ -1877,6 +1952,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     # A scene can call a function that sits in the file of another one.
     everywhere = {function.address: function.method for function in functions if function.scene}
     reached = goal_variables(functions)
+    counters = find_counters(functions)
     for scene, parts in scenes.items():
         room, chapter = scene_room(scene), scene_room(scene) // 100
         with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as out:
@@ -1903,7 +1979,7 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     continue
                 spots = spot_names(rooms.get(function.room), texts)
                 lines = translate(function.body, function.room, texts, everywhere, parts.others, sounds, parts.objects,
-                                  spots, reached)
+                                  spots, reached, counters)
                 write_function(out, function, parts.names[function.address], lines, alike.get(function.address, 1))
             for number_, installed in parts.installed.items():
                 data = rooms.get(number_)
