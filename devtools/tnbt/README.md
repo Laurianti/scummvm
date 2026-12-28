@@ -1,11 +1,11 @@
 # Tools for The Next BIG Thing
 
-The game keeps the logic of its scenes inside its program, not in script files. These five
+The game keeps the logic of its scenes inside its program, not in script files. These six
 scripts take out of the program and of the data files everything that can be taken out
 automatically, so that writing a scene starts from named functions and tables instead of a
-disassembly. The last two also run the code of the original, without pictures and sounds: one
-tells what an action has to do and plays the whole game by itself, the other tells whether a
-function that you have changed still does what the original does.
+disassembly. The last three also run the code of the original, without pictures and sounds: they
+tell what an action has to do, how the characters move, and whether a function that you have
+changed still does what the original does.
 
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
@@ -13,21 +13,23 @@ function that you have changed still does what the original does.
 | `tables.py` | the drafts and the data files | one C++ file for each room, and 30 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
+| `states.py` | the scene files and the program | how everything that moves in the rooms moves, as tables |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
 They only work with The Next BIG Thing.
 
-## In five commands
+## In six commands
 
 ```
 python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
 python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
 python play.py game               plays the original from the start to the credits, in played/
+python states.py                  how the characters move, in played/states.cpp
 python compare.py                 runs the scene files and the original side by side
 ```
 
-The last two take a minute each, the others a few seconds. You need:
+`play.py` and `compare.py` take a minute each, the others a few seconds. You need:
 
 - the game without copy protection, which is the GOG release: the program of the Steam release
   is encrypted;
@@ -48,6 +50,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 |------------------------------------------------|---------------------------------------------------|
 | write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
 | change a function, and be sure that it still works | `python compare.py useLamp101`: runs it and the original, and tells the first thing that is different |
+| make the characters move                       | `played/states.cpp`: for each state of a character its frames, its sounds and the state that comes after |
 | know what the original does for an action      | `python play.py room 101 look trunk`: lines, walks, items, sounds, changes, one after the other |
 | see whether the game can be completed          | `played/walkthrough.txt`: the actions from the start to the credits, tried on the code of the original |
 | start from any point of the game               | `played/stories.cpp`: for each goal, a function that sets the variables, the items and the room |
@@ -367,6 +370,39 @@ end, and writes in `played`:
 - How to solve three puzzles where one has to see or to hear something: the exam of room 302, the
   sarcophagi of room 304 and the dance of room 508. There `play.py` reads the answer from the
   variables, and the walkthrough only says that the right object changes every time.
+
+## states.py
+
+```
+python states.py                   all the rooms, in played/states.cpp
+python states.py 101 104           some rooms, on the screen
+```
+
+Nearly everything that moves in a room has a state, a number: in each state its animation goes from
+a frame to another one, and then another state comes. In the scene files this takes two long
+functions, one for the first frame of each state and one that moves the frames on. `states.py`
+runs them and writes what it sees, a line for each state. An invented example:
+
+```cpp
+// _state.A01_LampAnim: chunk 6 of RESOURCE.A01, 40 frames. The state is in _state.A01_ucLampState:
+// setLampAnimFrame101 sets it, animateRoom101Helper1 moves it on every 80 ms.
+static const AnimationState kLampStates101[] = {
+	{  0,   0,  1}, // 0: waits 10 to 42 turns; by chance also 2
+	{  1,  12,  0}, // 1: sound 40 at 8
+	{ 20,  13,  3}, // 2: with animation7 8 to 1
+	{ 21,  21,  3}  // 3: talks from 21; 0 when _state.A01_incid[4] is 1
+};
+```
+
+- The three numbers are the first frame, the last one and the state that comes after. A state with
+  itself after it goes on until the scene changes it.
+- The sounds have the frame where they start. `with` tells another animation that goes along, `talks
+  from` the first of the frames of the mouth.
+- How many turns a state waits, and what comes by chance, is what has been seen in 12 tries: the
+  odds are in the function.
+- Before the tables there are the animations of the room that have no state and move by themselves.
+
+The 75 tables, with 659 states, stand for 147 functions, 7,900 lines of the scene files.
 
 ## compare.py
 

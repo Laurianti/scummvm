@@ -455,6 +455,13 @@ def play_twice(task):
     return sum(1 for step in player.steps if step.action), player.difference, dict(scenes.reached)
 
 
+def check_folders(scenes=SCENES, drafts=DRAFTS):
+    """Stop when what the other scripts write is not there."""
+    for folder, command in ((drafts, "python lift.py scene all"), (scenes, "python tables.py all -o tables")):
+        if not os.path.isdir(folder):
+            sys.exit("%s is not there. Make it with: %s" % (folder, command))
+
+
 def choose_methods(folder, names):
     """The functions of the scene files, or only the ones with some names or in some files."""
     methods = [method for name in sorted(os.listdir(folder)) for method in read_scene(os.path.join(folder, name))[0]
@@ -480,9 +487,7 @@ def main():
     parser.add_argument("-v", "--verbose", action="store_true", help="tell something of every function")
     args = parser.parse_args()
     files.check_game(args.game)
-    for folder, command in ((args.drafts, "python lift.py scene all"), (args.scenes, "python tables.py all -o tables")):
-        if not os.path.isdir(folder):
-            sys.exit("%s is not there. Make it with: %s" % (folder, command))
+    check_folders(args.scenes, args.drafts)
     chosen = choose_methods(args.scenes, args.names)
     same, different, unread, reasons, statements = collections.Counter(), {}, {}, {}, {}
     reached = collections.defaultdict(set)
