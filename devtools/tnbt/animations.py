@@ -27,11 +27,10 @@ First there are the animations of the room, from the back to the front: which on
 in the place of the player. Then how they move. Nearly everything that moves has a state, a number: in each state its
 animation goes from a frame to another one, sometimes with a sound, and then another state comes. In the scene files
 this takes two long functions: one gives the first frame of each state, the other moves the frames on. Here it is a
-table, with a line for each state.
+table, with a line for each state. At the end there is what the actions of the player show: see actions.py.
 """
 
 import argparse
-import bisect
 import collections
 import concurrent.futures
 import io
@@ -39,6 +38,7 @@ import os
 import re
 import sys
 
+import actions
 import compare
 import files
 import lift
@@ -63,10 +63,10 @@ Run = collections.namedtuple("Run", "pieces sounds after turns others chance")
 # when it is loaded, the layers where it is drawn, whether a frame takes the place of the one before, whether it is
 # always at the same place, and the functions that draw it.
 Picture = collections.namedtuple("Picture", "name place chunk frames condition layers erases still functions")
-PLAYER = 99         # the layer of what is drawn in the place of the player
+PLAYER = actions.PLAYER         # the layer of what is drawn in the place of the player
 
 
-class Game(compare.Game):
+class Game(actions.Game):
     """The game of compare.py, where nobody opens the mouth. It keeps in mind how every room uses its layers."""
 
     def __init__(self, program, folder):
@@ -84,16 +84,6 @@ class Game(compare.Game):
 
     def on_playerMouthFrame(self):
         return 0
-
-    def caller(self):
-        """The function that has called the one that takes the place of the original."""
-        starts = self.program.function_starts
-        return starts[bisect.bisect_right(starts, self.read(self.registers[4])) - 1]
-
-    def layer_at(self, address):
-        """The number of a layer of the room, or None."""
-        number, inside = divmod(address - self.names["roomLayer"], self.program.structures["Layer"].size)
-        return PLAYER if address == self.names["playerLayer"] else number if not inside and 0 <= number < 11 else None
 
     def library_DrawFrame(self):
         way = self.layer_at(self.argument(0)), self.argument(1, 1), signed(self.argument(2)), signed(self.argument(3))
@@ -430,7 +420,7 @@ class Watcher:
         for timer in self.game.timers if found else ():
             for name, pieces in self.see_frames({name: animations[name] for name in found}, [timer], 12).items():
                 if len(pieces) > 1 or pieces[0][0] != pieces[0][1]:
-                    times[name] = self.time_of(timer)
+                    times[name] = self.game.timers[timer]
         return {name: (pieces, times.get(name, 80)) for name, pieces in found.items()}
 
     def see_frames(self, animations, timers, turns):
@@ -447,12 +437,6 @@ class Watcher:
             for name, place in animations.items():
                 add_frame(found[name], self.frame_of(place))
         return found
-
-    def time_of(self, timer):
-        """How many milliseconds a timer lasts."""
-        name = next((name for name in self.game.TIMERS if self.game.names[name] - self.game.BASE == timer), "")
-        match = re.search(r"(\d+)ms", name)
-        return int(match.group(1)) if match else 1000 if name.endswith("1s") else 80
 
     def see_mouths(self, thing, methods):
         """The first frame where somebody talks in each state: {state: frame}."""
@@ -844,6 +828,8 @@ def write_layers(out, watcher, room, methods, moves):
     out.write("};\n")
     if unseen:
         out.write("// Not seen: %s.\n" % ", ".join("%s (chunk %d)" % (one.name, one.chunk) for one in unseen))
+    return {(picture.place, picture.chunk): (number, picture.frames, picture.name)
+            for number, picture in enumerate(drawn)}
 
 
 def tell_functions(functions):
@@ -877,7 +863,7 @@ def write_player(out, watcher, room, methods):
             out.write("// %s in %s.\n" % (what, tell_functions(functions)))
 
 
-def write_room(out, watcher, room):
+def write_room(out, watcher, room, recorder):
     """Write the animations of a room: where each one is drawn, and the tables of the ones that have a state."""
     methods = [method for method in watcher.scenes.methods.values() if watcher.scenes.rooms[method.address] == room]
     text, moves = io.StringIO(), {}
@@ -895,8 +881,10 @@ def write_room(out, watcher, room):
     out.write("// The animations of room %d, seen by animations.py in the original: see the README.\n//\n" % room)
     write_player(out, watcher, room, methods)
     out.write("\n")
-    write_layers(out, watcher, room, methods, {name.replace("_state.", ""): move for name, move in moves.items()})
-    out.write(text.getvalue())
+    moves = {name.replace("_state.", ""): move for name, move in moves.items()}
+    rows = write_layers(out, watcher, room, methods, moves)
+    out.write(text.getvalue() + "\n")
+    actions.write_actions(out, recorder, methods, rows)
 
 
 # ----- the work, shared among the processes
@@ -908,8 +896,10 @@ def watch_chapters(task):
     game = Game(lift.load_program(folder), folder)
     player = Player(game, chapters)
     scenes = Scenes(game, compare.SCENES, compare.DRAFTS)
+    recorder = actions.Recorder(player, scenes)
     player.play(chapters[0] * 1000)
     player.alone, game.playing_on = True, False
+    recorder.record_rest()
     watcher, found = Watcher(player, scenes), {}
     for room, start in sorted(player.starts.items()):
         if "drawRoom%d" % room in scenes.named and (not rooms or room in rooms):
@@ -917,7 +907,7 @@ def watch_chapters(task):
             game.restore(player.rests.get(room, start))
             watcher.start = game.keep()
             out = io.StringIO()
-            write_room(out, watcher, room)
+            write_room(out, watcher, room, recorder)
             found[room] = out.getvalue()
     return found
 

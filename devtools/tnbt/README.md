@@ -13,7 +13,7 @@ function that you have changed still does what the original does.
 | `tables.py` | the drafts and the data files | one C++ file for each room, and 30 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
-| `animations.py` | the scene files and the program | where the animations of each room are drawn and how they move, as tables |
+| `animations.py` | the scene files and the program | where the animations of each room are drawn, how they move and what each action shows, for the classes of the engine |
 | `audio.py`  | the scene files and the program | the music and the noises of each room              |
 | `picture.py` | the program and the data files | a picture of each room as the original draws it, with the player |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
@@ -27,7 +27,7 @@ python lift.py scene all          the drafts of the 49 rooms and of the 6 chapte
 python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
 python play.py game               plays the original from the start to the credits, in played/
-python animations.py              the layers of the rooms and how they move, in played/animations/
+python animations.py              the animations of the rooms and of the actions, in played/animations/
 python audio.py                   what one hears in each room, in played/audio.txt
 python picture.py                 how each room looks, in played/pictures/
 python compare.py                 runs the scene files and the original side by side
@@ -57,6 +57,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | see how a room has to look                     | `played/pictures/room104.png`, or `python picture.py 104 --at 560 800 2` with the player at a point: put it next to yours |
 | draw the animations of a room                  | `played/animations/scene_A01.cpp`: which ones are behind the player, in front or in the place of the player, and what fades |
 | make the characters move                       | the same file: for each state of a character its frames, its sounds and the state that comes after |
+| play the animations of an action               | the end of the same file: the frames, the layers and the sounds of each one, ready for `runActorReplacement()` |
 | know what the original does for an action      | `python play.py room 101 look trunk`: lines, walks, items, sounds, changes, one after the other |
 | see whether the game can be completed          | `played/walkthrough.txt`: the actions from the start to the credits, tried on the code of the original |
 | start from any point of the game               | `played/stories.cpp`: for each goal, a function that sets the variables, the items and the room |
@@ -279,7 +280,8 @@ Everything else is left as `lift.py` wrote it.
   are not the same they come after it: in `animate(12, 5, 8, 13, 4, 1)` the other one goes from 4 back
   to 1. `animateLayer(13, 1, 18)` only shows the one on the layer. `played/animations` tells which
   layer it is.
-- The loops that do anything else with an animation, in some sixty functions, are left as they are.
+- The loops that do anything else with an animation, in some sixty functions, are left as they are:
+  see [The actions](#the-actions) for what they show.
 - `playMovie("VA02.000", &playVideoVA02Helper1)` calls that function at every frame of the video.
 - `setOption(0, 1, 1, 2, 92, 3, 93, 3)` puts a line in a dialogue. It is in menu 0, with number 1,
   it can be seen (1), and menu 2 comes after it; 255 would end the dialogue. The player says
@@ -315,7 +317,7 @@ In the Runaway 3 code the closest calls are:
 The classes for the animations of the Hollywood Monsters code take the same numbers:
 `animate(12, 1, 8);` `playSound(45, 0.3f);` `animate(12, 9, 18);` is
 `AnimationFrameRange(1, 18, 80).soundAt(9, 45)`, and the other animation of `animate(12, 1, 18, 13)`
-is what `mappedLayerFrames` wants.
+is what `mappedLayerFrames` wants. `animations.py` writes them, for every action of the game.
 
 ## The tables
 
@@ -478,7 +480,8 @@ end, and writes in `played`:
 ### What it does not tell
 
 - How things look and how long they take. There are no pictures, and every timer is always due:
-  what happens has the order of the original, not its times.
+  what happens has the order of the original, not its times. `animations.py` has the times of the
+  animations.
 - How the other characters move meanwhile: that is what `animations.py` is for.
 - Everything that chance can bring: the random numbers are always the same ones.
 - How to solve three puzzles where one has to see or to hear something: the exam of room 302, the
@@ -563,6 +566,50 @@ static const AnimationState kLampStates101[] = {
   odds are in the function.
 
 The 75 tables, with 659 states, stand for 147 functions, 7,900 lines of the scene files.
+
+### The actions
+
+When the player does something the scene moves some animations by itself and waits for them: one in
+the place of the player, often others on the layers, with their sounds, and now and then the light or
+the alpha of a layer. `animations.py` runs each of these actions once more, with a clock as fast as
+the real one, and writes what it has seen, frame by frame, for the classes of the Hollywood Monsters
+code. An invented example:
+
+```cpp
+// useKeyWithDoor101(): 1.1 s, after walkTo(410, 880, 3)
+static ActionOverlaySpec useKeyWithDoor101() {
+	static const byte kFrames[] = { 1, 2, 3, 4, 5, 6, 6, 6, 6, 5, 4, 3, 2, 1, 0 };
+	static const byte kLayer2[] = { 13, 14, 15, 16, 17 };
+	return ActionOverlaySpec(12, 18, kFrames, ARRAYSIZE(kFrames), 80).noFinalFrameDelay()
+		.residentSoundAt(3, 6) // a step, at 0.3
+		.soundAt(6, 45, 80) // Door.wav, at 0.3
+		.mappedLayerFrames(2, kLayer2, ARRAYSIZE(kLayer2), 7) // A01_LampAnim
+		.hookAt(12, 1); // setLampState101(3)
+}
+
+// Then say(12, 0).
+```
+
+- A function has the name that it has in the scene file, and the comment has the same call. An
+  `ActionOverlaySpec` is for `runActorReplacement()`: `runActorReplacement(useKeyWithDoor101());`. An
+  `AnimationFrameRange` is for `playAnimationFrames()`, when nothing takes the place of the player: a
+  comment tells the layer.
+- The layers are the rows of the first table of the file.
+- An action that waits for something else, like a line or a video, is in more than one part. The comments
+  tell what there is before, between and after them.
+- An action that does not always go in the same way has a function for each way that comes out when one
+  tries everything, with a letter after its name: the comment tells the arguments, or the variable that
+  makes the difference. The scene file has the other ways, if there are some.
+- `residentSoundAt` is a step, with the number of the ground. `at 0.3` is the side of a sound, from 0 to
+  1 like in the scene files: the engine has no place for it.
+- `hookAt` is for what the engine has no call for: the comment tells what it is, and the same number
+  is always the same thing in a room. How the light changes, or the alpha of a layer, is in a comment.
+- `noFinalFrameDelay()` is nearly everywhere because the original goes on as soon as the last frame is
+  there.
+
+The files compile as they are after `animation_layers.h`, `animation_player.h` and `action_overlay.h`,
+with an `AnimationState` made of three numbers. There are 250 functions, for the 190 actions of the
+game that move animations of their own.
 
 ## audio.py
 

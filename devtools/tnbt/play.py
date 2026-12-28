@@ -78,8 +78,10 @@ class Game(Machine):
     SHORT_LISTS = {0x4664C8: 1, 0x4C5D11: 1}
     STEPS = 6           # how many turns of the game a walk takes
     MUSIC = 2000        # how many turns a music lasts
-    TIMERS = """timer10ms timer20ms timer30ms timer40ms sceneTimer40ms sceneTimer40ms2 timer70ms playerTimer
-        timer80ms cursorTimer soundTimer timer1s sceneTimer1s""".split()
+    # How many milliseconds there are between two times when a timer is due. Then there are the eight of the scenes.
+    TIMERS = {"timer10ms": 10, "timer20ms": 20, "timer30ms": 30, "timer40ms": 40, "sceneTimer40ms": 40,
+              "sceneTimer40ms2": 40, "timer70ms": 70, "playerTimer": 80, "timer80ms": 80, "cursorTimer": 100,
+              "soundTimer": 250, "timer1s": 1000, "sceneTimer1s": 1000}
 
     def __init__(self, program, folder):
         super().__init__(program)
@@ -107,8 +109,8 @@ class Game(Machine):
         self.draws = self.stalls = self.checked = 0      # to find out that the code is stuck
         self.playing = {}                # {(kind, channel): the turn of the game when a music started}
         self.video = ""
-        self.timers = [self.names[name] - self.BASE for name in self.TIMERS]
-        self.timers += [self.names["sceneTimers"] - self.BASE + number for number in range(8)]
+        self.timers = {self.names[name] - self.BASE: every for name, every in self.TIMERS.items()}
+        self.timers.update({self.names["sceneTimers"] - self.BASE + number: 80 for number in range(8)})
         self.replace_functions()
         # What the engine sets when it starts: two counters and the light.
         self.set("playerPause", 7, 1)
@@ -442,12 +444,16 @@ class Game(Machine):
             self.memory[place] = 2
         place = self.names["quartersOfSecond"] - self.BASE
         self.memory[place] = min(255, self.memory[place] + 1)
-        place = self.names["gameEngine.textControl.ctPersonaje"] - self.BASE
-        for number in range(4):
-            self.memory[place + 12 * number + 1] = 2
+        self.move_mouths()
         # The metronome of the dance: the player is always in time.
         self.write(self.metronome, 1, 1)
         return 0
+
+    def move_mouths(self):
+        """The mouths of the four that can talk are due."""
+        place = self.names["gameEngine.textControl.ctPersonaje"] - self.BASE
+        for number in range(4):
+            self.memory[place + 12 * number + 1] = 2
 
     def library_GetTickCount(self):
         self.ticks += 40
@@ -612,6 +618,10 @@ class Game(Machine):
         self.write(line, 1, 2)
         self.write(line + 4, 1, 2)
         self.write(saying, 1, 1)
+        self.start_talking(who)
+
+    def start_talking(self, who=0):
+        """The mouth of somebody starts to move: 0 is the player."""
         mouth = self.names["gameEngine.textControl.ctPersonaje"] + 12 * who
         self.memory[mouth - self.BASE:mouth - self.BASE + 10] = bytes((0, 2, 5, 0, 0, 0, 0, 0, 1, 0))
         self.set("playerPause", 7, 1)
