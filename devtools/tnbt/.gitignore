@@ -3,3 +3,4 @@ out/
 tables/
 *.png
 __pycache__/
+played/

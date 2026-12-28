@@ -21,6 +21,7 @@
 """Play The Next BIG Thing with the code of the original, without pictures, sounds and waiting.
 
 room NUMBER [ACTION] [VARIABLE=VALUE ...]   what the original does when the player acts in a room
+game                                        plays the whole game, and writes what happens
 """
 
 import argparse
@@ -38,6 +39,7 @@ import tables
 from machine import Endless, Machine, MachineError, signed
 
 
+PLAYED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "played")      # where game writes
 STORY_RE = re.compile(r"[A-F]\d\d_incid")     # the variables where the original keeps the story
 THE_END, MENU = 254, 255                      # the codes of goToRoom that end a game
 ROOM = "gameEngine.usCodigoPantalla"          # the code of the current room: its number * 10 + the way in
@@ -1055,6 +1057,123 @@ class Player:
         game.note("choose", "// the player chooses %d, %d, %d: \"%s\"" % (line + (game.words_of(*line),)))
 
 
+class Explorer(Player):
+    """Plays the game by trying everything, until it ends.
+
+    An action is worth trying again only when one of the variables that its code looks at has changed.
+    """
+
+    ORDER = {3: 0, 1: 1, 2: 2, 4: 4}     # the verbs: talk, look, use, then the items, then go
+    ROOMS = 60                           # the rooms to go through, with nothing new to do, before giving up
+    REPEATS = 8                          # how many times an action is repeated when only itself changes something
+    ACTIONS, TALKS = 40, 500             # how many times an action is tried in all, and a dialogue
+
+    def __init__(self, game):
+        super().__init__(game)
+        self.tried, self.count = set(), collections.Counter()
+        self.again = {}                  # {action: (what it left in its variables, how many times in a row)}
+        self.exits = collections.defaultdict(dict)       # {room: {action: [room where it leads, times it was used]}}
+        self.idle = 0
+        # The lines of the dialogues: how many times each one was chosen, in all and since the story last changed.
+        self.chosen, self.lines = collections.Counter(), {}
+        self.fresh, self.shown = collections.Counter(), set()
+        self.follows, self.last = {}, None               # {(page, line): the page that came after it}
+        self.state = None
+
+    def start_chapter(self, code):
+        print("chapter %d" % (code // 1000), file=sys.stderr)
+
+    def state_for(self, action):
+        """What an action depends on: the values of the variables that its code looks at."""
+        game = self.game
+        function = game.read(game.names["functions"] + action.function * 4)
+        return bytes(game.memory[place - game.BASE] for place in game.story_reads(function))
+
+    def decide(self):
+        room, best = self.room(), None
+        for action in self.actions():
+            key = (room if action.kind in ("do", "with") else 0,) + action[:4]
+            state = (key, self.state_for(action))
+            # What an action does by itself, like counting how many times it was done, soon says nothing new.
+            left, times = self.again.get(key, (None, 0))
+            if left == state[1] and times >= self.REPEATS:
+                continue
+            limit = self.TALKS if action.what == 3 else self.ACTIONS
+            if state not in self.tried and self.count[key] < limit and action[:3] not in self.exits[room]:
+                order = (self.count[key] // 4, self.ORDER[action.what] if action.kind == "do" else 3)
+                if best is None or order < best[0]:
+                    best = (order, action, state)
+        if best:
+            self.idle = 0
+            action, self.state = best[1:]
+        else:
+            ways = self.exits[room]
+            available = [action for action in self.actions() if action[:3] in ways]
+            self.idle += 1
+            if not available or self.idle > self.ROOMS:
+                raise Finished("nothing left to try in room %d" % room)
+            action, self.state = min(available, key=lambda one: ways[one[:3]][1]), None
+            ways[action[:3]][1] += 1
+        self.fresh, self.shown = self.lines.setdefault(self.state, (collections.Counter(), set()))
+        self.begin(action)
+
+    def done(self, step):
+        """Keep what came out of an action, and decide whether it is worth doing again."""
+        if self.last:
+            self.follows[self.last] = None
+            self.last = None
+        if self.room() != step.room:
+            self.exits[step.room].setdefault(step.action[:3], [self.room(), 0])
+        if self.state is None:
+            return
+        key, before = self.state
+        self.count[key] += 1
+        # A dialogue with something else to ask is worth starting again.
+        if any(self.fresh[line] == 0 and self.chosen[line] < self.REPEATS for line in self.shown):
+            self.again.pop(key, None)
+        else:
+            self.tried.add(self.state)
+            left, times = self.again.get(key, (None, 0))
+            self.again[key] = (self.state_for(step.action), times + 1 if left == before else 1)
+
+    def steps_to(self, page, wanted):
+        """How many lines away from a page of a dialogue is one that is wanted, or None when no way is known.
+
+        A page is the lines that are shown together; None is the end of the dialogue.
+        """
+        seen, work = {page}, [(page, 0)]
+        for page, steps in work:
+            if wanted(page):
+                return steps
+            for line in page or ():
+                if (page, line) in self.follows and self.follows[page, line] not in seen:
+                    seen.add(self.follows[page, line])
+                    work.append((self.follows[page, line], steps + 1))
+        return None
+
+    def pick(self, page, options):
+        """A new line, else one on the way to a new one, else one on the way out."""
+        if self.last:
+            self.follows[self.last] = page
+        self.shown.update(page)
+        best = None
+        for option, line, following in options:
+            if not self.fresh[line]:
+                worth = (0, following == 255)
+            else:
+                after = self.follows.get((page, line))
+                new = self.steps_to(after, lambda one: one and any(not self.fresh[other] for other in one))
+                out = self.steps_to(after, lambda one: one is None)
+                worth = (1, new) if new is not None else (2, 99 if out is None else out)
+            order = (worth, self.fresh[line], self.chosen[line], option)
+            if best is None or order < best[0]:
+                best = (order, option, line)
+        self.last = (page, best[2])
+        self.chosen[best[2]] += 1
+        self.fresh[best[2]] += 1
+        return best[1]
+
+
 class Visitor(Player):
     """Goes into a room with a story of its own, and does there what it is told, every time from the same point.
 
@@ -1168,7 +1287,51 @@ def write_results(out, game, steps):
             out.write("    // nothing\n")
 
 
+def write_rooms(folder, game, steps):
+    """One file for each room, and one for the items of each chapter, with all that was done there."""
+    texts = game.program.text_records
+    pages = collections.defaultdict(lambda: collections.defaultdict(list))
+    for step in steps:
+        if step.action:
+            page = files.inventory_room(step.room) if step.action.kind in ("look at", "join") else step.room
+            order = {"do": 1, "with": 2, "look at": 1, "join": 2}[step.action.kind]
+            pages[page][(1, step.action.thing, order, step.action.what)].append(step)
+        else:
+            pages[step.room][(0, 9 if step.way is None else step.way)].append(step)
+    os.makedirs(folder, exist_ok=True)
+    for page, groups in pages.items():
+        inventory = page == files.inventory_room(page)
+        name = "items%d.txt" % page if inventory else "room%d.txt" % page
+        with open(os.path.join(folder, name), "w", encoding="utf-8", newline="\n") as out:
+            out.write("What the original does %s, as play.py has seen it.\n" % (
+                "with the items of room %d of RESOURCE.TAB" % page if inventory else "in room %d" % page))
+            for group, same in sorted(groups.items()):
+                step = same[0]
+                if step.action:
+                    out.write("\n%s: function %X\n" % (words_for(texts, step.room, step.action), step.function))
+                elif step.way is None:
+                    out.write("\nby itself, between two actions\n")
+                else:
+                    out.write("\nway in %d\n" % step.way)
+                write_results(out, game, same)
+
+
 # ----- the commands
+
+
+def play_game(folder, output):
+    """Play the whole game and write everything."""
+    program = lift.load_program(folder)
+    explorer = Explorer(Game(program, folder))
+    reason = explorer.play(1000)
+    print("%s, after %d actions; %d goals reached" % (
+        reason, sum(1 for step in explorer.steps if step.action), len(explorer.goals_done)), file=sys.stderr)
+    write_rooms(os.path.join(output, "rooms"), explorer.game, explorer.steps)
+    for step in explorer.steps:
+        for kind, text in step.events:
+            if kind == "freeze":
+                print("room %d, %s: %s" % (step.room, words_for(program.text_records, step.room, step.action), text),
+                      file=sys.stderr)
 
 
 def visit_room(folder, out, code, words, story):
@@ -1217,13 +1380,18 @@ def visit_room(folder, out, code, words, story):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("room",))
+    parser.add_argument("command", choices=("room", "game"))
     parser.add_argument("what", nargs="*", help="for room: its number, what the player does (every action when nothing "
                                                 "is said), and the variables of the story, like A01_incid[3]=1")
     parser.add_argument("--game", default=files.GAME, help="folder of the game")
-    parser.add_argument("-o", "--output", help="a file, in place of the screen")
+    parser.add_argument("-o", "--output", help="a file for room, a folder for game (played, next to this script)")
     args = parser.parse_args()
     files.check_game(args.game)
+    if args.command == "game":
+        if args.what:
+            parser.error("game takes no words")
+        play_game(args.game, args.output or PLAYED)
+        return
     if not args.what or not args.what[0].isdigit():
         parser.error("room takes the number of a room")
     story = [re.fullmatch(r"([\w.\[\]]+)=(\d+)", word) for word in args.what[1:] if "=" in word]

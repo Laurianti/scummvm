@@ -4,7 +4,7 @@ The game keeps the logic of its scenes inside its program, not in script files. 
 scripts take out of the program and of the data files everything that can be taken out
 automatically, so that writing a scene starts from named functions and tables instead of a
 disassembly. The last one also runs the code of the original, without pictures and sounds: it
-tells what an action has to do.
+tells what an action has to do, and plays the whole game by itself.
 
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
@@ -21,10 +21,10 @@ They only work with The Next BIG Thing.
 python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
 python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
-python play.py room 101           what the original does for every action of room 101
+python play.py game               plays the original from the start to the credits, in played/
 ```
 
-Each takes a few seconds. You need:
+The last one takes a minute, the others a few seconds. You need:
 
 - the game without copy protection, which is the GOG release: the program of the Steam release
   is encrypted;
@@ -35,9 +35,9 @@ Each takes a few seconds. You need:
 The scripts look for the game in `C:\GOG Games\The Next BIG Thing`; `--game FOLDER` names
 another folder. `-o FILE` writes to a file.
 
-The drafts, the tables and the `cache` folder contain the logic and the texts of the original
-game: keep them on your disk, do not publish them. The `.gitignore` here leaves `cache`, `out`
-and `tables` out of git.
+The drafts, the tables, what `play.py` writes and the `cache` folder contain the logic and the
+texts of the original game: keep them on your disk, do not publish them. The `.gitignore` here
+leaves `cache`, `out`, `tables` and `played` out of git.
 
 ## What do you want to do?
 
@@ -59,7 +59,7 @@ and `tables` out of git.
 | play voices, sounds and videos                 | `python files.py voices`, `mouths`, `sounds`, `subtitles`; `tables/sounds.txt`, `tables/videos.txt` |
 | know what the engine must offer to the scenes  | `tables/api.h`: the 125 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
 | write less                                     | `tables/shapes.txt`: the functions that are the same in many scenes; `tables/unreached.txt`: the ones that nothing calls |
-| test a room                                    | `tables/tests.txt`: every action with the lines it can say |
+| test a room                                    | `played/rooms/room101.txt`: what came out of every action in a whole game; `tables/tests.txt`: every action with the lines it can say |
 | check my reading of a function                 | `python lift.py func 401000`: the draft of the original function |
 | give a name to a function or a variable        | add a line to `symbols.txt` and run the first two commands again |
 
@@ -336,12 +336,22 @@ use KEY with DOOR: function 401500
 - Without anything else the story is the one of the start of the chapter. Many objects are not in
   their room yet, and what one does with them "cannot be done with this story".
 
+### The whole game
+
+`python play.py game` starts from the first scene and tries everything, until it gets to the
+credits. It writes one file for each room, `played/rooms/room101.txt`, and one for the items of each
+chapter, `played/rooms/items100.txt`, with everything that came out of the 4403 actions that it tried,
+to compare with what your scene does.
+
 ### What it does not tell
 
 - How things look and how long they take. There are no pictures, and every timer is always due:
   what happens has the order of the original, not its times.
 - Which frames the animations show: see `tables/frames.txt`.
 - Everything that chance can bring: the random numbers are always the same ones.
+- How to solve three puzzles where one has to see or to hear something: the exam of room 302, the
+  sarcophagi of room 304 and the dance of room 508. There `play.py` reads the answer from the
+  variables.
 
 ### Where the original freezes
 
@@ -480,7 +490,11 @@ statements must be written exactly once. What the compiler adds is then folded: 
 copy of `x` in a variable of its own, `new ResourceFile(...)` for the memory and the constructor, one
 line for the copy of a structure.
 
-What the check does not prove: that every condition has the right direction and that every
+The game that `play.py` plays on the original code gives another check: it says 14,463 lines and
+changes the variables of the story 2,092 times, and all of them are in the drafts: in the one of the
+function that the action runs, in the ones that it calls, or in the ones of the room.
+
+What these checks do not prove: that every condition has the right direction and that every
 expression is right. When a detail matters, ask `play.py` what the original does.
 
 ### Known limits
