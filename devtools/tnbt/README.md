@@ -133,6 +133,11 @@ A function gets its name from what it is for, with the number of its room:
 About a quarter of the functions still have their address in the name: neither their shape
 nor who uses them tells what they are for. `tables/calls.txt` shows who calls each of them.
 
+An animation that the original does not save has no name in the program: it is named after the
+chunk it is loaded from. `animation12` is the animation of chunk 12 of the archive of the room,
+and `animation12.iFotogramaActual` the frame it shows, as the original calls that field. The
+tables use the same names.
+
 ### The calls
 
 The calls that always have the same shape in the original are written as calls of the engine.
