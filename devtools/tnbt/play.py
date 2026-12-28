@@ -638,6 +638,18 @@ class Game(Machine):
     def on_startHelpLine(self):
         self.note_line("startHelpLine(", *self.line_of(0))
 
+    def on_showHelpPicture(self):
+        self.note("hint", "showHelpPicture(%d);" % self.argument(0))
+
+    def on_setHelpStep(self):
+        """Whether the help gets to a new step. The original forgets to say so, and gives what is left in a register."""
+        step, new = self.argument(0, 1), self.argument(0, 1) > self.get("Help_incid[1]", 1)
+        if new:
+            self.set("Help_incid[1]", step, 1)
+            self.set("Help_incid[2]", 0, 1)
+            self.set("Help_incid[3]", self.get("Help_incid[3]", 1) + 1 & 0xFF, 1)
+        return int(new)
+
     def on_showNoEffect(self):
         self.note("nothing", "showNoEffect();")
 

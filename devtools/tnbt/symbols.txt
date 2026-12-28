@@ -482,6 +482,15 @@ F01_incid[50-54]
 41F9A0 takeItem(item, withSound, room, group, index, room2, group2, index2, milliseconds)    # the close-up where the player gets an item, with one or two lines; a room of 3 is for no line
 4201D0 waitItemLine       # ? goes on drawing the close-up until the line ends
 41B550 showHelpPicture    # (number): a picture of RESOURCE.G01, counted from the first one of the chapter, over the video VX02
+41AF80 showHelp           # what the player gets from the help: one hint for the point where the chapter is
+41B1E0 setHelpGesture(gesture)    # which frames of the video VX01 show who is telling the story: 0, 1 or 2
+41B730 chapter1Hint
+41BFA0 chapter2Hint
+41C800 chapter3Hint
+41CCE0 chapter4Hint
+41D3C0 chapter5Hint       # up to room 509
+41D9D0 chapter5HintFrom510
+41DE70 chapter6Hint
 41B2B0 startHelpLine      # ? (room, group, index): a line of the player over the video VX01
 41B390 waitHelpLine       # ? goes on drawing the help until the line ends
 41B6F0 setHelpStep        # ? (step): how far the help has got in the chapter

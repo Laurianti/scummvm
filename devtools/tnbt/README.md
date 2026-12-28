@@ -64,6 +64,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | know what a variable of the story means        | `tables/scenes/flags.h`: what changes it, the goal that it closes and the hint of the game; `tables/flags.txt`: every function that changes it or reads it; `tables/puzzles.dot` for the whole picture |
 | write the inventory                            | `tables/items.txt`: an enum for each chapter, the frames of each close-up, where items come and go; `scene_A00.cpp` for what the items do |
 | write a dialogue                               | `tables/choices.txt`: every line to choose, its answer and when it is offered |
+| write the help                                 | `tables/scenes/hints.cpp`: the hints of each chapter, in their order, and what each one waits for |
 | make the player walk                           | `python files.py routes RESOURCE.A01`, `tables/moves.txt`, `tables/zones.txt` |
 | play voices, sounds and videos                 | `python files.py voices`, `mouths`, `sounds`, `subtitles`; `tables/sounds.txt`, `tables/videos.txt` |
 | know what the engine must offer to the scenes  | `tables/api.h`: the 125 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
@@ -76,7 +77,8 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 
 `tables/scenes` holds one file for each room, `scene_A01.cpp` for room 101, and one for the code
 that the rooms of a chapter share, `scene_A00.cpp` for chapter 1: its items, its goals, the
-characters that turn up in more than one room. They follow the layout of the Runaway 3 code:
+characters that turn up in more than one room. `hints.cpp` has the hints that the player can ask
+for. The files of the rooms follow the layout of the Runaway 3 code:
 
 - the `Room` line;
 - a summary, as comments: the animations that the scene loads, with their chunk, their frames
@@ -231,6 +233,7 @@ Everything else is left as `lift.py` wrote it.
 | `videos.openVideo(videoSlot, "DATAV\\VA02.000")`, with what plays it and closes it | `playMovie("VA02.000");` |
 | `texts.setOption(0, 1, 1, 2, 101, 92, 3, 101, 93, 3, 1, 0, 0, 0);`  | `setOption(0, 1, 1, 2, 92, 3, 93, 3);` |
 | the 40 lines of the loop of a dialogue, that are the same in every room | `do {` `if (!choose()) break;` `sayChosenLine();` `sayAnswer();` `} while (nextMenu());` |
+| `if (!setHelpStep(3)) showHelpPicture(4);` `startHelpLine(100, 90, 12);` `waitHelpLine();` | `hint(3, 12, 4);` |
 | `randomNumber() % 100`                                              | `_random.getRandomNumber(99)` |
 | `A01_incid[6]`                                                      | `_state.flags[kSeenLamp101]`  |
 | `A01_ucLampState`, another variable of the saved games              | `_state.A01_ucLampState`      |
@@ -273,6 +276,9 @@ Everything else is left as `lift.py` wrote it.
   the player leaves with Escape. `sayChosenLine()` says it and `sayAnswer()` answers. `nextMenu()`
   goes on to the menu that comes next, and is false at the end of the dialogue. What only happens
   with some lines is in a function of the room, that has the words of the player next to each `case`.
+- `hint(3, 12, 4)` is hint 3 of its chapter: the line `say(90, 12)`, and picture 4 when the player
+  asks for help again at the same point. With two pictures, `hint(3, 12, 4, 5)`, they take turns.
+  `sayHint(13)` is one more line. `setHelpGesture(1)` chooses the gesture for the next line.
 - The names of the items are the ones of `tables/items.txt`, and the saved variables are the
   fields of `tables/state.cpp`.
 
@@ -291,6 +297,7 @@ In the Runaway 3 code the closest calls are:
 | `removeItem(kKey)`                         | `removeItem(item)`                                        |
 | `setOption(0, 1, 1, 2, 92, 3)`, for each line of a menu | `options.push_back({row, variant})`       |
 | `if (!choose())`                           | `if (choose(options) < 0)`                                |
+| `hint(3, 12, 4)`, `hint(3, 12, 4, 5)`      | `hint(step, variant, first, repeat)`, `alternate(step, variant, first, second)` in `chapter1Hint()`: there `first` is the picture of the first time, -1 for none |
 
 ## The tables
 
@@ -382,7 +389,7 @@ gives to the functions without a player action.
 - something must change every variable of the story that a scene looks at;
 - every condition on one of these variables must be true for some of the numbers that it can have.
 
-It prints how many it checked of each kind, then what does not match: today 66 out of 10,322. Most
+It prints how many it checked of each kind, then what does not match: today 66 out of 10,379. Most
 are mistakes of the original:
 
 - A `line` whose text does not exist: the game shows nothing there. When the room of such a line is a
@@ -535,8 +542,8 @@ scene_A01.cpp:140 lookLamp101
 3. It plays the chapters once more with the functions of the scene files in the place of the original
    ones: every action must give the same result.
 
-As `tables.py` writes them, 3232 of the 3249 functions of the scenes do what the original does, and
-none does something else. The 17 left do not run here: `-v` tells why. 31,177 of the 32,942
+As `tables.py` writes them, 3239 of the 3257 functions of the scenes do what the original does, and
+none does something else. The 18 left do not run here: `-v` tells why. 31,459 of the 33,455
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see
@@ -573,6 +580,9 @@ Do not write these as they are:
 - **A line of room 515 is never offered.** `setUpDialogue515` looks for item 23, that is not in that
   inventory: 23 is the number of the name of the PIECE OF APRON, and its item is 8.
 - **A saved game forgets goal 23.** Its variable, `g_1FF0D50`, is not among the ones that are saved.
+- **The first hint has a picture or not by chance.** `setHelpStep` (41B6F0) forgets to say that the
+  step is new: it returns what is left in a variable that has no value. `hint` shows the picture
+  only from the second time on, as the code around it means.
 - **Some lines have no text**: see `tables/check.txt`.
 
 ## files.py

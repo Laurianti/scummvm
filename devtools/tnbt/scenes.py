@@ -496,6 +496,25 @@ SHORT_CALLS = {
             videos.closeVideo(videoSlot);
         }
         videoPlaying = 0;""",
+    "sayHint": "startHelpLine(ROOM, 90, LINE); waitHelpLine();",
+    "hint": "setHelpStep(STEP); startHelpLine(ROOM, 90, LINE); waitHelpLine();",
+    "hint with a picture": """
+        if (!setHelpStep(STEP)) {
+            showHelpPicture(PICTURE);
+        }
+        startHelpLine(ROOM, 90, LINE);
+        waitHelpLine();""",
+    "hint with two pictures": """
+        if (!setHelpStep(STEP)) {
+            if (!Help_incid[2]) {
+                showHelpPicture(PICTURE);
+            } else {
+                showHelpPicture(OTHER);
+            }
+            Help_incid[2] ^= 1;
+        }
+        startHelpLine(ROOM, 90, LINE);
+        waitHelpLine();""",
     "sayChosenLine": "say(texts.chosenOption()->room, texts.chosenOption()->group, texts.chosenOption()->index);",
     "sayAnswer": """
         if (texts.chosenOption()->answerGroup || texts.chosenOption()->answerIndex) {
@@ -704,6 +723,10 @@ class Writer:
             values.update(ROOM=room, OTHER_ROOM=usual[0] if nodes[6:8] == usual[:2] else room)
         elif name in ("sayChosenLine", "sayAnswer"):
             values = {}
+        elif name in ("hint", "sayHint"):
+            values = dict(zip(("STEP", "LINE", "PICTURE", "OTHER")[name == "sayHint":], nodes),
+                          ROOM=("number", str(self.room)))
+            name += {3: " with a picture", 4: " with two pictures"}.get(len(nodes), "")
         elif name == "playMovie":
             values = {"FILE": ("string", '"DATAV\\\\%s' % nodes[0][1][1:]),
                       "FOLLOWER": (nodes[1:] or [("number", "0")])[0]}
@@ -1290,6 +1313,11 @@ class Scenes:
         self.voices = collections.defaultdict(collections.Counter)      # {(room, speaker): how it says its lines}
         scenes = tables.name_methods(tables.read_drafts(drafts), drafts)
         speech = {address: what for scene in scenes.values() for address, what in scene.speech.items()}
+        # The functions of the help are the only ones of the engine that have a scene file.
+        for address, method in self.methods.items():
+            chapter = re.match(r"showHelp$|chapter(\d)Hint", method.name)
+            if chapter:
+                self.rooms[address], self.objects[address] = 100 * int(chapter.group(1) or 1), scenes["A00"].objects
         for scene in scenes.values():
             scene.objects.number = len(self.groups)
             scene.objects.addresses = {name: int(address[2:], 16) for address, name in scene.objects.names.items()}

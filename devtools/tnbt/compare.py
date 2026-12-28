@@ -414,9 +414,12 @@ class Comparison:
             self.push_arguments(method, dice)
             self.player.turns, self.player.limit = 0, game.frames + 2000
             try:
+                # The help and others look at the steps of the story one after the other: many must be done.
+                done = dice.choice((0, 0, 0.5, 0.95))
                 for where, size, numbers in function.compared if number else ():
+                    value = max(numbers) if dice.random() < done else dice.choice(numbers)
                     try:
-                        game.write(where(game.registers[4] - 4), dice.choice(numbers), size)
+                        game.write(where(game.registers[4] - 4), value, size)
                     except (NameError, MachineError):
                         pass        # an index that only the function knows
                 self.compare(address)
@@ -504,6 +507,12 @@ def check_folders(scenes=SCENES, drafts=DRAFTS):
             sys.exit("%s is not there. Make it with: %s" % (folder, command))
 
 
+def chapter_of(method):
+    """The chapter of a function: of its file, "scene_A01.cpp", or of a hint, "chapter1Hint"."""
+    scene, hint = re.match(r"scene_([A-F])", method.file), re.match(r"chapter(\d)", method.name)
+    return ord(scene.group(1)) - ord("A") + 1 if scene else int(hint.group(1)) if hint else 1
+
+
 def choose_methods(folder, names):
     """The functions of the scene files, or only the ones with some names or in some files."""
     methods = [method for path in sorted(glob.glob(os.path.join(folder, "*.cpp"))) for method in read_scene(path)[0]
@@ -537,7 +546,7 @@ def main():
     with concurrent.futures.ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
         work = {}
         for chapters in PARTS:
-            addresses = [method.address for method in chosen if ord(method.file[6]) - ord("A") + 1 in chapters]
+            addresses = [method.address for method in chosen if chapter_of(method) in chapters]
             task = args.game, args.scenes, args.drafts, chapters
             shares = -(-len(addresses) // SHARE)
             for number in range(shares):

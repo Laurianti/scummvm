@@ -1821,6 +1821,52 @@ def fold_movies(lines, silent):
     return result
 
 
+def fold_hints(lines, room):
+    """Write as hint(step, line, picture) what the help says at a point of the story: the picture is for the next times.
+
+    With two pictures they take turns. sayHint(line) is for a line that goes with another one."""
+    result = list(lines)
+    # Help_incid[2] tells which one of the two pictures comes next.
+    turn, one_picture = r"Help_incid\[2\]", r"showHelpPicture\((\d+)\);"
+    alternate = [r"showHelpPicture\(%s(?: \* (\d+))? \+ (\d+)\);" % turn, turn + r" \^= 1;"]
+    either = [r"if \(!%s\) \{" % turn, one_picture, r"\} else \{", one_picture, r"\}", turn + r" \^= 1;"]
+
+    def matches(place, patterns):
+        """The numbers in some lines in a row, or None."""
+        texts = [text for _, text in result[max(place, 0):place + len(patterns)]]
+        found = [re.fullmatch(pattern, text) for pattern, text in zip(patterns, texts)]
+        return [group for one in found for group in one.groups()] if place >= 0 and all(found) else None
+
+    index = len(result) - 1
+    while index > 0:
+        index -= 1
+        depth, text = result[index]
+        line = re.fullmatch(r'startHelpLine\(%d, 90, (\d+)\);( // ".*")?' % room, text)
+        if not line or result[index + 1] != (depth, "waitHelpLine();"):
+            continue
+        start, step, pictures, between = index, None, [], []
+        if re.fullmatch(r"setHelpGesture\(\d\);", result[index - 1][1]) and result[index - 1][0] == depth:
+            start, between = index - 1, [result[index - 1]]
+        for patterns in ([one_picture], alternate, either):
+            place = start - len(patterns) - 2
+            found = matches(place, [r"if \(!setHelpStep\((\d+)\)\) \{"] + patterns + [r"\}"])
+            if found and result[place][0] == depth:
+                step, *pictures = found
+                if patterns is alternate:
+                    pictures = [pictures[1], str(int(pictures[1]) + int(pictures[0] or 1))]
+                start = place
+                break
+        found = matches(start - 1, [r"setHelpStep\((\d+)\);"])
+        if step is None and found and result[start - 1][0] == depth:
+            step, start = found[0], start - 1
+        if step is None:
+            start, between = index, []
+        call = "hint(%s)" % ", ".join([step, line.group(1)] + pictures) if step else "sayHint(%s)" % line.group(1)
+        result[start:index + 2] = between + [(depth, call + ";" + (line.group(2) or ""))]
+        index = start
+    return result
+
+
 def lines_like(text):
     """Some lines of code for match_lines(): a star is any name."""
     lines = [line for line in text.split("\n") if line.strip()]
@@ -2717,6 +2763,10 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     named, chosen = name_flags(functions, texts), chosen_lines(functions)
     with open(os.path.join(folder, FLAGS), "w", encoding="utf-8", newline="\n") as out:
         write_flags(out, functions, named)
+    with io.StringIO() as out, open(
+            os.path.join(folder, "hints.cpp"), "w", encoding="utf-8", newline="\n") as hint_file:
+        print_hints(out, functions, everywhere, texts)
+        hint_file.write(with_flag_names(out.getvalue(), named))
     for scene, parts in scenes.items():
         room, chapter = scene_room(scene), scene_room(scene) // 100
         with io.StringIO() as out:
@@ -2757,6 +2807,17 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
                     write_actions(out, data, spot_names(data, texts), actions, installed, parts.names)
             with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as scene_file:
                 scene_file.write(with_flag_names(out.getvalue(), named))
+
+
+def print_hints(out, functions, everywhere, texts):
+    """The functions of the help, that are in the engine of the original: which hint comes when."""
+    out.write("// The hints that the help gives in each chapter, made by tables.py from the drafts of lift.py.\n"
+              "// The functions are drafts to rewrite: see the README.\n\n")
+    for function in functions:
+        if re.match(r"showHelp$|chapter\dHint", function.name):
+            room = 100 * int((re.findall(r"\d", function.name) or ["1"])[0])
+            write_function(out, function, function.name,
+                           fold_hints(translate(function.body, room, texts, everywhere), room))
 
 
 def spot_names(room, texts):
