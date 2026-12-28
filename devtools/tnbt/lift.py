@@ -448,8 +448,9 @@ class Symbols:
                 elif re.fullmatch('[0-9A-F]{5,8}', first):
                     self.read_name(int(first, 16), *self.NAME_RE.match(rest.strip()).groups())
                 else:
-                    name, count = self.NAME_RE.match(first).groups()[:2]
-                    self.variables[name] = (name, int(count) if count else None, None, rest.strip())
+                    name, count, size = self.NAME_RE.match(first).groups()[:3]
+                    self.variables[name] = (name, int(count) if count else None, int(size) if size else None,
+                                            rest.strip() or None)
             except (AttributeError, ValueError):
                 sys.exit('%s, line %d: not understood: %s' % (os.path.basename(path), number, line.strip()))
 
@@ -1425,7 +1426,14 @@ class BlockLifter:
                     text += '.0'
                 return Expression(text + ('' if size == 8 else 'f'))
             return constant(program.executable.read_value({1: '<B', 2: '<H'}.get(size, '<I'), address))
-        return Expression(program.global_name(address), kind='glob', extra=address)
+        name = program.global_name(address)
+        index = bisect.bisect_right(program.described_addresses, address) - 1
+        if index >= 0:
+            _, count, element, type_name = program.described[program.described_addresses[index]]
+            if count and not type_name and element < size and program.described_name(address):
+                # more than one element at once
+                return Expression('%s(&%s)' % (ACCESS_NAMES[size], name), 1, kind='glob', extra=address)
+        return Expression(name, kind='glob', extra=address)
 
     def memory(self, operand, is_float=False):
         """The expression of a memory operand: a local variable, an argument, a global variable or
@@ -1543,8 +1551,12 @@ class BlockLifter:
             if (self.program.described_name(right.extra, left, whole=True)
                     or all(left.extra[2].value % size for size in OBJECT_SIZES.values())):
                 return self.pointer(right.extra, left)
-            name = self.program.global_name(right.extra, left.extra[1].text)
-            return Expression('&' + name, 2, kind='elem', extra=(name, left.extra[1], left.extra[2].value))
+            # an index that jumps over more than one object is written in objects
+            objects = left.extra[2].value // next(size for size in OBJECT_SIZES.values()
+                                                  if left.extra[2].value % size == 0)
+            index = binary('*', left.extra[1], constant(objects), 3)
+            name = self.program.global_name(right.extra, index.text)
+            return Expression('&' + name, 2, kind='elem', extra=(name, index, left.extra[2].value))
         if right.value is not None and left.kind == 'addr':
             return self.address_of(left.extra + to_signed(right.value))
         if right.value is not None and left.kind == 'this':
@@ -1725,12 +1737,7 @@ class BlockLifter:
             elif this.kind == 'addrl':
                 name = '%s.%s' % (this.extra, name)
             elif this.kind == 'elem':
-                # an index that jumps over more than one object is written in objects
-                element, index, size = this.extra
-                own = OBJECT_SIZES.get(imported.owner) if imported else None
-                if own and size != own and size % own == 0:
-                    element = element.replace('[%s]' % index.text, '[%s * %d]' % (parenthesize(index, 3), size // own))
-                name = '%s.%s' % (element, name)
+                name = '%s.%s' % (this.extra[0], name)
             elif this.kind == 'member':
                 name = 'this->m_%X.%s' % (this.extra, name)
             elif this.kind != 'this':

@@ -154,6 +154,9 @@ gameEngine.Sprite.tablaCamino[2000] Step    # the walk: contCamino is the step i
 gameEngine.Screen.AccionAct Action          # the action that is running
 gameEngine.Chapter.tablaInfoObjetos[32] Item # the close-up of each item
 gameEngine.textControl.ctPersonaje[4] Mouth # 0 the player, 1 the other one
+PS_iStatisticsTable[40*4]                   # the counters of the game
+A04_iRobotFramesWait[2*4]                   # how long each of the two robots waits
+B02_iRobotFramesWait[2*4]
 
 # --- C library
 4ECB96 operator_new
@@ -588,7 +591,9 @@ A1C997 windowActive
 4010C0 initControl(state, Layer *layer, unknown, x, y)    # ? a button of the interface
 429B00 showNoEffect             # ? half a second with another cursor, and a sound: the action does nothing
 
-# --- the dance of room 508
+# --- the exam of room 302 and the dance of room 508
+1FEE810 examPictures[6*1]       # the pictures on the screen, in their order
+1FEE816 examPlace               # the place of the right one: its line is the only one with the same place
 1FF106C instruments[6*1]        # which music each of the six objects plays: 4 and 5 are not for a tango
 
 # --- the inventory on the screen

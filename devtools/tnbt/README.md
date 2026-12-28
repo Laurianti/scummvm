@@ -483,7 +483,7 @@ struct Object 161
 - `struct` describes an object: its size, then the offset and the name of its fields, in lines
   that start with a space. `name Type` is an object, `name[count] Type` an array of them, and the
   drafts then show `objects[2].walkX` in place of an address. The variables that have a name in
-  the saved games can have a type as well.
+  the saved games can have a type, or a number of elements and their size, as well.
 - The tools look for many of the names that are there now, to find the rooms, the items, the goals
   and the calls that they translate: add names, but do not change those.
 - A name that starts with `@` is a function of the compiler that the tool handles itself:

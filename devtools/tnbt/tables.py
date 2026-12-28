@@ -1216,6 +1216,8 @@ def saved_fields(symbols, name):
     if name not in symbols.variables:
         return ""
     _, count, _, type_name = symbols.variables[name]
+    if not type_name:
+        return ""
     structure = symbols.structures[type_name]
     fields = ", ".join("%d %s" % (offset, field[0]) for offset, field in sorted(structure.fields.items()))
     return ": %s %s of %d bytes: %s" % (count or 1, type_name, structure.size, fields)
@@ -1238,7 +1240,10 @@ def print_state(functions, out, game, drafts=DRAFTS):
         used[short] += 1
         if used[short] > 1:
             short = re.sub(r"\W", "_", name)
-        kind = {1: "byte %s;", 2: "uint16 %s;", 4: "uint32 %s;"}.get(size, "byte %%s[%d];" % size) % short
+        # An array of numbers larger than a byte is in symbols.txt.
+        element = symbols.variables.get(name, (name, None, None, None))[2] or 1
+        kind = {1: "byte", 2: "uint16", 4: "uint32"}.get(size) or {1: "byte", 2: "uint16", 4: "uint32"}[element]
+        kind += " %s;" % short if size in (1, 2, 4) else " %s[%d];" % (short, size // element)
         out.write("\t%-40s // %s%s\n" % (kind, name, saved_fields(symbols, name)))
     out.write("};\n")
 
