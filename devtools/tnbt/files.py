@@ -38,6 +38,11 @@ NAMED_ENTRY = 49     # offset, size, kind and a name of 20 UTF-16 characters
 HOTSPOT_NAMES = 99   # the group of the texts that holds the names of the objects
 VERBS = {1: "look", 2: "use", 3: "talk", 4: "go"}
 
+# From this room on, chapter 5 has other items, numbered from 1 again. The program, not the data, says which
+# texts name them: function 49E3E0 of the original. Item 6 is the apple, then the magnetized apple (21).
+SECOND_INVENTORY = 510
+SECOND_ITEM_NAMES = {1: 15, 2: 16, 3: 17, 4: 18, 5: 19, 6: 20, 7: 22, 8: 23, 9: 24, 10: 25, 11: 26, 12: 27, 13: 28}
+
 # The colours of the objects in the pictures of the rooms.
 OBJECT_COLOURS = [bytes(c) for c in ((230, 25, 75), (60, 180, 75), (255, 225, 25), (0, 130, 200), (245, 130, 48),
                                       (145, 30, 180), (70, 240, 240), (240, 50, 230), (210, 245, 60), (250, 190, 212),
@@ -243,12 +248,25 @@ def load_subtitles(path):
 
 
 def object_name(texts, room, hotspot):
+    if room > 0 and room == inventory_room(room):
+        return item_name(texts, room, hotspot)
     return texts.get(text_id(room, HOTSPOT_NAMES, hotspot), ("",))[0]
+
+
+def inventory_room(room):
+    """The room of RESOURCE.TAB that lists the items the player has in a room: 100, 200... or 510."""
+    return SECOND_INVENTORY if SECOND_INVENTORY <= room < 600 else room // 100 * 100
 
 
 def item_name(texts, room, item):
     """The inventory items of a chapter are named in the texts of its first room: 100, 200..."""
-    return texts.get(text_id(room // 100 * 100, HOTSPOT_NAMES, item), ("item %d" % item,))[0]
+    index = item if inventory_room(room) != SECOND_INVENTORY else SECOND_ITEM_NAMES.get(item, item)
+    # A name that only exists in another variant is the one of an item that changes.
+    for variant in range(10):
+        name = texts.get(text_id(room // 100 * 100, HOTSPOT_NAMES, index, variant), ("",))[0]
+        if name:
+            return name
+    return "item %d" % item
 
 
 def print_rooms(game, out):
