@@ -27,8 +27,8 @@ expressions and the control flow of a function, and writes a draft that a person
 into engine code. The drafts are a reverse engineering aid: they are not meant to be compiled.
 
     python lift.py scenes                 list the scenes found in the program
-    python lift.py scene A01 -o a01.cpp   draft of every function of a scene (archive name or number)
-    python lift.py scene all              one draft for each scene, in the folder out
+    python lift.py scene A01 -o a01.cpp   draft of every function of a room ("A00": the code of chapter 1)
+    python lift.py scene all              one draft for each room and each chapter, in the folder out
     python lift.py func 401000 401050     draft of single functions, by address
     python lift.py names                  the saved variables, with their original names
     python lift.py rooms                  what every object of every room does, and its function
@@ -48,6 +48,8 @@ import struct
 import subprocess
 import sys
 
+import files
+
 
 TOOL_FOLDER = os.path.dirname(os.path.abspath(__file__))
 CACHE_FOLDER = os.path.join(TOOL_FOLDER, 'cache')
@@ -65,11 +67,14 @@ OPERAND_SIZES = {'byte': 1, 'word': 2, 'dword': 4, 'qword': 8, 'tbyte': 10}
 # A draft reads the memory at a computed address with B(...), W(...), D(...): the letter tells the size in bytes.
 ACCESS_NAMES = {0: 'P', 1: 'B', 2: 'W', 4: 'D', 8: 'Q', 10: 'T'}
 # The actions of the player on an object, by their number in RESOURCE.TAB.
-ACTION_NAMES = {1: 'look', 2: 'use', 3: 'talk', 4: 'go'}
 
 REGISTER_RE = re.compile(r'\b(e?[abcd]x|[abcd][lh]|e?[sd]i)\b')
 CODE_ADDRESS_RE = re.compile(r'[0-9A-F]{8}')
 LISTING_LINE_RE = re.compile(r'  ([0-9A-F]{8}): (\S.*)')
+# The size of the objects of PS_GFXLib.dll that the scenes keep in arrays.
+OBJECT_SIZES = {'CPSAnim': 48, 'CPSLayer': 948}
+
+POINTER_SET_RE = re.compile(r'dword ptr ds:\[([0-9A-F]+)h\],([0-9A-F]+)h')
 FAR_LOCAL_RE = re.compile(r'\[ebp\+(FF[0-9A-F]{6})h\]')
 
 # While a draft is built, control characters mark places in its text. None of them is left in the output.
@@ -336,25 +341,27 @@ def apply_fixes(text, instructions):
 class Import:
     """A function that the program imports from a DLL.
 
-    Its name, and whether it is a method, come from its decorated C++ name. The number of its
-    arguments comes from the same name as undname explains it, when that is available."""
+    Its name, whether it is a method and the class that owns it come from its decorated C++
+    name. The number of its arguments comes from the same name as undname explains it, when
+    that is available."""
 
     def __init__(self, decorated):
         self.decorated = decorated
         self.name = decorated
         self.is_method = False
+        self.owner = None
         self.argument_count = None
         match = re.match(r'\?\?([01])(\w+?)@@', decorated)
         if match:
             # a constructor or a destructor
-            class_name = match.group(2)
+            class_name = self.owner = match.group(2)
             self.name = class_name if match.group(1) == '0' else '~' + class_name
             self.is_method = True
         else:
             match = re.match(r'\?(\w+?)@(\w+?)@@(\w)', decorated)
             if match:
                 # a member of a class: these letters mark the ones that are not static
-                self.name = match.group(1)
+                self.name, self.owner = match.group(1), match.group(2)
                 self.is_method = match.group(3) in 'AEIMQU'
             elif re.match(r'\?(\w+?)@@Y', decorated):
                 self.name = re.match(r'\?(\w+?)@@Y', decorated).group(1)
@@ -400,74 +407,62 @@ def load_imports(exe, dumpbin, undname):
     return imports
 
 
-def load_texts(path):
-    """The texts of RESOURCE.003: {id: text}.
+class Structure:
+    """An object of the original program, as symbols.txt describes it.
 
-    The file holds the sorted ids, then a record of 403 bytes for each text. A byte of a text
-    is XORed with the byte before it in the file, and the first one with the number of its record."""
-    if not path or not os.path.exists(path):
-        return {}
-    data = open(path, 'rb').read()
-    count = struct.unpack_from('<I', data)[0]
-    ids = struct.unpack_from('<%dI' % count, data, 4)
-    records = 4 + 4 * count
-    texts = {}
-    for index, text_id in enumerate(ids):
-        key = index & 255
-        text = bytearray()
-        for byte in data[records + 403 * index:records + 403 * index + 401]:
-            value = byte ^ key
-            key = byte
-            if not value:
-                break
-            text.append(value)
-        texts[text_id] = text.decode('cp1252', 'replace')
-    return texts
+    fields is {offset: (name, how many, size of one, type)}: how many is None when the field
+    is not an array, and type is the name of another structure, or None."""
+
+    def __init__(self, size):
+        self.size = size
+        self.fields = {}
 
 
-def load_rooms(path):
-    """The actions of RESOURCE.TAB: {room: [(kind, object, action or item, number of the function)]}.
+class Symbols:
+    """What symbols.txt says about the program; the start of that file explains how to write it.
 
-    kind is 'action' for an action of the player on the object, 'item' for an item of the
-    inventory used with it."""
-    if not path or not os.path.exists(path):
-        return {}
-    data = open(path, 'rb').read()
-    count = data[0]
-    ids = struct.unpack_from('<%dH' % count, data, 1)
-    offsets = struct.unpack_from('<%dI' % count, data, 1 + 2 * count)
-    rooms = {}
-    for room, offset in zip(ids, offsets):
-        # skip what comes before the actions: every table starts with the number of its records
-        offset += 20                                    # size of the room and scrolling
-        for _ in range(2):
-            offset += 1 + data[offset] * 37             # triangles or segments with float coordinates
-        groups = data[offset]
-        offset += 1
-        for _ in range(groups):
-            offset += 1 + data[offset] * 29             # light and height tables
-        offset += 1 + data[offset] * 27                 # objects: cursor, places, sides
-        actions = []
-        for kind in ('action', 'item'):
-            records = data[offset]
-            offset += 1
-            for _ in range(records):
-                object_number, what, function, _ = struct.unpack_from('<BBHB', data, offset)
-                actions.append((kind, object_number, what, function))
-                offset += 5
-        rooms[room] = actions
-    return rooms
+    names        {address: name}
+    variables    {address or name of a saved variable: (name, how many or None, size or None, type or None)}
+    parameters   {address of a function, or of a pointer to one: [(type or None, name)]}
+    results      {address of a function: the type of the object that its result points to}
+    structures   {type: Structure}"""
 
+    NAME_RE = re.compile(r'(@?[\w.]+)(?:\[(\d+)(?:\*(\d+))?\])?(?:\((.*)\))?(?:\s+(\w+))?$')
 
-def load_symbols(path):
-    """The names of symbols.txt: {address: name}. A line is "address name"; what follows a # is a note."""
-    symbols = {}
-    if os.path.exists(path):
-        for line in open(path, encoding='utf-8'):
-            parts = line.split('#')[0].split()
-            if len(parts) >= 2:
-                symbols[int(parts[0], 16)] = parts[1]
-    return symbols
+    def __init__(self, path):
+        self.names, self.variables, self.parameters, self.results, self.structures = {}, {}, {}, {}, {}
+        structure = None
+        for number, line in enumerate(open(path, encoding='utf-8') if os.path.exists(path) else (), 1):
+            text = line.split('#')[0].rstrip()
+            first, _, rest = text.strip().partition(' ')
+            if not first:
+                continue
+            try:
+                if first == 'struct':
+                    name, size = rest.split()
+                    structure = self.structures[name] = Structure(int(size, 0))
+                elif text[0].isspace():
+                    name, count, size, _, type_name = self.NAME_RE.match(rest.strip()).groups()
+                    structure.fields[int(first, 0)] = (name, int(count) if count else None, int(size or 0), type_name)
+                elif re.fullmatch('[0-9A-F]{5,8}', first):
+                    self.read_name(int(first, 16), *self.NAME_RE.match(rest.strip()).groups())
+                else:
+                    name, count = self.NAME_RE.match(first).groups()[:2]
+                    self.variables[name] = (name, int(count) if count else None, None, rest.strip())
+            except (AttributeError, ValueError):
+                sys.exit('%s, line %d: not understood: %s' % (os.path.basename(path), number, line.strip()))
+
+    def read_name(self, address, name, count, size, parameters, type_name):
+        """Keep what a line with an address says: a plain name, an array, an object or a function."""
+        if parameters is not None and type_name:
+            self.results[address] = type_name
+        if (count or type_name) and parameters is None:
+            self.variables[address] = (name, int(count) if count else None, int(size) if size else None, type_name)
+        else:
+            self.names[address] = name
+        if parameters is not None:
+            self.parameters[address] = [(' '.join(words[:-1]) or None, words[-1])
+                                        for words in (one.split() for one in parameters.split(',')) if words]
 
 
 # ---------------------------------------------------------------------------------------
@@ -484,7 +479,7 @@ class Expression:
 
     'addr'    the address of a global variable or constant: its address
     'ptr'     the address of a global variable plus an offset: (address, expression of the offset)
-    'elem'    the address of an element of a global array: the text of the element
+    'elem'    the address of an element of a global array: (text of the element, its index, its size)
     'addrl'   the address of a local variable or argument: its name
     'member'  the address of a member of this: its offset
     'func'    the address of a function: its address
@@ -561,6 +556,29 @@ def binary(operator, left, right, precedence):
                       kind='bin', extra=(operator, left, right))
 
 
+def split_offset(offset):
+    """An offset that is not a number, as (the numbers in it, {factor: the text of what it multiplies}).
+
+    None when two of its parts have the same factor: they could not be told apart."""
+    number, parts = 0, {}
+    work = [offset] if offset is not None else []
+    while work:
+        part, factor = work.pop(), 1
+        if part.value is not None:
+            number += to_signed(part.value)
+            continue
+        if part.kind == 'bin' and part.extra[0] == '+':
+            work += part.extra[1:]
+            continue
+        if part.kind == 'bin' and part.extra[0] in ('*', '<<') and part.extra[2].value is not None:
+            factor = part.extra[2].value if part.extra[0] == '*' else 1 << part.extra[2].value
+            part = part.extra[1]
+        if factor in parts:
+            return None
+        parts[factor] = part.text
+    return number, parts
+
+
 class Condition:
     """A condition, kept as a tree so that it can be negated.
 
@@ -612,8 +630,9 @@ class Call:
     in the expressions that use it. In the end the call is written where its token is, or
     before that as "int rN = call;" when its result has got a name."""
 
-    def __init__(self, number, text):
+    def __init__(self, number, text, points_to=None):
         self.number, self.text, self.result_name = number, text, None
+        self.points_to = points_to      # the type of the object that the result points to, when it is known
 
     def token(self):
         """The text that stands for the result of the call in an expression."""
@@ -628,38 +647,52 @@ class Program:
     """The whole program: its instructions, where its functions start, and the names of things.
 
     Building it does the work that needs all the code at once:
-    - the names of symbols.txt are split into plain names, arrays ("name[count*size]") and
-      the functions of the compiler that the tool handles itself ("@name");
     - find_functions finds where every function starts, and which methods are always called
       on the same global object;
     - find_saved_variables takes the original names of the variables from the code that
-      saves a game.
+      saves a game;
+    - the arrays and the objects that symbols.txt describes are put in order of address, to
+      find the one that holds an address.
     The functions are lifted one by one, when function() is asked for them."""
 
-    def __init__(self, executable, instructions, imports, symbols, texts, rooms=None):
+    def __init__(self, executable, instructions, imports, symbols, texts, rooms):
         self.executable = executable
         self.instructions = instructions
         self.imports = imports
-        self.symbols = symbols
-        self.texts = texts
-        self.rooms = rooms or {}
+        self.symbols = symbols.names
+        self.structures = symbols.structures
+        self.parameters = dict(symbols.parameters)
+        self.results = symbols.results
+        self.text_records = texts       # as files.load_texts gives them
+        self.texts = {text_id: record[0] for text_id, record in texts.items()}
+        self.rooms = {room['id']: room for room in rooms}
         self.addresses = sorted(instructions)
         self.index_of = {address: index for index, address in enumerate(self.addresses)}
         # each range is (first address, first address after the section)
         self.code_range = executable.section_range('.text')
         self.rdata_range = executable.section_range('.rdata')
         self.data_range = executable.section_range('.data')
-        self.special_functions = {address: name for address, name in symbols.items() if name.startswith('@')}
-        # {address: (name, number of elements, size of an element)}
-        self.arrays = {}
-        for address, name in list(symbols.items()):
-            match = re.fullmatch(r'(\w+)\[(\d+)\*(\d+)\]', name)
-            if match:
-                self.arrays[address] = (match.group(1), int(match.group(2)), int(match.group(3)))
-                del symbols[address]
+        self.special_functions = {address: name for address, name in self.symbols.items() if name.startswith('@')}
         self.find_functions()
+        # a function that is kept in a pointer has the parameters of the pointer
+        for mnemonic, operands in instructions.values():
+            match = POINTER_SET_RE.fullmatch(operands) if mnemonic == 'mov' else None
+            if match and int(match.group(1), 16) in symbols.parameters:
+                self.parameters.setdefault(int(match.group(2), 16), symbols.parameters[int(match.group(1), 16)])
         self.saved_variables = self.find_saved_variables()
         self.saved_addresses = sorted(self.saved_variables)
+        # {address: (name, how many or None, size of one, type or None)}
+        self.described = {}
+        for address, (_, name, is_object) in self.saved_variables.items():
+            if name in symbols.variables:
+                self.described[address] = symbols.variables[name]
+            elif is_object and 'Animation' in self.structures:
+                self.described[address] = (name, None, None, 'Animation')
+        self.described.update((address, variable) for address, variable in symbols.variables.items()
+                              if isinstance(address, int))
+        for address, (name, count, size, type_name) in self.described.items():
+            self.described[address] = (name, count, size or self.structures[type_name].size, type_name)
+        self.described_addresses = sorted(self.described)
         self._conventions = {}
         self._functions = {}
 
@@ -667,6 +700,10 @@ class Program:
         """The address of the instruction after the one at an address, or None."""
         index = self.index_of.get(address)
         return self.addresses[index + 1] if index is not None and index + 1 < len(self.addresses) else None
+
+    def addresses_between(self, start, end):
+        """The addresses of the instructions from one address to before another."""
+        return self.addresses[bisect.bisect_left(self.addresses, start):bisect.bisect_left(self.addresses, end)]
 
     def previous_address(self, address):
         """The address of the instruction before the one at an address, or None."""
@@ -841,24 +878,59 @@ class Program:
                 return name, address - start, size, is_object
         return None
 
+    def described_name(self, address, offset=None, whole=False):
+        """The name that symbols.txt gives to what lies at an address plus an offset: objects[a1].walkX.
+
+        None when nothing there describes it. whole asks for the name of an object, not for the
+        one of its first field."""
+        parts = split_offset(offset)
+        if parts is None:
+            return None
+        address += parts[0]
+        index = bisect.bisect_right(self.described_addresses, address) - 1
+        if index < 0:
+            return None
+        start = self.described_addresses[index]
+        name, count, size, type_name = self.described[start]
+        if address >= start + size * (count or 1):
+            return None
+        return self.path_to(name, count, size, type_name, address - start, parts[1], whole)
+
+    def path_to(self, name, count, size, type_name, offset, parts, whole):
+        """The name of what lies at an offset in a variable, or None; parts is what split_offset found."""
+        if count is not None or size in parts:
+            # an index on a single object: the ones that come after it are of the same kind
+            element, offset = divmod(offset, size)
+            index = parts.get(size)
+            parts = {factor: text for factor, text in parts.items() if factor != size}
+            name += '[%s]' % (element if index is None else index if element == 0 else '%d + %s' % (element, index))
+        structure = self.structures.get(type_name)
+        if not parts and offset == 0 and (whole or not structure or 0 not in structure.fields):
+            return name
+        if not structure:
+            return None
+        start = max((start for start in structure.fields if start <= offset), default=None)
+        if start is not None:
+            field, field_count, field_size, field_type = structure.fields[start]
+            if field_type or field_size:
+                inner = field_size or self.structures[field_type].size
+                if offset < start + inner * (field_count or 1):
+                    path = self.path_to(field, field_count, inner, field_type, offset - start, parts, whole)
+                    return path and '%s.%s' % (name, path)
+            elif offset == start and not parts:
+                return '%s.%s' % (name, field)
+        return None if parts else '%s.m_%X' % (name, offset)
+
+    def object_name(self, address):
+        """The name of the object at an address: the whole of it, not its first field."""
+        return self.described_name(address, whole=True) or self.global_name(address)
+
     def global_name(self, address, index=None):
         """The name of the variable at an address, or of one of its elements when an index is given."""
+        if index is None and self.described_name(address):
+            return self.described_name(address)
         if address in self.symbols:
             return self.symbols[address] if index is None else '%s[%s]' % (self.symbols[address], index)
-        for base, (name, count, size) in self.arrays.items():
-            if not base <= address < base + count * size:
-                continue
-            element, offset = divmod(address - base, size)
-            if offset == 0:
-                return '%s[%s]' % (name, element if index is None else
-                                   index if element == 0 else '%d + %s' % (element, index))
-            # a member of one of the objects of the array; an index counts bytes, so it is a multiple of the size
-            if index is None:
-                return '%s[%d].m_%X' % (name, element, offset)
-            match = re.fullmatch(r'(.+) \* %d' % size, index)
-            if match:
-                which = match.group(1) if element == 0 else '%d + %s' % (element, match.group(1))
-                return '%s[%s].m_%X' % (name, which, offset)
         saved = self.saved_variable_at(address)
         if not saved:
             return 'g_%X' % address if index is None else 'g_%X[%s]' % (address, index)
@@ -922,6 +994,13 @@ class Function:
         self.find_remainders()
         argument_bytes, self.is_method = program.calling_convention(start)
         self.argument_count = (argument_bytes or 0) // 4
+        # the parameters that symbols.txt names: [(first byte, byte after the last one, type, name)]
+        self.parameters = []
+        for type_name, name in program.parameters.get(start, ()):
+            position = self.parameters[-1][1] if self.parameters else 0
+            by_value = type_name in program.structures and not name.startswith('*')
+            size = program.structures[type_name].size if by_value else 4
+            self.parameters.append((position, position + (size + 3) // 4 * 4, type_name, name))
         self.locals = {}            # {name: size in bytes}
         self.float_locals = set()
         self.this_copies = {}       # the local variables that only hold a copy of this
@@ -933,11 +1012,41 @@ class Function:
         self.find_prologue()
         this_address = program.method_objects.get(start) if self.is_method else None
         if this_address:
-            self.this = Expression('&' + program.global_name(this_address), 2, kind='addr', extra=this_address)
+            self.this = Expression('&' + program.object_name(this_address), 2, kind='addr', extra=this_address)
         else:
             self.this = Expression('this', kind='this')
         self.blocks = {}
         self.build_blocks()
+
+    def argument_name(self, displacement, whole=False):
+        """The name of the argument at ebp plus a displacement, or of the part of it that lies there."""
+        position = displacement - 8
+        for start, end, type_name, name in self.parameters:
+            if start <= position < end:
+                if end - start == 4:
+                    return name.lstrip('*')
+                return self.program.path_to(name, None, end - start, type_name, position - start, {}, whole)
+        # a structure that is passed by value can have a field in the middle of a slot of the stack
+        slot, inside = divmod(position, 4)
+        return 'a%d' % (slot + 1) if not inside else 'a%d.m_%X' % (slot + 1, inside)
+
+    def field_of(self, pointer, displacement):
+        """The name of a field of the object that a parameter, or the result of a call, points to: layer->order.
+
+        None when the object or its field is not known."""
+        type_name = next((type_name for _, _, type_name, name in self.parameters if name == '*' + pointer.text), None)
+        if pointer.kind == 'call':
+            type_name = self.calls[int(CALL_TOKEN_RE.fullmatch(pointer.text).group(1))].points_to
+        structure = self.program.structures.get(type_name)
+        if structure and displacement in structure.fields:
+            return '%s->%s' % (pointer.text, structure.fields[displacement][0])
+        return '%s[%d]' % (pointer.text, displacement) if type_name == 'byte' else None
+
+    def heading(self):
+        """The parameters of the function, as its first line shows them."""
+        shown = ['%s %s' % (type_name or 'int', name) for _, _, type_name, name in self.parameters]
+        named = self.parameters[-1][1] // 4 if self.parameters else 0
+        return ', '.join(shown + ['int a%d' % (number + 1) for number in range(named, self.argument_count)])
 
     def find_addresses(self):
         """The addresses of the instructions of the function: the ones that can be reached from its start."""
@@ -1063,14 +1172,16 @@ class Function:
             if mnemonic == 'push':
                 if operands in ('ebp', 'ebx', 'esi', 'edi'):
                     is_setup = True
-                elif operands == 'ecx' and before == ('mov', 'ebp,esp'):
+                elif operands == 'ecx' and before in (('mov', 'ebp,esp'), ('push', 'eax')):
                     is_setup = True
                 elif operands == '0FFFFFFFFh' and after[0] == 'push':
                     is_setup = self.has_exception_handler = True
                 elif self.has_exception_handler and before == ('push', '0FFFFFFFFh'):
                     is_setup = True
-                elif operands == 'eax' and before and (before[1].startswith('eax,dword ptr fs:')
-                                                       or before == ('xor', 'eax,ebp')):
+                elif operands == 'eax' and before and (
+                        before[1].startswith('eax,dword ptr fs:') or before == ('xor', 'eax,ebp')
+                        or (self.has_exception_handler
+                            and re.fullmatch(r'dword ptr \[ebp-[0-9A-F]+h?\],eax', before[1]))):
                     is_setup = True
             elif mnemonic == 'mov':
                 if (operands == 'ebp,esp' or operands.startswith('eax,dword ptr fs:')
@@ -1262,7 +1373,7 @@ class BlockLifter:
 
     def address_of(self, address):
         """The expression of the address of a global variable."""
-        return Expression('&' + self.program.global_name(address), 2, kind='addr', extra=address)
+        return Expression('&' + self.program.object_name(address), 2, kind='addr', extra=address)
 
     def immediate(self, value, numeric=False):
         """What a number in the code stands for: an address, a string, a function or, if numeric, only a number."""
@@ -1319,7 +1430,7 @@ class BlockLifter:
             if displacement < 0:
                 name = 'local_%X' % -displacement
             elif displacement >= 8:
-                name = 'a%d' % ((displacement - 8) // 4 + 1)
+                name = function.argument_name(displacement)
                 function.argument_count = max(function.argument_count, (displacement - 8) // 4 + 1)
             else:
                 name = 'frame_%d' % displacement
@@ -1351,6 +1462,9 @@ class BlockLifter:
         if base is not None and base.kind == 'ptr':
             address, pointer_offset = base.extra
             offset = pointer_offset if scaled is None else binary('+', pointer_offset, scaled, 4)
+            described = program.described_name(address + displacement, offset)
+            if described:
+                return Expression(described, 1)
             if size == 1:
                 return Expression(program.global_name(address + displacement, offset.text), 1)
             return Expression('%s(&%s + %s)' % (ACCESS_NAMES[size], program.global_name(address + displacement),
@@ -1363,11 +1477,14 @@ class BlockLifter:
             displacement, base = displacement + base.extra, None
         if displacement >= program.rdata_range[0]:
             # the displacement is the address of a global variable, and the registers are an index in it
+            offset = scaled if base is None else base if index is None else binary('+', base, scaled, 4)
+            described = program.described_name(displacement, offset)
+            if described:
+                return Expression(described, 1)
             if base is None and scale == size:
                 return Expression(program.global_name(displacement, index.text), 1)
-            if index is None and base.kind == 'bin' and base.extra[0] == '*' and base.extra[2].value is not None:
+            if index is None and base.kind == 'bin' and base.extra[0] == '*' and base.extra[2].value == size:
                 return Expression(program.global_name(displacement, base.extra[1].text), 1)
-            offset = scaled if base is None else base if index is None else binary('+', base, scaled, 4)
             if size == 1:
                 return Expression(program.global_name(displacement, offset.text), 1)
             return Expression('%s(&%s + %s)' % (ACCESS_NAMES[size], program.global_name(displacement), offset.text), 1)
@@ -1375,7 +1492,11 @@ class BlockLifter:
             return Expression('%s(%s)' % (ACCESS_NAMES[size], binary('+', scaled, constant(displacement), 4).text), 1)
         if index is None:
             if base.kind in ('addrl', 'elem'):
-                return Expression('%s.m_%X' % (base.extra, displacement), 1) if displacement else Expression(base.extra)
+                name = base.extra if base.kind == 'addrl' else base.extra[0]
+                return Expression('%s.m_%X' % (name, displacement), 1) if displacement else Expression(name)
+            field = function.field_of(base, displacement) if base.kind in ('local', 'call') else None
+            if field:
+                return Expression(field, 1)
             if displacement == 0:
                 return Expression('*' + parenthesize(base, 2), 2)
             return Expression('%s->m_%X' % (parenthesize(base, 1), displacement), 1)
@@ -1386,6 +1507,9 @@ class BlockLifter:
         """The expression of the address of a global variable plus an offset that is not a number."""
         if offset is None:
             return self.address_of(address)
+        described = self.program.described_name(address, offset, whole=True)
+        if described:
+            return Expression('&' + described, 2, kind='ptr', extra=(address, offset))
         return Expression('&%s + %s' % (self.program.global_name(address), parenthesize(offset, 4)), 4,
                           kind='ptr', extra=(address, offset))
 
@@ -1404,8 +1528,12 @@ class BlockLifter:
                 return self.pointer(address, other if offset is None else binary('+', offset, other, 4))
         # an index times the size of an element, plus the address of an array
         if right.kind == 'addr' and left.kind == 'bin' and left.extra[0] == '*' and left.extra[2].value is not None:
+            # an element of a known array, or of one that does not hold objects of the graphics library
+            if (self.program.described_name(right.extra, left, whole=True)
+                    or all(left.extra[2].value % size for size in OBJECT_SIZES.values())):
+                return self.pointer(right.extra, left)
             name = self.program.global_name(right.extra, left.extra[1].text)
-            return Expression('&' + name, 2, kind='elem', extra=name)
+            return Expression('&' + name, 2, kind='elem', extra=(name, left.extra[1], left.extra[2].value))
         if right.value is not None and left.kind == 'addr':
             return self.address_of(left.extra + to_signed(right.value))
         if right.value is not None and left.kind == 'this':
@@ -1521,6 +1649,7 @@ class BlockLifter:
         this = None
         argument_count = None
         if target is not None:
+            imported = None
             special = program.special_functions.get(target)
             if special in ('@cookie', '@chkstk'):
                 return
@@ -1552,9 +1681,18 @@ class BlockLifter:
         arguments = self.take_arguments(argument_count)
         if this is not None:
             if this.kind == 'addr':
-                name = '%s.%s' % (program.global_name(this.extra), name)
-            elif this.kind in ('addrl', 'elem'):
+                name = '%s.%s' % (program.object_name(this.extra), name)
+            elif this.kind == 'ptr' and program.described_name(*this.extra, whole=True):
+                name = '%s.%s' % (program.described_name(*this.extra, whole=True), name)
+            elif this.kind == 'addrl':
                 name = '%s.%s' % (this.extra, name)
+            elif this.kind == 'elem':
+                # an index that jumps over more than one object is written in objects
+                element, index, size = this.extra
+                own = OBJECT_SIZES.get(imported.owner) if imported else None
+                if own and size != own and size % own == 0:
+                    element = element.replace('[%s]' % index.text, '[%s * %d]' % (parenthesize(index, 3), size // own))
+                name = '%s.%s' % (element, name)
             elif this.kind == 'member':
                 name = 'this->m_%X.%s' % (this.extra, name)
             elif this.kind != 'this':
@@ -1562,7 +1700,7 @@ class BlockLifter:
         text = '%s(%s)' % (name, ', '.join(argument.text for argument in arguments))
         comment = self.text_comment(arguments)
         self.name_pending_calls(self.calls_in(text))
-        call = Call(len(function.calls) + 1, text)
+        call = Call(len(function.calls) + 1, text, program.results.get(target))
         function.calls[call.number] = call
         for register in ('ecx', 'edx'):
             self.registers[register] = None
@@ -1798,7 +1936,8 @@ class BlockLifter:
             destination, source = parsed
             _, _, _, base_register, index_register, scale, displacement = source
             if base_register == 'ebp' and index_register is None:
-                name = 'local_%X' % -displacement if displacement < 0 else 'a%d' % ((displacement - 8) // 4 + 1)
+                name = ('local_%X' % -displacement if displacement < 0
+                        else self.function.argument_name(displacement, whole=True))
                 if displacement < 0:
                     self.function.locals.setdefault(name, 0)
                 registers[destination[1]] = Expression('&' + name, 2, kind='addrl', extra=name)
@@ -2495,9 +2634,8 @@ def render(function):
             block.return_value = None
     function.returns_value = any(function.blocks[address].return_value is not None for address in shape.order)
     lines = shape.lines()
-    arguments = ', '.join('int a%d' % (number + 1) for number in range(function.argument_count))
     head = '%s %s(%s)' % ('int' if function.returns_value else 'void', program.function_name(function.start),
-                          arguments)
+                          function.heading())
     notes = []
     if function.is_method:
         notes.append('method of %s' % (function.this.text[1:] if function.this.kind == 'addr' else 'an object'))
@@ -2528,104 +2666,143 @@ def render(function):
     numbers = range(1, function.statement_count + 1)
     function.lost_statements = sum(1 for number in numbers if written_statements[number] == 0)
     function.repeated_statements = sum(1 for number in numbers if written_statements[number] > 1)
-    return STATEMENT_MARK_RE.sub('', CALL_MARK_RE.sub('', text))
+    return fold_copies(STATEMENT_MARK_RE.sub('', CALL_MARK_RE.sub('', text)))
+
+
+COPY_RE = re.compile(r'(\t*)(\S+?)(\.|->)m_4 = (.+?)(\.|->)m_4;')
+
+
+def fold_copies(text):
+    """Write as one line the copy of a step of the player, that the original copies four bytes at a time.
+
+    When the copy goes to the stack, it is the argument of the call that follows."""
+    lines = text.split('\n')
+    for index in range(len(lines) - 4, 0, -1):
+        match = COPY_RE.fullmatch(lines[index])
+        if not match:
+            continue
+        depth, target, arrow, source, source_arrow = match.groups()
+        rest = ['%s%s%sm_%X = %s%sm_%X;' % (depth, target, arrow, offset, source, source_arrow, offset)
+                for offset in (8, 12, 16)]
+        first = re.fullmatch(r'%s(\S+) = (.+);' % depth, lines[index - 1])
+        if lines[index + 1:index + 4] != rest or not first:
+            continue
+        # the first line copies the first field, or the whole when it has no name
+        starts = ('*' + target,) if arrow == '->' else (target, target + '.')
+        if not first.group(1).startswith(starts) or source.lstrip('*&') not in first.group(2):
+            continue
+        source = source if source_arrow == '.' else '*' + source
+        call = index + 4
+        if target == 'esp' and call < len(lines) and '(stack' in lines[call]:
+            lines[call] = lines[call].replace('(stack', '(' + source, 1)
+            lines[index - 1:index + 4] = []
+        elif target != 'esp':
+            lines[index - 1:index + 4] = ['%s%s = %s;' % (depth, target if arrow == '.' else '*' + target, source)]
+    return '\n'.join(lines)
 
 
 # ---------------------------------------------------------------------------------------
 # Scenes and commands
 
 
-def find_scenes(program):
-    """The scenes of the game, in the order of their code.
+def installed_by(program, start):
+    """The functions that a function puts in pointers to functions: [(pointer, function)]."""
+    found = []
+    for address in program.addresses_between(start, program.next_function(start)):
+        mnemonic, operands = program.instructions[address]
+        match = POINTER_SET_RE.fullmatch(operands) if mnemonic == 'mov' else None
+        if match and int(match.group(2), 16) in program.function_start_set:
+            found.append((int(match.group(1), 16), int(match.group(2), 16)))
+    return found
 
-    A scene installs its functions with a row of "pointer = function" assignments, in a
-    function that does nothing else. Every scene is a dict: 'installer' is the address of
-    that function, 'installed' its (pointer, function) pairs, 'last' the last function of
-    the scene that it installs, 'start' and 'end' the addresses between which the code of
-    the scene lies, 'functions' the functions there, 'archives' the RESOURCE files that
-    they name."""
+
+def archives_of(program, start):
+    """The RESOURCE files that a function names, in the order of its code."""
+    found = []
+    for address in program.addresses_between(start, program.next_function(start)):
+        mnemonic, operands = program.instructions[address]
+        if mnemonic == 'push' and re.fullmatch(r'[0-9A-F]+h', operands):
+            value = parse_number(operands)
+            if program.rdata_range[0] <= value < program.rdata_range[1]:
+                text = program.executable.read_string(value)
+                if text and re.match(r'L?"RESOURCE\.\w+"', text) and text.strip('L"') not in found:
+                    found.append(text.strip('L"'))
+    return found
+
+
+def find_scenes(program):
+    """The scenes of the game and the code that each chapter shares, in the order of their code.
+
+    The code of a room starts with the function that enters it, the one that loads its archive
+    and the one that installs its functions: the only ones that set the pointer sceneDraw. The
+    code of a chapter comes before its first room, and starts at the function that symbols.txt
+    calls runChapterN; its functions for the items are installed by setUpItemsNNN. Every scene
+    is a dict:
+
+    name        "A01" for the room of RESOURCE.A01, "A00" for the code of chapter 1
+    start, end  the addresses between which its code lies
+    functions   the functions there
+    archives    the RESOURCE files that they name
+    installed   {number of a room: [(pointer, function)]}"""
+    by_name = {name: address for address, name in program.symbols.items()}
     scenes = []
-    for start in program.function_starts:
-        end = program.next_function(start)
-        address = start
-        installed = []
-        other = 0
-        while address is not None and address < end:
-            mnemonic, operands = program.instructions[address]
-            match = (re.fullmatch(r'dword ptr ds:\[([0-9A-F]+)h\],([0-9A-F]+)h', operands)
-                     if mnemonic == 'mov' else None)
-            if match and int(match.group(2), 16) in program.function_start_set:
-                installed.append((int(match.group(1), 16), int(match.group(2), 16)))
-            elif mnemonic == 'ret':
-                break
-            elif (mnemonic, operands) not in (('push', 'ebp'), ('mov', 'ebp,esp'), ('pop', 'ebp')):
-                other += 1
-            address = program.next_address(address)
-        if len(installed) >= 6 and other == 0:
-            scenes.append({'installer': start, 'installed': installed})
+    for index, start in enumerate(program.function_starts):
+        installed = installed_by(program, start)
+        if index >= 2 and any(pointer == by_name.get('sceneDraw') for pointer, _ in installed):
+            name = archives_of(program, program.function_starts[index - 1])[0].split('.')[1]
+            scenes.append({'name': name, 'start': program.function_starts[index - 2],
+                           'installed': {room_number(name): installed}, 'installer': start})
+    for name, address in by_name.items():
+        match = re.fullmatch(r'runChapter(\d)', name)
+        if match:
+            scenes.append({'name': '%c00' % (64 + int(match.group(1))), 'start': address, 'installed': {}})
+    scenes.sort(key=lambda scene: scene['start'])
     for number, scene in enumerate(scenes):
-        # the functions of the scene come after its installer, and before the next one
-        own = [start for _, start in scene['installed']
-               if start > scene['installer'] and (number + 1 == len(scenes)
-                                                  or start < scenes[number + 1]['installer'])]
-        scene['last'] = max(own) if own else scene['installer']
-    for number, scene in enumerate(scenes):
-        if number:
-            scene['start'] = program.next_function(scenes[number - 1]['last'])
+        if number + 1 < len(scenes):
+            scene['end'] = scenes[number + 1]['start']
         else:
-            # the first scene is taken to start two functions before its installer
-            index = bisect.bisect_left(program.function_starts, scene['installer'])
-            scene['start'] = program.function_starts[max(0, index - 2)]
-        scene['end'] = program.next_function(scene['last'])
+            last = max(start for _, start in scene['installed'][room_number(scene['name'])])
+            scene['end'] = program.next_function(last)
         scene['functions'] = [start for start in program.function_starts if scene['start'] <= start < scene['end']]
-        archives = set()
-        for start in scene['functions']:
-            address = start
-            while address is not None and address < program.next_function(start):
-                mnemonic, operands = program.instructions[address]
-                if mnemonic == 'push' and re.fullmatch(r'[0-9A-F]+h', operands):
-                    value = parse_number(operands)
-                    text = None
-                    if program.rdata_range[0] <= value < program.rdata_range[1]:
-                        text = program.executable.read_string(value)
-                    if text and re.match(r'L?"RESOURCE\.\w+"', text):
-                        archives.add(text.strip('L"'))
-                address = program.next_address(address)
-        scene['archives'] = sorted(archives)
+        scene['archives'] = sorted({archive for start in scene['functions'] for archive in archives_of(program, start)})
+        for symbol, address in by_name.items():
+            match = re.fullmatch(r'setUpItems(\d+)', symbol)
+            if match and address in scene['functions']:
+                scene['installed'][int(match.group(1))] = installed_by(program, address)
     return scenes
+
+
+def room_number(name):
+    """The number of a room from the name of its archive: 101 for A01."""
+    return (ord(name[0]) - 64) * 100 + int(name[1:])
 
 
 def player_actions(program, scene):
     """What the player does to get the functions of a scene called: {address: ['look DOOR', ...]}.
 
     RESOURCE.TAB gives, for the objects of a room, the number of the function of each action.
-    The scene puts its functions, by number, in the array that symbols.txt calls "functions"."""
-    table = next((address for address, array in program.arrays.items() if array[0] == 'functions'), None)
+    The scene puts its functions, by number, in the array that symbols.txt calls "functions".
+    The rooms 100, 200... are the inventories: their objects are the items of the chapter."""
+    table = next((address for address, variable in program.described.items() if variable[0] == 'functions'), None)
     actions = collections.defaultdict(list)
-    rooms = []
-    for archive in scene['archives']:
-        match = re.fullmatch(r'RESOURCE\.([A-F])(\d\d)', archive)
-        if match:
-            rooms.append((ord(match.group(1)) - 64) * 100 + int(match.group(2)))
-    if table is None or not rooms:
-        return actions
-    room = rooms[-1]
-    by_number = {(pointer - table) // 4: function for pointer, function in scene['installed']
-                 if table <= pointer < table + 1200}
+    for room, installed in scene['installed'].items():
+        by_number = {(pointer - table) // 4: function for pointer, function in installed
+                     if table is not None and table <= pointer < table + 1200}
+        texts, data = program.text_records, program.rooms.get(room, {'actions': (), 'items': ()})
+        inventory = room == files.inventory_room(room)
 
-    def object_name(owner, number):
-        """The name of an object of a room, or of an item: one of the texts of the group 99."""
-        return program.texts.get(owner * 100000 + 99000 + number * 10) or 'object %d' % number
+        def owner(number):
+            name = files.object_name(texts, room, number) or 'object %d' % number
+            return 'the item ' + name if inventory else name
 
-    for kind, object_number, what, number in program.rooms.get(room, ()):
-        if number not in by_number:
-            continue
-        if kind == 'action':
-            text = '%s %s' % (ACTION_NAMES.get(what, 'action %d on' % what), object_name(room, object_number))
-        else:
-            # the names of the items of the inventory are texts of the chapter, not of the room
-            text = 'use the item %s with %s' % (object_name(room // 100 * 100, what), object_name(room, object_number))
-        actions[by_number[number]].append(text)
+        for thing, verb, number, _ in data['actions']:
+            if number in by_number:
+                verb = files.VERBS.get(verb, 'action %d on' % verb)
+                actions[by_number[number]].append('%s %s' % (verb, owner(thing)))
+        for thing, item, number, _ in data['items']:
+            if number in by_number:
+                name = files.item_name(texts, room, item)
+                actions[by_number[number]].append('use the item %s with %s' % (name, owner(thing)))
     return actions
 
 
@@ -2636,12 +2813,14 @@ def scene_draft(program, scene):
     # a line before a draft tells what the player does to get the function called
     drafts = [(function, text if function is None or function.start not in actions
                else '// %s\n%s' % ('; '.join(actions[function.start]), text)) for function, text in drafts]
-    lines = ['// Draft made by lift.py from the original program: scene %s' % ' '.join(scene['archives']),
-             '// %d functions from %X to %X. The functions that the scene installs:' % (
-                 len(drafts), scene['start'], scene['end'])]
-    for pointer, start in scene['installed']:
-        lines.append('//   %s = %s%s' % (program.global_name(pointer), program.function_name(start),
-                                        '  // ' + '; '.join(actions[start]) if start in actions else ''))
+    lines = ['// Draft made by lift.py from the original program: scene %s, that reads %s' % (
+                 scene['name'], ', '.join(scene['archives']) or 'no archive'),
+             '// %d functions from %X to %X' % (len(drafts), scene['start'], scene['end'])]
+    for room, installed in scene['installed'].items():
+        lines.append('// The functions that it installs for room %d:' % room)
+        for pointer, start in installed:
+            lines.append('//   %s = %s%s' % (program.global_name(pointer), program.function_name(start),
+                                            '  // ' + '; '.join(actions[start]) if start in actions else ''))
     lines.append('')
     for _, text in drafts:
         lines.append(text + '\n')
@@ -2695,9 +2874,8 @@ def main():
         sys.exit('dumpbin.exe not found: it comes with the C++ tools of Visual Studio')
     executable = Executable(exe)
     program = Program(executable, load_listing(exe, dumpbin, executable), load_imports(exe, dumpbin, undname),
-                      load_symbols(os.path.join(TOOL_FOLDER, 'symbols.txt')),
-                      load_texts(os.path.join(args.game, 'Resource', 'RESOURCE.003')),
-                      load_rooms(os.path.join(args.game, 'Resource', 'RESOURCE.TAB')))
+                      Symbols(os.path.join(TOOL_FOLDER, 'symbols.txt')),
+                      files.load_texts(args.game), files.load_rooms(args.game))
     lines = []
 
     if args.command == 'func':
@@ -2706,9 +2884,9 @@ def main():
 
     elif args.command == 'scenes':
         for number, scene in enumerate(find_scenes(program), 1):
-            lines.append('%2d  %X-%X  %3d functions, %2d installed  %s' % (
-                number, scene['start'], scene['end'], len(scene['functions']), len(scene['installed']),
-                ' '.join(scene['archives'])))
+            lines.append('%2d  %s  %X-%X  %3d functions, %2d installed  %s' % (
+                number, scene['name'], scene['start'], scene['end'], len(scene['functions']),
+                sum(len(installed) for installed in scene['installed'].values()), ' '.join(scene['archives'])))
 
     elif args.command == 'scene':
         scenes = find_scenes(program)
@@ -2722,8 +2900,7 @@ def main():
             total = 0
             for scene in scenes:
                 text = scene_draft(program, scene)
-                name = 'scene_%s.cpp' % ('_'.join(archive.split('.')[1] for archive in scene['archives'])
-                                         or '%X' % scene['installer'])
+                name = 'scene_%s.cpp' % scene['name']
                 open(os.path.join(folder, name), 'w', encoding='utf-8', newline='\n').write(text)
                 total += text.count('\n')
                 # the last line of a draft is its summary
@@ -2741,8 +2918,7 @@ def main():
             if key.isdigit():
                 found = scenes[int(key) - 1:int(key)] if int(key) else []
             else:
-                found = [candidate for candidate in scenes
-                         if any(key.upper() in archive for archive in candidate['archives'])]
+                found = [candidate for candidate in scenes if candidate['name'] == key.upper().split('.')[-1]]
             if not found:
                 sys.exit('scene %s: not found. "python lift.py scenes" lists them' % key)
             lines.append(scene_draft(program, found[0]).rstrip('\n'))
@@ -2752,7 +2928,7 @@ def main():
         for scene in find_scenes(program):
             actions = player_actions(program, scene)
             if actions:
-                lines.append('%s' % ' '.join(scene['archives']))
+                lines.append(scene['name'])
                 for start in sorted(actions):
                     count += 1
                     lines.append('  %-12s %s' % (program.function_name(start), '; '.join(actions[start])))

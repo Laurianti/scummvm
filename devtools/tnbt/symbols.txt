@@ -1,11 +1,156 @@
 # Names for the addresses of the original program: "address name  # note".
 # This file is meant to grow by hand, as the meaning of functions and variables is understood.
-# "name[count*size]" is an array. Names that start with @ are handled by the tool itself.
 # A question mark in the note means that the name is a guess from the code, not checked.
+#
+#   address name                      a function or a variable
+#   address name(x, y, Step step)     a function, or a pointer to one, with the names of its parameters
+#   address name(x, y) Type           the same, when what it returns points to an object
+#   address name[count*size]          an array, with the size of an element in bytes
+#   address name Type                 an object, described by a "struct" of this file
+#   address name[count] Type          an array of them
+#   saved.name[count] Type            the same, for a variable that has a name in the saved games
+#   struct Type size                  starts the list of the fields of an object: "offset name", in the
+#                                     lines below it, that start with a space
+#
+# Addresses are hexadecimal; sizes and offsets are too when they start with 0x.
+# Names that start with @ are handled by the tool itself.
 
 4ED130 @ftol      # float to int: called after the value has been loaded on the FPU stack
 4ECA6C @cookie    # stack check added by the compiler
 4ED460 @chkstk    # stack probe of the functions with a large frame
+
+# --- objects of the original
+struct Object 161            # an object of the room, as readRoom fills it from RESOURCE.TAB
+    0x00 icons               # which icons the right button swaps: 1 look and use, 2 look and talk, 4 look and go
+    0x01 cursor              # the first icon: 1 look, 2 use, 3 talk, 4 go
+    0x02 arrow               # ? which picture of the arrow of an exit
+    0x03 arrowDirection      # 0 up, 1 up right, 2 right... 7 up left
+    0x04 walkX               # where the player walks before an action
+    0x08 walkY
+    0x0C turnX               # what the player turns to, without walking
+    0x10 turnY
+    0x14 iconX               # ? where the icon goes when all the objects are shown
+    0x18 iconY
+    0x1C nameX               # where the name goes
+    0x20 nameY
+    0x27 facing              # where the player faces once there: 0 up, 2 right, 4 down, 6 left
+    0x28 leavesAtOnce        # of an exit: a double click leaves without walking
+    0x2A actions[7] Action   # what each verb runs
+    0x3F items[32] Action    # what each item used on the object runs
+    0x9F nameIndex           # its name is the text (99, nameIndex) of the room...
+    0xA0 nameVariant         # ...in one of its variants, or 255 for no name
+
+struct Action 3
+    0x0 function             # an index of functions[]
+    0x2 approach             # 0 turns to the object, 1 walks there, 3 walks without stopping, 255 stays as it is
+
+struct Step 17               # where the player is, or one step of a walk
+    0x0 zone
+    0x1 direction            # 0 up, 1 up right, 2 right... 7 up left
+    0x2 pose
+    0x3 x
+    0x5 y
+    0x7 height
+    0x9 tilt                 # a float
+
+struct Layer 948             # CPSLayer of PS_GFXLib.dll
+    0x00 vtable
+    0x04 ready
+    0x14 visible
+    0x16 order               # the player is drawn after the layer of the room with this number
+    0x17 alpha
+    0x18 width
+    0x1A height
+
+struct Animation 48          # CPSAnim of PS_GFXLib.dll
+    0x00 vtable
+    0x04 ready
+    0x18 frames              # how many
+    0x1A drawnFrame
+    0x2C changed             # DrawFrame draws only when this is 1, and clears it
+    0x2E iFotogramaActual    # the frame it shows
+
+struct Menu 320              # the lines to choose from at one point of a dialogue
+    0x0 options[20] Option
+
+struct Option 16             # see setOption
+    0x0 visible
+    0x1 nextMenu             # 255 ends the dialogue
+    0x2 room                 # the line of the list, that the player also says
+    0x4 group
+    0x6 index
+    0x7 answerRoom           # what the other one answers
+    0x9 answerGroup
+    0xB answerIndex
+    0xC onlyOnce             # it goes away once it has been chosen
+    0xD silent               # the player does not say it
+    0xE delay                # quarters of a second before the event
+    0xF event                # the number that the function of the dialogue gets
+
+struct Line 6                # a line that is being said
+    0x0 text                 # which one of textRecords, or 65535
+    0x2 voice                # which file, or 65535
+    0x4 rows
+    0x5 partsLeft            # a long line goes on in the texts that follow
+
+struct Mouth 12              # how far the mouth of who is talking has got
+    0x1 due                  # 2 when it is time for the next step
+    0x2 speed
+    0x4 position
+    0x6 step
+    0x8 steps
+    0xA speaker
+    0xB channel              # of the voice
+
+struct Text 921              # a text of the chapter in memory
+    0x000 id                 # room * 100000 + group * 1000 + index * 10 + variant
+    0x004 words
+    0x195 speaker
+    0x196 channel
+    0x197 mouths             # one byte for each step, from RESOURCE.004
+    0x397 steps
+
+struct Plane 52              # three points of the room and the plane through them
+    0x24 a                   # height at x, y = -(a * x + b * y + d) / c
+    0x28 b
+    0x2C c
+    0x30 d
+
+struct Item 9                # see setItem
+    0x2 picture
+    0x3 firstFrame
+    0x5 lastFrame
+    0x7 icon
+
+struct Mark 21               # the icon over an object while all of them are shown
+    0x0 object
+    0x1 icon
+    0x2 frame
+    0x4 visible
+    0x5 rectangle
+
+struct CrossingRow 5120
+    0x0 to[32] Crossings
+
+struct Crossings 160         # where two zones touch: the list ends at x = 65535
+    0x0 points[20] Point
+
+struct Point 8
+    0x0 x
+    0x4 y
+
+struct PathRow 960
+    0x0 to[32] Path
+
+struct Path 30               # the zones to go through, one after the other
+    0x0 zones[30*1]
+
+gameEngine.Sprite.camAct Step               # where the player is
+gameEngine.Sprite.camAux Step               # ? the step that is being prepared
+gameEngine.Sprite.tablaCamino[2000] Step    # the walk: contCamino is the step it has got to, totalCamino the last one
+gameEngine.Screen.AccionAct Action          # the action that is running
+gameEngine.Chapter.tablaInfoObjetos[32] Item # the close-up of each item
+gameEngine.textControl.ctPersonaje[4] Mouth # 0 the player, 1 the other one
 
 # --- C library
 4ECB96 operator_new
@@ -37,36 +182,110 @@
 1661465 texts         # texts, fonts and dialogue options
 165F80A videos        # Bink videos, by slot
 A1D7D2 saveFile       # writes the saved variables as XML
-1FAA1A9 room          # data of the room, from RESOURCE.TAB
+1FAA1A9 room          # data of the room, from RESOURCE.TAB; as a number, its width
+1FAA1AB roomHeight
+1FAA1D5 heightPlanes[8] Plane     # map 7 says which one is at a point
+1FAA375 tiltPlanes[8] Plane       # map 8 says which one
+1FAA515 lights[4*1024]            # maps 2 to 5 say which of the 32 of each one
+1FAB515 objects[32] Object        # object 0 is the floor
+92D197 maps[9*65536]              # maps[map][area]: see mapValue
+9BD197 loadedZones                # map 0 as it was loaded: the walks are planned with this one
+9CD197 changedZones               # map 0 as the scene has changed it
+9DD197 loadedObjects              # map 1 as it was loaded
+9ED197 crossings[32] CrossingRow
+A15197 paths[32] PathRow
 1F078AB chapter       # chapter number, then the data of the objects of the inventory
+1F078AC inventoryRoom              # the room 100, 200... of RESOURCE.TAB, with the same fields as room
+1F08C18 itemObjects[32] Object     # its objects are the items
 1FAF27F player        # ? the 3D-like sprite of the character that walks
 52CCC2 functions[300*4]  # functions[k] is called for an object and an action, see RESOURCE.TAB
+
+# --- timers: a function called every 10 ms puts 2 in each of them when it is time; who uses it puts 1
+1660C99 timer20ms
+1660CAC timer40ms
+1660CAB timer70ms
+1660C9B playerTimer        # every 80 ms, for the player
+1660C9E sceneTimers[8*1]   # every 80 ms, for the animations of the scene
+1660CA6 cursorTimer        # every 100 ms
+1660C9D quartersOfSecond   # counts them, until somebody clears it
+1660C9C secondsPlayed
+1FE79AF idleSeconds        # since the player did something
+
+# --- mouse and keys: 1 until somebody clears it
+1660C7C clicked
+1660C7D doubleClicked      # on an exit, or where there is no object
+1660C7F rightClicked
+1660C80 wheelUp
+1660C81 wheelDown
+1660C82 mouseX
+1660C84 mouseY
+1660C64 escapePressed
+1660C65 tabPressed
+1660C66 enterPressed
+1660C67 spacePressed
+
+# --- memory for what is loaded
+52D177 graphicsBuffer      # 247 MB: the next ones are parts of it
+52D17F roomBuffer
+52D18B pictureBuffer
+52D193 areaOfPixel         # two bytes for each pixel of the room
+52D197 packedAreas         # chunk 1 of the room, see decodeAreas
+
+# --- state of the engine
+52CCB3 screenMode          # 0 a room, 1 the inventory, 6 the help
+52D174 previousRoom        # the code of goToRoom that was current before
+52D176 skipWalkIn          # after a double click on an exit: the player appears in the room without walking in
+A1D7E2 loadingGame
+A1C997 windowActive
+165FD36 videoPlaying
+165FD37 videoSlot
+165FD38 videoFrame
+
+# --- lines and dialogues
+166C819 textRecords[2100] Text
+1AF4DC0 playerLine Line
+1AF4DC6 otherLine Line
+1FE79A5 playerPause        # ? counts the frames between two parts of a line
+1AF4DBF otherPause
+1FE79A3 playerBlink        # see randomBlink
+1AF4DBE otherBlink
+1AF4E08 choicesLayer Layer # ? where the lines to choose from are drawn
+1FE79AB inDialogue         # ? while it is 1 the player does not get bored
+1AF5281 menus[20] Menu
+1AF5207 currentMenu        # of the dialogue that is open
+1AF5208 chosenRow
+1AF5209 previousRow        # ? 255 for none
+1AF520A eventDelay
+1AF520B event              # what runChoice passes to its function when the delay is over
+1AF520C choiceMade
+1AF520D optionOfRow[20*1]
+1AF51E2 rowCount
 
 # --- archives
 40F540 ResourceFile   # (name, mode): opens an archive, mode 2 is for RESOURCE.TAB
 40F470 deleteResourceFile
-40F880 readChunk      # (chunk, buffer, maximum size)
-40FAA0 readChunkInTwo # (chunk, buffer, size, buffer, size)
-40FB60 chunkSize      # (chunk)
+40F880 readChunk(chunk, buffer, maximumSize)
+40FAA0 readChunkInTwo(chunk, buffer, size, buffer2, size2)
+40FB60 chunkSize(chunk)
 40FB80 readRoom       # (room, data): one room of RESOURCE.TAB
-4105E0 loadAnimation  # (chunk, buffer, used bytes, animation)
+4105E0 loadAnimation(chunk, buffer, *used, Animation *animation)    # used: the bytes of the buffer taken so far
 40A510 decodeAreas    # run length encoded areas of the room, chunk 1
 
 # --- rooms
-401D10 goToRoom       # (code, ...): the log calls it "Ir a Pantalla", the code is room * 10 + entrance
-401D70 isInRoom       # (code)
+401D10 goToRoom(code, skipWalkIn)    # the log calls it "Ir a Pantalla", the code is room * 10 + entrance
+401D70 isInRoom(code)
 403240 loadRoom       # log: "Cargada Info Pantalla"
 403490 loadChapter    # log: "Cargado Capitulo"
 403780 startRoom      # log: "Inicializada Pantalla"
-401DC0 areaAt         # (x, y)
-401E00 mapValue       # (map, x, y): 0 zone, 1 object, 2-5 light, 6 step sound?
-403390 changeMaps     # (count, {map, from, to}): changes zones or objects while the game runs
+401DC0 areaAt(x, y)
+401E00 mapValue(map, x, y)    # 0 zone, 1 object, 2-5 light, 6 sound of the steps, 7 height, 8 tilt
+403390 changeMaps(count, list)    # {map, from, to} for each change: changes zones or objects while the game runs
 
 # --- each turn of the main loop
 40C050 processMessages
 403100 updateScreen   # messages, then shows the frame every 40 ms or so?
 403140 presentFrame
-403D60 drawScene      # (redraw, with the character, ...)
+403D60 drawScene(redraw, withPlayer, Layer *target)
 
 # --- input and cursor
 401800 clearInput
@@ -76,12 +295,12 @@ A1D7D2 saveFile       # writes the saved variables as XML
 404430 findObject     # (x, y): sets gameEngine.Screen.ucObjetoPanta
 404F70 updateCursor   # (look for objects)
 40E490 setCursorIcon
-40E5E0 holdItem       # (item, picture): an object of the inventory on the cursor
+40E5E0 holdItem(item, picture)    # an object of the inventory on the cursor
 40E6C0 moveObjectName
 
 # --- texts
-407910 say            # (room, group, index): shows the line with text id room*100000 + group*1000 + index*10.
-4173B0 startLine      # shows a line and plays its voice
+407910 say(room, group, index)    # shows the line with text id room*100000 + group*1000 + index*10.
+4173B0 startLine(who, room, group, index, *line, *saying, speaker, channel, withText, withVoice)    # shows a line and plays its voice; 255 takes the speaker or the channel of the text
 4177D0 drawText       # (font, room, group, index, variant, ...)
 417910 findText       # (id, result)
 417A70 wrapText
@@ -89,33 +308,63 @@ A1D7D2 saveFile       # writes the saved variables as XML
 415010 drawLines
 414C60 maxTextWidth   # (font height)
 414D10 fontHeight     # 0 the main font, 1 the smaller one
-4073D0 drawObjectName # (object): the name next to the cursor
-407270 placeObjectName # (x, y): on which side of the cursor the name goes
+4073D0 drawObjectName(object)    # the name next to the cursor
+407270 placeObjectName(x, y)    # on which side of the cursor the name goes
 407240 clearObjectName
 
 # --- dialogues
-4182E0 setOption      # (menu, option, visible, ?, room, group, index of the short text, room, group, index of the line...)
-4184F0 showOption     # (menu, option, visible)
-418550 chosenOption
+4182E0 setOption(menu, option, visible, nextMenu, room, group, index, answerRoom, answerGroup, answerIndex, onlyOnce, silent, delay, event)    # see struct Option
+4184F0 showOption(menu, option, visible)
+418550 chosenOption() Option
 
 # --- inventory
 401660 setItem        # (item, picture, first frame, last frame, icon): the close-up of the item in the video of the items
 
 # --- the character
-406970 placePlayer    # (x, y, direction, pose, zone): the log calls it "PosicionarSprite"
-406C50 walkTo         # (from x, y, to x, y, direction, pose, wait): the log calls it "IrA"
+406970 placePlayer(x, y, direction, pose, zone)    # the log calls it "PosicionarSprite"
+406C50 walkTo(x, y, toX, toY, direction, pose, wait)    # the log calls it "IrA"
 413E10 startPlayerAnimation  # clears the surface where the animation is drawn in place of the character
 405BC0 drawPlayerAnimation   # (animation)
-4055D0 endPlayerAnimation    # (redraw the character)
-405610 drawPlayer
+4055D0 endPlayerAnimation(redraw)
+405610 drawPlayer(redraw, second)    # second is for playerLayer2
 
 # --- videos
-4196D0 openVideo      # (slot, name)
-419A10 closeVideo     # (slot)
-4040C0 playVideo      # (slot, function that can stop it, first frame, last frame)
+4196D0 openVideo(slot, name)
+419A10 closeVideo(slot)
+4040C0 playVideo(slot, canStop, first, last)    # canStop is a function; last 0 is the end of the video
 
-# --- saved games
-4109F0 saveVariable   # (address, size, name)
+# --- saved games: entry 0 of each table is for the engine, 1 to 6 for the chapters, 9 for the sounds
+4109F0 saveVariable(address, size, name)
+40A640 saveGame       # (slot): two pictures of the screen, then every chapter writes its block
+40A800 loadGame       # (slot): clears a chapter when its block starts, then finds each name in the map of the chapter
+1FE9C34 saveChapter[10*4]     # the function of each chapter that writes its variables
+1FE9C5C savedNames[10*4]      # the map of each chapter, from the name of a saved variable to its address
+1FE9C84 resetChapter[10*4]    # the function of each chapter that clears its variables
+1FEC114 variableNames[8*12]   # the maps themselves: the engine, the six chapters, the sounds
+42BAA0 saveEngine
+4321F0 saveChapter1
+450450 saveChapter2
+46C6D0 saveChapter3
+487900 saveChapter4
+4A0270 saveChapter5
+4CEC70 saveChapter6
+42C520 saveSounds
+429BB0 nameEngineVariables    # fills variableNames[0]
+432050 nameChapter1Variables  # each of these also calls the function of every scene of the chapter
+4502C0 nameChapter2Variables
+46C540 nameChapter3Variables
+487770 nameChapter4Variables
+49FF90 nameChapter5Variables
+4CEAE0 nameChapter6Variables
+42BF80 nameSoundVariables
+42BDB0 resetEngine
+432260 resetChapter1
+4504B0 resetChapter2
+46C730 resetChapter3
+487950 resetChapter4
+4A0300 resetChapter5
+4CECD0 resetChapter6
+42C8C0 resetSounds
 
 # --- actions, loading and the room
 40B0A0 beginAction        # ? the player cannot act until endAction: sets the busy flag and clears the input
@@ -127,11 +376,11 @@ A1D7D2 saveFile       # writes the saved variables as XML
 40D540 nothing            # empty function, called after the animations of a room are loaded
 40C370 wstring_tidy       # std::wstring of the C++ library
 40D6F0 randomBlink        # (counter): 1 while the eyes are closed; they close for 2 frames, one time in 75
-40BF20 nearestWalkable    # (x, y, minX, maxX, minY, maxY): moves the point up or down to the walking zone
-40C0A0 startPlayerLine    # (room, group, index)
-412CC0 setPlayerState     # ?
-407A40 updateLine         # one step of a spoken line: skip, state of the voice, end
-40A570 loadAlphaLayer     # ? (archive, chunk, layer, buffer): a DDS chunk with 8 bits of alpha, layer 0 or 1
+40BF20 nearestWalkable(*x, *y, minX, maxX, minY, maxY)    # moves the point up or down to the walking zone
+40C0A0 startPlayerLine(room, group, index)
+412CC0 setPlayerState(state)    # ?
+407A40 updateLine(who, endsAction, canSkip, moveMouth, withText, withVoice, *saying, *line, *pause, *mouth, speaker, channel, whenSilent, *changed, *frame, nextFrame)    # one step of a spoken line: skip, state of the voice, end
+40A570 loadAlphaLayer(*archive, chunk, mask, buffer)    # a DDS chunk with 8 bits of alpha, into playerMask[mask]
 403AB0 endRoom            # frees the graphics of the room; log: "Finalizada Pantalla"
 
 # --- callbacks: the engine and the scenes call each other through these pointers
@@ -141,25 +390,45 @@ A1D7D2 saveFile       # writes the saved variables as XML
 1FAC99B waitPlayerState    # (state): until the player is in that state; set to 40B840
 1FAC987 waitPlayerStill    # ? while the state of the player is 4; set to 40B800
 1FAC983 updateLines        # one step of the lines being said; a scene can replace it, the default is 40B9D0
-1FAC99F sceneDraw          # of the scene (redraw, player): draws the room with its animations
+1FAC99F sceneDraw(redraw, withPlayer)    # of the scene: draws the room with its animations
 1FAC9A7 sceneAnimate       # of the scene: the next frame of its animations
-1FAC9AB sceneObjects       # of the scene (object, or 255 for all): shows the objects in their current state
+1FAC9AB sceneObjects(object)       # of the scene, 255 for all: shows the objects in their current state
+1FAC9AF sceneWalkable(*x, *y)      # of the scene: moves a point where nobody can walk to the nearest one where the player can
+1FAC9B3 sceneRoute(x, y, toX, toY, direction, pose)    # of the scene: the steps of a walk; the default is findRoute
+1FAC9B7 sceneHeight(x, y)          # of the scene: the height of the player at a point; the default is heightAt
+1FAC9BB sceneTilt(x, y)            # of the scene: how much the player leans at a point; the default is tiltAt
+1FAC9BF sceneScroll(x, y)          # ? of the scene: called before the room is drawn, when it is set
+1FE978F sceneMasks(Step step)      # of the scene: turns the masks on and off, before the player is drawn
+1FE9793 scenePlayerLayer(Step step, Layer *layer)    # of the scene: the layer of the room that the player comes after
+
+# --- the layers of the room and of the player
+1FE9797 roomLayers         # how many layers the room has over its background: the scene sets it before it loads
+1FAC9C3 roomLayer[11] Layer   # layer 0 is the background, the others are drawn over it in order
+1FE79CF playerLayer Layer     # where the player is drawn
+1FE7D83 playerLayer2 Layer    # ? the same for the figure that drawPlayer(0, 1) draws
+1FE88BF playerMask[4] Layer   # the alpha layers of the room: each one hides the player behind a part of the picture
+
+# --- walking
+40BA10 findRoute(x, y, toX, toY, direction, pose)    # fills gameEngine.Sprite.tablaCamino, zone by zone
+40BE10 heightAt(x, y)     # map 7 names a plane of the room and the plane gives the height, 1000 at most
+40BEB0 tiltAt(x, y)       # the same with map 8
+40B790 setStep(Step *step, x, y, direction, pose, zone, height, tilt, unknown)
 
 # --- talking, dialogues, inventory
 40D7B0 mouthFrame         # (character): the next frame of the mouth while it talks, one more when the eyes blink
 40D740 playerMouthFrame   # (silent): the same for the player
-418870 setLineColor       # ? (character, blue, green, red): colour of the lines of a character
+418870 setLineColor(speaker, blue, green, red)    # the colour of the lines of a speaker
 418260 resetDialogue      # empties the list of the lines to choose from
 418590 prepareChoices     # ? wraps the lines to choose from (up to 20) and counts their rows
-418800 runChoice          # ? (counter, function): calls the function with the line that was chosen
+418800 runChoice(*counter, function)    # after eventDelay quarters of a second, calls the function with the event of the chosen line
 407E20 updateChoices      # ? the mouse over the lines to choose from
-4014B0 addItem            # (item): puts it in the inventory
-401530 removeItem         # (item): takes it out of the inventory and closes the gap
+4014B0 addItem(item)      # puts it in the inventory
+401530 removeItem(item)   # takes it out of the inventory and closes the gap
 40B100 setLight           # (value): PSGFX_LightKnob
 
 # --- the items in close-up and the help
-41FFD0 showItem           # (item, room, group, index, ?, milliseconds): plays the frames of the item in its video, with a line
-41F9A0 takeItem           # ? (item, ?, room, group, index, ...): the close-up where the player gets an item, with a line
+41FFD0 showItem(item, room, group, index, unknown, milliseconds)    # plays the frames of the item in its video, with a line
+41F9A0 takeItem(item, withSound, room, group, index, room2, group2, index2, milliseconds)    # the close-up where the player gets an item, with one or two lines; a room of 3 is for no line
 4201D0 waitItemLine       # ? goes on drawing the close-up until the line ends
 41B550 showHelpPicture    # (number): a picture of RESOURCE.G01, counted from the first one of the chapter, over the video VX02
 41B2B0 startHelpLine      # ? (room, group, index): a line of the player over the video VX01
@@ -172,6 +441,12 @@ A1D7D2 saveFile       # writes the saved variables as XML
 419230 SaveUserProfile
 420410 USR_LoadGameProfiles
 420500 USR_Init
+430A80 runChapter1    # starts the chapter and goes to the scene of the current room; its code starts here
+44FBB0 runChapter2
+46BE70 runChapter3
+486200 runChapter4
+49DA00 runChapter5
+4CDBB0 runChapter6
 430BB0 A00_Initialize_Chapter_01_The_Party
 44FCC0 B00_Initialize_Chapter_02_The_Tape
 46BFB0 C00_Initialize_Chapter_03_EGYPT
@@ -186,7 +461,7 @@ A1D7D2 saveFile       # writes the saved variables as XML
 404E10 runAction          # (function): log "< Action: %d >"
 405140 logMouse
 419C60 loadSubtitles      # log: "Loading subtitles..."
-4200C0 showItemStill      # ? (room, group, index): like showItem, on the frame where the video of the items is
+4200C0 showItemStill(room, group, index)    # ? like showItem, on the frame where the video of the items is
 
 # --- C++ library: strings and the map of the saved variables
 42D170 map_insert
@@ -202,21 +477,29 @@ A1D7D2 saveFile       # writes the saved variables as XML
 428D90 handleInterface    # ? the inventory and the other parts of the interface
 
 # --- the player, the close-ups and the help
-40CE80 loadPlayerSprites  # (chapter, character, variant): a bank of RESOURCE.SP<chapter>
+40CE80 loadPlayerSprites(chapter, character, variant)    # a bank of RESOURCE.SP<chapter>
 411EB0 loadSpriteBank     # (chapter, character, variant, buffer, ...)
-40D550 directionBetween   # (x, y, to x, to y, direction or 255, ...): one of the 8 directions of the player
-40F330 scrollTo           # (x, y)
+40D550 directionBetween(x, y, toX, toY, direction, onlyDiagonals)    # one of the 8 directions of the player
+40F330 scrollTo(x, y)
 40F440 waitAndClear       # (milliseconds, function, flag): waits, then clears the flag
 4079A0 updatePlayerLine   # one step of the line of the player
 4297F0 showCloseUp        # ? (picture, room, group, index, ...): a close-up that fills the screen, with a line of the player
 41AE80 waitCloseUpLine    # ? goes on drawing the close-up until the line ends
 41B050 openHelp           # ? gets the screen ready for the help: a picture of 500 x 325 at 1150, 287
 41B0F0 closeHelp          # ?
-431040 setChapter1Items   # (item, or 255 for all): the close-up of the items of chapter 1 that change
+430D90 setUpItems100      # the items of a chapter and their functions, that RESOURCE.TAB lists in this room
+44FE70 setUpItems200
+46C1A0 setUpItems300
+4864B0 setUpItems400
+49DEA0 setUpItems500
+49E130 setUpItems510      # the second part of chapter 5, with other items
+4CDF90 setUpItems600
+431040 setChapter1Items(item)    # 255 for all: the close-up of the items of chapter 1 that change
+49E3E0 nameItemsOf510(item)    # 255 for all: the names of the items of room 510 are 15 to 28 of room 500
 
 # --- walking, the lines of the others, the cursor and the saved file
-408C40 nearestCrossing    # (x, y, result x, result y, zone, next zone): the nearest point where the two zones touch
-408900 bestCrossing       # ? the same, with the goal too: (x, y, goal x, goal y, result x, result y, zone, next zone)
+408C40 nearestCrossing(*x, *y, *resultX, *resultY, *zone, *nextZone)    # the nearest point where the two zones touch
+408900 bestCrossing(*x, *y, *goalX, *goalY, *resultX, *resultY, *zone, *nextZone)    # ? the same, with the goal too
 40C180 waitLineOfOther    # (1, 1, 1, 1): waitLine with the function that draws nobody talking
 418490 showOptions        # ? (menu, count, ?, list): shows the lines of a menu
 403720 refreshScreen      # draws the scene and shows it
@@ -226,3 +509,43 @@ A1D7D2 saveFile       # writes the saved variables as XML
 410BA0 endBlock           # ?
 401160 setControlState    # ? (state): the frame of a button of the interface
 401310 drawControl        # ?
+
+# --- the summary of the game: 35 goals, whose texts are 90010 to 90350, and what the player did to reach each one
+1FEADB4 goals[40*1]           # 0 not found yet, 1 to do, 2 done
+41A2A0 showSummary
+1FEADB1 summaryChapter        # the page that is open
+1FE9CAC drawSummary[10*4]     # of each chapter: draws its page and installs the functions of its goals
+1FE9CD4 setGoals[10*4]        # of each chapter: the state of its goals, from the variables of the scenes
+1FE9CFC chapterOfRoom
+4322B0 goalsOfChapter1(byte *goals)
+450DC0 goalsOfChapter2(byte *goals)
+46D240 goalsOfChapter3(byte *goals)
+487980 goalsOfChapter4(byte *goals)
+4A0370 goalsOfChapter5(byte *goals)
+4CED10 goalsOfChapter6(byte *goals)
+432370 drawSummary1(bufferUsed)
+450EF0 drawSummary2(bufferUsed)
+46D310 drawSummary3(bufferUsed)
+487A60 drawSummary4(bufferUsed)
+4A0460 drawSummary5(bufferUsed)
+4CEE30 drawSummary6(bufferUsed)
+
+# --- the icons of all the objects
+1FEB1B8 marks[32] Mark
+1FEB1B3 markCount
+
+# --- small functions of the engine that the scenes call
+40D8C0 showLoadedGame           # after loading a saved game: draws the scene as it was and returns 1
+40A550 currentChapter
+412EA0 isStill                  # ? of the player: not walking and not in an animation
+413830 goBackToRest             # of the player: ends the animation and stands
+418520 isOptionVisible(menu, option)
+404350 startOtherLine(room, group, index)    # a line of who talks to the player
+40C100 updateOtherLine
+40C150 waitOtherLine
+40F1A0 scrollFor(Step step, *x, *y)          # the scrolling that shows the place of the player
+40F270 scrollToPlayer(Step step, always)
+40AFF0 stopFollowingPlayer      # ? the scrolling stays where it is while an animation moves the player
+40B080 followPlayer             # ?
+4010C0 initControl(state, Layer *layer, unknown, x, y)    # ? a button of the interface
+429B00 showNoEffect             # ? half a second with another cursor, and a sound: the action does nothing

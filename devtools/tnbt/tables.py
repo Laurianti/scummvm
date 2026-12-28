@@ -46,7 +46,8 @@ class Function:
     """A function of a draft: where it is, what the player does to run it, and its lines."""
 
     def __init__(self, scene, address, notes, body, owner="", name=""):
-        self.scene = scene        # "A01", or None for the code that comes before the scenes
+        self.scene = scene        # "A01", "A00" for the code of chapter 1, or None for the one of the engine
+        self.room = 0             # 101; 100 for the code of chapter 1
         self.address = address    # "436AD0"
         self.notes = notes        # ["go MANSION"]
         self.body = body          # [(depth, text)]
@@ -66,46 +67,70 @@ class Function:
     def statements(self):
         """Yield (conditions, text) for every statement, with the conditions that lead to it.
 
-        An else branch gets the condition of its if, negated. A case gets "value == case".
+        An else branch gets the condition of its if, negated, and so do the statements that follow
+        an if that returns. A case gets "value == case".
         """
-        stack = []    # [depth, condition, negated conditions, switch value, case]
+        # Each block has its depth, its condition, the ones of the branches before it, negated, the
+        # value and the case of a switch, what the returns before a statement rule out, and whether
+        # all the branches up to this one return.
+        stack = [Block(-1)]
         previous_case = False
+        last = ""
         for depth, text in self.body:
             if text.startswith("}"):
-                closed = stack.pop() if stack and stack[-1][0] == depth else None
+                closed = stack.pop() if len(stack) > 1 and stack[-1].depth == depth else Block(depth)
+                returns = closed.returns and last.startswith("return")
                 rest = text[1:].strip()
                 if rest.startswith("else"):
-                    negated = closed[2] + [closed[1]] if closed and closed[1] else []
                     match = re.match(r"else if \((.*)\) \{$", rest)
-                    stack.append([depth, match.group(1) if match else "", negated, None, None])
+                    negated = closed.negated + [closed.condition] if closed.condition else []
+                    stack.append(Block(depth, match.group(1) if match else "", negated, returns=returns))
+                elif returns and closed.condition:
+                    stack[-1].ruled_out += closed.negated + [closed.condition]
+                last = ""
                 continue
             match = re.match(r"if \((.*)\) \{$", text)
             if match:
-                stack.append([depth, match.group(1), [], None, None])
+                stack.append(Block(depth, match.group(1), returns=True))
             elif re.match(r"switch \((.*)\) \{$", text):
-                stack.append([depth, None, [], text[8:-3], None])
+                stack.append(Block(depth, switch=text[8:-3]))
             elif text.endswith("{"):
-                stack.append([depth, None, [], None, None])
+                stack.append(Block(depth))
             elif re.match(r"(case .*|default):$", text):
                 value = text[5:-1] if text.startswith("case") else "other"
-                if stack and stack[-1][3]:
-                    stack[-1][4] = "%s or %s" % (stack[-1][4], value) if previous_case else value
+                if stack[-1].switch:
+                    stack[-1].case = "%s or %s" % (stack[-1].case, value) if previous_case else value
+                    stack[-1].ruled_out = []
                 previous_case = True
                 continue
             else:
                 conditions = []
-                for _, condition, negated, switch, case in stack:
-                    conditions += [negate(other) for other in negated]
-                    if condition:
-                        conditions.append(condition)
-                    if switch and case:
-                        conditions.append("%s == %s" % (switch, case))
+                for block in stack:
+                    conditions += [negate(other) for other in block.negated]
+                    if block.condition:
+                        conditions.append(block.condition)
+                    if block.switch and block.case:
+                        conditions.append("%s == %s" % (block.switch, block.case))
+                    conditions += [negate(other) for other in block.ruled_out]
                 yield conditions, text
             previous_case = False
+            last = text
+
+
+class Block:
+    """A block of a function while its statements are read: see Function.statements."""
+
+    def __init__(self, depth, condition="", negated=(), switch="", returns=False):
+        self.depth, self.condition, self.negated, self.switch = depth, condition, list(negated), switch
+        self.case, self.ruled_out, self.returns = "", [], returns
 
 
 def negate(condition):
     """The opposite of a condition, without piling up brackets."""
+    match = re.fullmatch(r"([\w.\[\]]+) (==|!=|<|>=|>|<=) ([\w.\[\]-]+)", condition)
+    if match:
+        opposite = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
+        return "%s %s %s" % (match.group(1), opposite[match.group(2)], match.group(3))
     if re.fullmatch(r"!\(.*\)", condition) and condition.count("(") == 1:
         return condition[2:-1]
     if re.fullmatch(r"![\w.\[\]]+", condition):
@@ -116,18 +141,23 @@ def negate(condition):
 
 
 def read_installed(path):
-    """Return what a scene installs, from the head of its draft: {201: "436AD0"} and {"sceneDraw": "4363C0"}."""
-    numbered, named = {}, {}
+    """Return what a scene installs, from the head of its draft.
+
+    By number, for each room: {101: {201: "436AD0"}}, and by name: {"sceneDraw": "4363C0"}."""
+    installed, named = {}, {}
     for line in open(path, encoding="utf-8"):
         if not line.startswith("//"):
             break
+        match = re.match(r"// The functions that it installs for room (\d+):", line)
+        if match:
+            numbered = installed.setdefault(int(match.group(1)), {})
         match = re.match(r"//   functions\[(\d+)\] = sub_([0-9A-F]{6})", line)
         if match:
             numbered[int(match.group(1))] = match.group(2)
         match = re.match(r"//   (\w+) = sub_([0-9A-F]{6})", line)
         if match:
             named[match.group(1)] = match.group(2)
-    return numbered, named
+    return installed, named
 
 
 def read_draft(path):
@@ -167,15 +197,28 @@ def read_drafts(folder):
         sys.exit("%s: no drafts here. Make them with: python lift.py scene all" % folder)
     functions = []
     for path in paths + [os.path.join(folder, "before_scenes.cpp")]:
-        if os.path.exists(path):
-            functions += read_draft(path)
+        if not os.path.exists(path):
+            continue
+        installed = read_installed(path)[0]
+        for function in read_draft(path):
+            if function.scene:
+                function.room = scene_room(function.scene)
+                for room, numbered in installed.items():
+                    if function.address in numbered.values() or re.search(r"Items(Of)?%d$" % room, function.name):
+                        function.room = room
+            functions.append(function)
     return functions
 
 
-def scene_rooms(scene):
-    """The rooms of a scene: "B00_B01" holds rooms 200 and 201."""
-    archives = [part for part in scene.split("_") if re.fullmatch(r"[A-F]\d\d", part)]
-    return [(ord(part[0]) - ord("A") + 1) * 100 + int(part[1:]) for part in archives]
+def scene_room(scene):
+    """The room of a scene: 101 for "A01". The code that a chapter shares is under 100, 200..."""
+    return (ord(scene[0]) - ord("A") + 1) * 100 + int(scene[1:])
+
+
+def scene_name(room):
+    """The name of the scene of a room: "A01" for 101. The items of room 510 are in "E00"."""
+    room = files.inventory_room(room) // 100 * 100 if room == files.inventory_room(room) else room
+    return "%c%02d" % (ord("A") + room // 100 - 1, room % 100)
 
 
 def join(conditions):
@@ -310,7 +353,7 @@ def print_sounds(functions, out, game):
             call = arguments(text, "SND_Reproducir")
             if not call or number(call[2]) is None:
                 continue
-            chapter = scene_rooms(function.scene)[0] // 100 if scene_rooms(function.scene) else 0
+            chapter = function.room // 100
             if chapter not in banks:
                 path = files.game_file(game, "Resource", "RESOURCE.S%02d" % chapter)
                 banks[chapter] = files.load_named(path) if os.path.exists(path) else []
@@ -327,53 +370,52 @@ def identifier(name):
 
 
 def item_frames(functions):
-    """Return {(chapter, item): (picture, first frame, last frame, icon)} from the calls of chapter.setItem.
+    """Return {(inventory, item): [(picture, first frame, last frame, icon)]} from the calls of chapter.setItem.
 
-    Each chapter sets its items when it starts. The frames are the ones of the close-up of the
-    item in the video of the items of the chapter (VA00.000, VB00.000...).
+    The inventory is the room of RESOURCE.TAB that lists the items: 100, 200... The frames are the ones of the
+    close-up of the item in its video. An item that changes has more than one picture.
     """
-    frames = {}
-    # The code of a chapter starts at the function that the log calls X00_Initialize_Chapter_NN.
-    starts = sorted((int(function.address, 16), int(match.group(1))) for function in functions
-                    for match in [re.match(r"[A-F]00_Initialize_Chapter_(\d+)", function.name)] if match)
+    frames = collections.defaultdict(list)
     for function in functions:
-        before = [chapter for address, chapter in starts if address <= int(function.address, 16)]
-        chapter = before[-1] if before else 1
         for _, text in function.statements():
-            call = arguments(text, "chapter.setItem")
+            call = arguments(text, "chapter.setItem") if function.scene else None
             if call and len(call) == 5 and all(number(part) is not None for part in call):
                 values = [number(part) for part in call]
-                frames[(chapter, values[0])] = tuple(values[1:])
+                shown = frames[(files.inventory_room(function.room), values[0])]
+                if tuple(values[1:]) not in shown:
+                    shown.append(tuple(values[1:]))
     return frames
+
+
+def item_video(inventory):
+    """The video with the close-ups of the items of an inventory: VA00.000, or VE50.000 for the room 510."""
+    return "V%c%02d.000" % (ord("A") + inventory // 100 - 1, 50 if inventory == files.SECOND_INVENTORY else 0)
 
 
 def print_items(functions, out, game):
     """The inventory items of every chapter, and where the player gets and loses them."""
     texts = files.load_texts(game)
     frames = item_frames(functions)
-    for chapter in range(1, 7):
-        items = {}
-        for identifier_, (text, _, _) in texts.items():
-            if identifier_ // 1000 == chapter * 10000 + files.HOTSPOT_NAMES and not identifier_ % 10:
-                items[identifier_ % 1000 // 10] = text
-        if not items:
+    for room in sorted(files.load_rooms(game), key=lambda room: room["id"]):
+        inventory = room["id"]
+        if inventory < 100 or inventory != files.inventory_room(inventory):
             continue
-        video = "V%c00.000" % (ord("A") + chapter - 1)
-        out.write("// Chapter %d. The close-ups are frames of %s.\nenum Item%d {\n" % (chapter, video, chapter))
-        for item, name in sorted(items.items()):
-            shown = ""
-            if (chapter, item) in frames:
-                shown = ": picture %d, close-up in frames %d-%d, icon %d" % frames[(chapter, item)]
-            out.write("\t%s = %d, // %s%s\n" % (identifier(name), item, name, shown))
+        out.write("// The items of %s. The close-ups are frames of %s.\nenum Item%d {\n" % (
+            "chapter %d" % (inventory // 100) if inventory != files.SECOND_INVENTORY else "chapter 5 from room 510 on",
+            item_video(inventory), inventory))
+        for item in sorted(thing["id"] for thing in room["objects"] if thing["id"]):
+            name = files.item_name(texts, inventory, item)
+            shown = "; ".join("picture %d, frames %d-%d, icon %d" % picture for picture in frames[(inventory, item)])
+            out.write("\t%s = %d, // %s%s\n" % (identifier(name), item, name, ": " + shown if shown else ""))
         out.write("};\n\n")
     for function in functions:
         for conditions, text in function.statements():
-            for verb in ("addItem", "removeItem"):
+            for verb in ("addItem", "takeItem", "removeItem"):
                 call = arguments(text, verb)
-                if call is None or not function.scene or not scene_rooms(function.scene):
+                if call is None or not function.scene:
                     continue
-                room = scene_rooms(function.scene)[0]
-                name = files.item_name(texts, room, number(call[0])) if number(call[0]) is not None else call[0]
+                item = number(call[0])
+                name = files.item_name(texts, function.room, item) if item is not None else call[0]
                 out.write("%-8s %-44s %-10s %s%s\n" % (
                     function.scene, function.label()[:44], verb, name, join(conditions)))
 
@@ -429,8 +471,20 @@ def print_choices(functions, out, game):
             out.write("\n")
 
 
+def object_point(function, x, y, rooms):
+    """Return (object, x, y) when a point is where the player stands to use an object: objects[2].walkX."""
+    match = re.fullmatch(r"objects\[(\d+)\]\.walkX", x)
+    if match and y == "objects[%s].walkY" % match.group(1):
+        for thing in rooms.get(function.room, {"objects": ()})["objects"]:
+            if thing["id"] == int(match.group(1)):
+                return thing, thing["walk"][0], thing["walk"][1]
+    return None
+
+
 def print_moves(functions, out, game):
     """Where the player walks and is placed, and how long the scenes wait."""
+    texts = files.load_texts(game)
+    rooms = {room["id"]: room for room in files.load_rooms(game)}
     for function in functions:
         if not function.scene:
             continue
@@ -438,9 +492,17 @@ def print_moves(functions, out, game):
             for name, words in (("engine.walkTo", "walk to"), ("engine.placePlayer", "place at")):
                 call = arguments(text, name)
                 if call:
-                    point = call[2:5] if name == "engine.walkTo" else call[:3]
+                    x, y, facing = call[2:5] if name == "engine.walkTo" else call[:3]
+                    found = object_point(function, x, y, rooms)
+                    if found:
+                        thing, x, y = found
+                        name_ = files.object_name(texts, function.room, thing["id"]) or "no name"
+                        y = "%s (object %d, %s)" % (y, thing["id"], name_)
+                        facing = str(thing["facing"]) if facing == "objects[%d].facing" % thing["id"] else facing
+                    if facing.isdigit() and int(facing) < len(files.DIRECTIONS):
+                        facing = files.DIRECTIONS[int(facing)]
                     out.write("%-8s %-44s %-9s %s, %s facing %s%s\n" % (
-                        function.scene, function.label()[:44], words, point[0], point[1], point[2], join(conditions)))
+                        function.scene, function.label()[:44], words, x, y, facing, join(conditions)))
             call = arguments(text, "(*wait)")
             if call:
                 out.write("%-8s %-44s %-9s %s ms%s\n" % (
@@ -492,8 +554,8 @@ def print_zones(functions, out, game):
                 if None in (kind, old, new):
                     what = "?"
                 elif kind:
-                    room = scene_rooms(function.scene)[0] if scene_rooms(function.scene) else 0
-                    what = "object %d (%s) becomes %d" % (old, files.object_name(texts, room, old) or "no name", new)
+                    name = files.object_name(texts, function.room, old) or "no name"
+                    what = "object %d (%s) becomes %d" % (old, name, new)
                 else:
                     what = "zone %d becomes %d" % (old, new)
                 out.write("%-8s %-44s %s%s\n" % (function.scene, function.label()[:44], what, join(conditions)))
@@ -786,7 +848,7 @@ def print_check(functions, out, game):
     close-up of an item must be inside the video of the items.
     """
     texts = files.load_texts(game)
-    rooms = {room["id"] for room in files.load_rooms(game)}
+    rooms = {room["id"]: room for room in files.load_rooms(game)}
     tables_, kinds, banks, zones = {}, {}, {}, {}
     counts = collections.Counter()
     problems = []
@@ -810,16 +872,14 @@ def print_check(functions, out, game):
 
     def walkable(scene, x, y):
         """True when a point is in a walking zone of a room of the scene."""
-        for room in scene_rooms(scene):
-            path = files.game_file(game, "Resource", files.room_archive(room) or "")
-            if room not in zones:
-                # A room has its areas in runs of four bytes and nine maps of 65536 bytes.
-                sizes = [size for _, size in files.read_chunk_table(path)] if os.path.exists(path) else []
-                real = room in room_sizes(game) and len(sizes) > 3 and not sizes[1] % 4 and sizes[2] == 9 * 0x10000
-                zones[room] = Zones(game, room) if real else None
-            if zones[room] and zones[room].at(x, y):
-                return True
-        return False
+        room = scene_room(scene)
+        path = files.game_file(game, "Resource", files.room_archive(room) or "")
+        if room not in zones:
+            # A room has its areas in runs of four bytes and nine maps of 65536 bytes.
+            sizes = [size for _, size in files.read_chunk_table(path)] if os.path.exists(path) else []
+            real = room in room_sizes(game) and len(sizes) > 3 and not sizes[1] % 4 and sizes[2] == 9 * 0x10000
+            zones[room] = Zones(game, room) if real else None
+        return bool(zones[room] and zones[room].at(x, y))
 
     def chunk(archive, number_):
         """What a chunk of a room archive is: "animation", or the kind that files.py gives."""
@@ -863,9 +923,14 @@ def print_check(functions, out, game):
                     problem = "%s has %d frames, not %s" % (target, frames, value)
                     expect("frame", int(value) < frames, function, problem)
             for name, first in (("engine.walkTo", 2), ("engine.placePlayer", 0)):
-                call = arguments(text, name)
-                if call and function.scene and number(call[first]) is not None and number(call[first + 1]) is not None:
-                    x, y = number(call[first]), number(call[first + 1])
+                call = arguments(text, name) if function.scene else None
+                if not call:
+                    continue
+                x, y = number(call[first]), number(call[first + 1])
+                point = object_point(function, call[first], call[first + 1], rooms)
+                if point:
+                    _, x, y = point
+                if x is not None and y is not None:
                     kind = "walk" if first else "place"
                     expect(kind, walkable(function.scene, x, y), function, "%d, %d is not in a walking zone" % (x, y))
             match = VIDEO.search(text)
@@ -896,50 +961,49 @@ def print_check(functions, out, game):
                 expect("line", identifier_ in texts, function, "text %d does not exist%s" % (identifier_, hint))
             for verb in ("addItem", "removeItem"):
                 call = arguments(text, "chapter." + verb)
-                if call and function.scene and scene_rooms(function.scene) and number(call[0]) is not None:
-                    room = scene_rooms(function.scene)[0]
-                    named = files.text_id(room // 100 * 100, files.HOTSPOT_NAMES, number(call[0])) in texts
+                if call and function.scene and number(call[0]) is not None:
+                    named = not files.item_name(texts, function.room, number(call[0])).startswith("item ")
                     expect("item", named, function, "item %s has no name" % call[0])
             call = arguments(text, "SND_Reproducir")
             effect = call and call[0] == "2" and number(call[2]) is not None
-            if effect and function.scene and scene_rooms(function.scene):
-                # A scene with rooms of two chapters can use the sounds of either.
-                chapters = sorted({room // 100 for room in scene_rooms(function.scene)})
-                slot = number(call[2])
-                good = False
-                for chapter in chapters:
-                    if chapter not in banks:
-                        path = files.game_file(game, "Resource", "RESOURCE.S%02d" % chapter)
-                        banks[chapter] = files.load_named(path) if os.path.exists(path) else []
-                    good = good or (0 <= slot < len(banks[chapter]) and banks[chapter][slot][0] != "null.wav")
-                archives = " or ".join("RESOURCE.S%02d" % chapter for chapter in chapters)
-                expect("sound", good, function, "slot %d of %s is empty" % (slot, archives))
-    # The close-up of an item must be inside a video of the items of its chapter: the ones that
-    # the original opens in slot 0. An item without a close-up has frames 0-0.
-    videos = collections.defaultdict(dict)
+            if effect and function.scene:
+                chapter, slot = function.room // 100, number(call[2])
+                if chapter not in banks:
+                    path = files.game_file(game, "Resource", "RESOURCE.S%02d" % chapter)
+                    banks[chapter] = files.load_named(path) if os.path.exists(path) else []
+                good = 0 <= slot < len(banks[chapter]) and banks[chapter][slot][0] != "null.wav"
+                expect("sound", good, function, "slot %d of RESOURCE.S%02d is empty" % (slot, chapter))
+    # The close-up of an item must be inside the video of the items. One without a close-up has frames 0-0.
+    for (inventory, item), pictures in sorted(item_frames(functions).items()):
+        with open(files.game_file(game, "Datav", item_video(inventory)), "rb") as opened:
+            length = struct.unpack_from("<I", opened.read(12), 8)[0]
+        for _, first, last, _ in pictures:
+            if first or last:
+                counts["close-up"] += 1
+                # The frames of a video are counted from 1.
+                if not 1 <= first <= last <= length:
+                    problems.append("%-10s room %d item %d: frames %d-%d, but %s has %d" % (
+                        "close-up", inventory, item, first, last, item_video(inventory), length))
+    # The program names the items of the second inventory of chapter 5: files.py has a copy of that list.
     for function in functions:
-        for _, text in function.statements():
-            match = re.search(r'openVideo\(0, "DATAV\\\\(V([A-F])\d\d\.000)"', text)
-            path = files.game_file(game, "Datav", match.group(1)) if match else ""
-            if os.path.exists(path):
-                with open(path, "rb") as opened:
-                    length = struct.unpack_from("<I", opened.read(12), 8)[0]
-                videos[ord(match.group(2)) - ord("A") + 1][match.group(1)] = length
-    for (chapter, item), (_, first, last, _) in sorted(item_frames(functions).items()):
-        if not first and not last:
-            continue
-        counts["close-up"] += 1
-        # The frames of a video are counted from 1.
-        if not any(1 <= first <= last <= length for length in videos[chapter].values()):
-            have = ", ".join("%s has %d" % pair for pair in sorted(videos[chapter].items()))
-            problems.append("%-10s chapter %d item %d: frames %d-%d, but %s" % (
-                "close-up", chapter, item, first, last, have or "the chapter has no video of the items"))
+        for conditions, text in function.statements() if function.name == "nameItemsOf510" else ():
+            match = re.match(r"itemObjects\[(\d+)\]\.nameIndex = (\d+);$", text)
+            if match and conditions == ["item == 255"]:
+                item, index = map(int, match.groups())
+                counts["name"] += 1
+                if files.SECOND_ITEM_NAMES.get(item) != index:
+                    problems.append("%-10s item %d of room 510 has name %d" % ("name", item, index))
     for kind in sorted(counts):
         wrong = sum(1 for problem in problems if problem.startswith(kind))
         out.write("%-10s %5d checked, %d do not match\n" % (kind, counts[kind], wrong))
     out.write("\n")
     for problem in problems:
         out.write(problem + "\n")
+
+
+def is_player_line(texts_):
+    """True for the statements of a function that takes one step of a line of the player."""
+    return any(text.startswith("engine.updateLine(0, ") for text in texts_)
 
 
 def role(function, installed):
@@ -957,6 +1021,22 @@ def role(function, installed):
         return "installs the functions of the scene"
     if len(calls) == 1 and "texts.startLine(" in calls[0]:
         return "a line of another character"
+    if any(".map_insert(" in text for text in texts_):
+        return "gives the saved games the names of its variables"
+    if calls and all(text.startswith("saveFile.saveVariable(") for text in calls):
+        return "saves its variables"
+    if len(texts_) == 1 and texts_[0].startswith("(*waitLine)("):
+        return "waits for the line of another character"
+    if any("texts.prepareChoices(" in text for text in texts_):
+        return "runs a dialogue"
+    if any(text.startswith(("texts.setOption(", "texts.resetDialogue(")) for text in texts_):
+        return "sets up a dialogue"
+    if any(text.startswith("texts.runChoice(") for text in texts_) and "engine.updateChoices();" in texts_:
+        return "goes on with a dialogue until somebody has to choose"
+    mouths = [name for name in ("playerMouthFrame", "mouthFrame")
+              for text in texts_ if text.startswith("return ") and re.search(r"\b%s\(" % name, text)]
+    if mouths and len(calls) == len(mouths):
+        return "gives the frame of the mouth of %s" % ("the player" if mouths[0] == "playerMouthFrame" else "the other")
     # A condition is not a statement: this looks at every line of the function.
     lines = [text for _, text in function.body]
     targets = {found for text in texts_ for found in re.findall(r"([\w.\[\]]+)\.SetFrame\(", text)}
@@ -964,7 +1044,7 @@ def role(function, installed):
         return "moves the mouth of %s" % targets.pop()
     if len(targets) == 1 and all(".SetFrame(" in text for text in calls):
         return "sets the frame of %s" % targets.pop()
-    loop = [text for depth, text in function.body if text.startswith("while (")]
+    loop = [text for _, text in function.body if text.startswith("while (")]
     drawing = ("(*sceneAnimate)", "(*sceneDraw)", "(*updateLines)", "engine.updateScreen")
     if len(loop) == 1 and calls and all(text.startswith(drawing) for text in calls):
         return "waits %s" % loop[0][:-2].replace("while", "while", 1)
@@ -981,6 +1061,8 @@ def role(function, installed):
         call = arguments(text, "engine.drawPlayerAnimation")
         if call:
             gestures.add(call[0].lstrip("&"))
+    if len(gestures) == 1 and is_player_line(texts_) and len(texts_) <= 6:
+        return "draws the player as %s, talking" % gestures.pop()
     starts = any(text == "player.startPlayerAnimation();" for text in texts_)
     if len(gestures) == 1 and starts and not any(said(text) for text in texts_):
         return "plays the gesture %s of the player" % gestures.pop()
@@ -1041,12 +1123,11 @@ def print_state(functions, out, game, drafts=DRAFTS):
 
 
 def room_functions(functions, drafts, room):
-    """Return the scene of a room, the functions it installs by number, and all its functions by address."""
-    for path in sorted(glob.glob(os.path.join(drafts, "scene_*.cpp"))):
-        scene = os.path.basename(path)[6:-4]
-        if room in scene_rooms(scene):
-            return scene, read_installed(path)[0], {f.address: f for f in functions if f.scene == scene}
-    return None, {}, {}
+    """Return the functions that a room installs, by number, and all the functions of its scene, by address."""
+    path = os.path.join(drafts, "scene_%s.cpp" % scene_name(room)) if room >= 100 else ""
+    if not os.path.exists(path):
+        return {}, {}
+    return read_installed(path)[0].get(room, {}), {f.address: f for f in functions if f.scene == scene_name(room)}
 
 
 def room_actions(room, texts):
@@ -1064,8 +1145,10 @@ def room_actions(room, texts):
 OTHER_SAY = re.compile(r'(\w+)\((\d+), (\d+), (\d+)\);( // ".*")?$')
 WAIT_PLAYER_LINE = "(*waitPlayerLine)(1, 1, 1, 1);"
 WAIT_LINE = re.compile(r"\(\*waitLine\)\(1, 1, 1, 1, &\w+\);$")
-WALK = re.compile(r"engine\.walkTo\(gameEngine\.Sprite\.camAct\[3\], gameEngine\.Sprite\.camAct\[5\], "
+WALK = re.compile(r"engine\.walkTo\(gameEngine\.Sprite\.camAct\.x, gameEngine\.Sprite\.camAct\.y, "
                   r"(.+), (.+), (.+), 0, 1\);$")
+PLACE = re.compile(r"engine\.placePlayer\((.+), (.+), (.+), 0, 255\);$")
+TO_OBJECT = re.compile(r"(walkTo|placePlayer)\(objects\[(\d+)\]\.walkX, objects\[\2\]\.walkY, (.+)\);$")
 GO = re.compile(r"engine\.goToRoom\((\d+), (.+)\);$")
 RANDOM = re.compile(r"randomNumber\(\) % (\d+)")
 NEXT_FRAME = ["(*sceneAnimate)();", "(*sceneDraw)(0, 1);", "engine.updateScreen();"]
@@ -1098,7 +1181,51 @@ def ends_function(body, index):
     return True
 
 
-def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None):
+def fold_changes(body):
+    """Write changeMaps, and the list that it gets on the stack, as changeZone(4, 0) and changeObject(2, 0)."""
+    result = []
+    for depth, text in body:
+        call = re.match(r"engine\.changeMaps\((\w+), &local_([0-9A-F]+)\);$", text)
+        values = []
+        while call and len(values) < len(result):
+            match = re.match(r"local_([0-9A-F]+) = (\d+);$", result[-1 - len(values)][1])
+            if not match or result[-1 - len(values)][0] != depth:
+                break
+            values.append((int(match.group(1), 16), int(match.group(2))))
+        known = dict(reversed(values))
+        count = number(call.group(1)) if call else None
+        if call and count is None:
+            count = known.get(int(call.group(1)[6:], 16), 0)
+        # The list has three bytes for each change: the map, the old value and the new one.
+        places = [int(call.group(2), 16) - offset for offset in range(3 * count)] if count else []
+        own = set(places) | ({int(call.group(1)[6:], 16)} if places and not call.group(1).isdigit() else set())
+        if places and own <= set(known) and {place for place, _ in values[:len(own)]} == own:
+            del result[-len(own):]
+            for first in range(0, 3 * count, 3):
+                kind, old, new = (known[place] for place in places[first:first + 3])
+                result.append((depth, "%s(%d, %d);" % ("changeObject" if kind else "changeZone", old, new)))
+        else:
+            result.append((depth, text))
+    return result
+
+
+def drop_unused(lines):
+    """Take out of the declarations of a function the variables that its translation does not use any more."""
+    used = collections.Counter(name for _, text in lines for name in re.findall(r"\blocal_[0-9A-F]+\b", text))
+    result = []
+    for depth, text in lines:
+        match = re.match(r"(int|byte|int16|float|double) (local_[0-9A-F]+(?:, local_[0-9A-F]+)*);$", text)
+        if match and depth == 1:
+            kept = [name for name in match.group(2).split(", ") if used[name] > 1]
+            if not kept:
+                continue
+            text = "%s %s;" % (match.group(1), ", ".join(kept))
+        if text or result:    # no empty line at the start
+            result.append((depth, text))
+    return result
+
+
+def translate(body, room, texts, names=None, other_lines=(), sounds=None, objects=None, spots=None):
     """Rewrite the calls of a draft that always have the same shape as calls of the engine.
 
     A line that is said and waited for becomes say(group, index), whoever says it; a line of the
@@ -1109,9 +1236,9 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
     """
     names = names or {}
     sounds = sounds or {}
-    objects = objects or {}
     lines = []
     skip = 0
+    body = fold_changes(body)
     for index, (depth, text) in enumerate(body):
         if skip:
             skip -= 1
@@ -1136,6 +1263,14 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         match = WALK.match(text)
         if match:
             text = "walkTo(%s, %s, %s);" % match.groups()
+        match = PLACE.match(text)
+        if match:
+            text = "placePlayer(%s, %s, %s);" % match.groups()
+        match = TO_OBJECT.match(text)
+        if match:
+            # The place where the player stands to use an object, facing the way that the object says.
+            verb, thing, facing = match.groups()
+            text = "%s(objects[%s]%s);" % (verb, thing, "" if facing == "objects[%s].facing" % thing else ", " + facing)
         match = GO.match(text)
         if match:
             code = int(match.group(1))
@@ -1151,6 +1286,10 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         if match:
             item = identifier(files.item_name(texts, room, int(match.group(2))))
             text = "%s(%s, %s" % (match.group(1), item, text[match.end():])
+            # The usual numbers say nothing: one line, with a sound, and half a second when there is no line.
+            text = re.sub(r"^(takeItem\(\w+), 1(, \d+, .+), 3, 0, 0, 0\);", r"\1\2);", text)
+            text = re.sub(r"^(showItem\(\w+, \d+, .+), 0, 500\);", r"\1);", text)
+            text = re.sub(r"^((?:take|show)Item\(\w+), %d(, [^,]+, [^,]+\);)" % room, r"\1\2", text)
         call = arguments(text, "SND_Reproducir") if text.startswith("SND_Reproducir(") else None
         if call and call[0] == "2" and sounds.get(number(call[2])):
             text += " // %s" % sounds[number(call[2])]
@@ -1159,11 +1298,17 @@ def translate(body, room, texts, names=None, other_lines=(), sounds=None, object
         code_part = RANDOM.sub(lambda found: "_random.getRandomNumber(%d)" % (int(found.group(1)) - 1), code_part)
         code_part = FLAG.sub(lambda found: "_state." + found.group(), code_part)
         code_part = re.sub(r"\bsub_([0-9A-F]{6})\b", lambda found: names.get(found.group(1), found.group()), code_part)
-        code_part = re.sub(r"\bg_[0-9A-F]+\b", lambda found: objects.get(found.group(), found.group()), code_part)
+        code_part = objects.rename(code_part) if objects else code_part
+        code_part = re.sub(r"\bobjects\[(\d+)\]", lambda found: "objects[%s]" % (
+            (spots or {}).get(int(found.group(1)), found.group(1))), code_part)
+        code_part = re.sub(r"\.items\[(\d+)\]", lambda found: ".items[%s]" % (
+            identifier(files.item_name(texts, room, int(found.group(1))))), code_part)
+        code_part = re.sub(r"\.actions\[([1-4])\]", lambda found: ".actions[%s]" % (
+            VERB_NAMES[int(found.group(1))]), code_part)
         # The functions of the engine are methods of the same object, and its callbacks are called by name.
         code_part = re.sub(r"\(\*(\w+)\)\(", r"\1(", code_part.replace("engine.", ""))
         lines.append((depth, code_part + ("" if comment < 0 else text[comment:])))
-    return lines
+    return drop_unused(lines)
 
 
 def camel(words):
@@ -1177,20 +1322,26 @@ def camel(words):
 
 def action_name(note):
     """The name of the function of an action of the player, from the note of lift.py."""
-    match = re.match(r"use the item (.+) with (.+)$", note)
+    note = note.replace("the item ", "")
+    match = re.match(r"use (.+) with (.+)$", note)
     if match:
         return camel("use %s with %s" % match.groups())
     verb, _, thing = note.partition(" ")
     return camel({"talk": "talk to", "go": "go to"}.get(verb, verb) + " " + thing)
 
 
-def method_names(functions, installed, number, numbered=None, objects=None):
+def method_names(functions, installed, numbered, objects, uses):
     """Return {address: name} for the functions of a scene, and the addresses that say a line of another character.
 
-    An action of the player gives its name to its function; the functions that the scene installs
-    and the ones whose shape tells their purpose get a name too; the others keep their address.
+    An action of the player gives its name to its function; the functions that the scene installs, the
+    ones whose shape tells their purpose and the ones that others use for a known purpose (uses) get a
+    name too; the others keep their address.
     """
-    callbacks = {"sceneDraw": "drawRoom%d", "sceneAnimate": "animateRoom%d", "sceneObjects": "showObjectsOfRoom%d"}
+    callbacks = {"sceneDraw": "drawRoom%d", "sceneAnimate": "animateRoom%d", "sceneObjects": "showObjectsOfRoom%d",
+                 "sceneWalkable": "nearestWalkableInRoom%d", "sceneRoute": "findRouteInRoom%d",
+                 "sceneHeight": "heightInRoom%d", "sceneTilt": "tiltInRoom%d", "sceneScroll": "scrollRoom%d",
+                 "sceneMasks": "setMasksOfRoom%d", "scenePlayerLayer": "playerLayerOfRoom%d",
+                 "updateLines": "updateLinesOfRoom%d"}
     names, used, others = {}, collections.Counter(), set()
     loaders = {function.address for function in functions if role(function, installed) == "loads the room"}
     # The function that enters a room calls one function for each way in: the code of the place
@@ -1204,10 +1355,19 @@ def method_names(functions, installed, number, numbered=None, objects=None):
                 codes = [re.search(r"== (\d{4})$", condition) for condition in conditions]
                 if arrival and codes and codes[-1]:
                     ways.setdefault(arrival.group(1), int(codes[-1].group(1)))
+    fixed = {"gives the saved games the names of its variables": "nameVariablesOfRoom%d",
+             "saves its variables": "saveRoom%d", "clears its variables": "resetRoom%d",
+             "waits for the line of another character": "waitOtherLine%d",
+             "runs a dialogue": "runDialogue%d", "sets up a dialogue": "setUpDialogue%d",
+             "goes on with a dialogue until somebody has to choose": "waitChoice%d",
+             "gives the frame of the mouth of the player": "playerMouthFrame%d",
+             "gives the frame of the mouth of the other": "otherMouthFrame%d",
+             "loads the room": "loadRoom%d", "installs the functions of the scene": "installRoom%d"}
     for function in functions:
-        purpose = role(function, installed)
+        number = function.room
+        purpose = role(function, installed) or uses.get(function.address, "")
         # The purpose names an animation by its address: use the name of the scene files.
-        purpose = re.sub(r"\bg_[0-9A-F]+\b", lambda found: (objects or {}).get(found.group(), found.group()), purpose)
+        purpose = objects.rename(purpose)
         called = {found for _, text in function.statements() for found in re.findall(r"\bsub_([0-9A-F]{6})\(", text)}
         if not function.name.startswith("sub_"):
             name = function.name    # the name it has in symbols.txt
@@ -1221,14 +1381,15 @@ def method_names(functions, installed, number, numbered=None, objects=None):
             name = callbacks.get(purpose, "room%%d_%s" % purpose) % number
         elif not purpose and called & loaders:
             name = "enterRoom%d" % number
-        elif function.address in (numbered or {}).values():
+        elif function.address in numbered.get(number, {}).values():
             # Installed with a number that no object of the room uses.
-            slot = min(slot for slot, address in numbered.items() if address == function.address)
+            slot = min(slot for slot, address in numbered[number].items() if address == function.address)
             name = "room%dFunction%d" % (number, slot)
-        elif purpose == "loads the room":
-            name = "loadRoom%d" % number
-        elif purpose == "installs the functions of the scene":
-            name = "installRoom%d" % number
+        elif purpose in fixed:
+            name = fixed[purpose] % number
+        elif purpose.startswith("draws the player as "):
+            target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", purpose.split()[4]))
+            name = "draw%sAsTalkingPlayer%d" % (target[:1].upper() + target[1:], number)
         elif purpose == "a line of another character":
             name = "otherLine%d" % number
             others.add(function.address)
@@ -1277,54 +1438,146 @@ def method_names(functions, installed, number, numbered=None, objects=None):
     return names, others
 
 
-# In an animation object of the original, the frame it shows is this many bytes from the start.
-FRAME_FIELD = 0x2E
+class Animations:
+    """The animations of a scene that have no name of their own, named after the chunk they come from.
 
-
-def animation_names(functions):
-    """Return {"g_1FEC380": "animation12"} for the animations of a scene that only have an address.
-
-    An animation is named after the chunk it is loaded from. The variable that holds its frame,
-    which sits inside the object, becomes "animation12.iFotogramaActual", the name that the
-    original gives to the same field of the animations it saves.
+    names holds the ones that are loaded one by one: {"g_1FEC380": "animation12"}. groups holds the ones
+    that are loaded in a loop: (address and chunk of number 0, first and last number that the loop loads). One
+    of a group is animation19 when its number is known, and animation[19 + a1] when it is not.
     """
-    names, used = {}, set()
-    for function in functions:
-        for chunk, kind, target, _ in room_loads(function)[1]:
-            if kind == "animation" and re.fullmatch(r"g_[0-9A-F]+", target) and number(chunk) is not None:
-                name = "animation%d" % number(chunk)
-                if target not in names and name not in used:
-                    names[target] = name
-                    used.add(name)
-    for target, name in list(names.items()):
-        names["g_%X" % (int(target[2:], 16) + FRAME_FIELD)] = name + ".iFotogramaActual"
-    return names
+
+    SIZE = 48
+    # The fields of the object, as symbols.txt calls them.
+    FIELDS = {0x18: "frames", 0x1A: "drawnFrame", 0x2C: "changed", 0x2E: "iFotogramaActual"}
+
+    def __init__(self, functions):
+        self.names, self.groups = {}, []
+        used = set()
+        for function in functions:
+            for chunk, kind, target, _ in room_loads(function)[1]:
+                if kind != "animation" or not target.startswith("g_"):
+                    continue
+                if re.fullmatch(r"g_[0-9A-F]+", target) and number(chunk) is not None:
+                    name = "animation%d" % number(chunk)
+                    if target not in self.names and name not in used:
+                        self.names[target] = name
+                        used.add(name)
+                elif number(chunk) is None:
+                    self.add_group(function, chunk, target)
+        for target, name in list(self.names.items()):
+            for offset, field in self.FIELDS.items():
+                self.names["g_%X" % (int(target[2:], 16) + offset)] = "%s.%s" % (name, field)
+        for address, first, lowest, highest in self.groups:
+            for element in range(lowest, highest + 1):
+                name, place = "animation%d" % (first + element), address + element * self.SIZE
+                if name not in used:
+                    self.names.setdefault("g_%X" % place, name)
+                    for offset, field in self.FIELDS.items():
+                        self.names.setdefault("g_%X" % (place + offset), "%s.%s" % (name, field))
+
+    def add_group(self, function, chunk, target):
+        """Work out which animations a loop loads: chunk "local_20 + 19" into "g_1FEE4E0[local_20]"."""
+        match = re.fullmatch(r"g_([0-9A-F]+)\[(.+)\]", target)
+        if match:
+            address, element = int(match.group(1), 16), linear(match.group(2))
+        else:
+            # "g_1FEE090 + local_18 * 96 + local_1C * 48": the distances are in bytes
+            address, _, offset = target.partition(" + ")
+            address, element = int(address[2:], 16), linear(offset)
+            if not element or any(factor % self.SIZE for factor in element.values()):
+                return
+            element = {name: factor // self.SIZE for name, factor in element.items()}
+        source = linear(chunk)
+        if not source or not element:
+            return
+        first = source.pop("", 0) - element.get("", 0)
+        lowest = highest = element.pop("", 0)
+        if source != element:
+            return
+        for _, text in function.body:
+            loop = re.match(r"for \((\w+) = (\d+); \1 (<|<=) (\d+); \1\+\+\) \{", text)
+            if loop and loop.group(1) in element:
+                lowest += element[loop.group(1)] * int(loop.group(2))
+                highest += element[loop.group(1)] * (int(loop.group(4)) - (loop.group(3) == "<"))
+        group = (address, first, lowest, highest)
+        if group not in self.groups:
+            self.groups.append(group)
+
+    def element_at(self, address):
+        """Return (chunk of the animation, offset inside it) for an address of a group, or None."""
+        for start, first, _, highest in self.groups:
+            if start <= address < start + (highest + 1) * self.SIZE:
+                element, offset = divmod(address - start, self.SIZE)
+                return first + element, offset
+        return None
+
+    def rename(self, text):
+        """The text with the names of the animations in place of their addresses."""
+        def indexed(found):
+            chunk, offset = self.element_at(int(found.group(1), 16)) or (0, 1)
+            return "animation[%s]" % plus(chunk, found.group(2)) if offset == 0 else found.group()
+
+        def field(found):
+            index, step = found.group(2), int(found.group(3))
+            chunk, offset = self.element_at(int(found.group(1), 16)) or (0, 0)
+            if offset not in self.FIELDS or step % self.SIZE:
+                return found.group()
+            index = index if step == self.SIZE else "%s * %d" % (index, step // self.SIZE)
+            return "animation[%s].%s" % (plus(chunk, index), self.FIELDS[offset])
+
+        if self.groups:
+            text = re.sub(r"\bW\(&g_([0-9A-F]+) \+ ([\w.\[\]]+) \* (\d+)\)", field, text)
+            text = re.sub(r"\bg_([0-9A-F]+)\[([^\[\]]+(?:\[\d+\][^\[\]]*)?)\]", indexed, text)
+        return re.sub(r"\bg_[0-9A-F]+\b", lambda found: self.names.get(found.group(), found.group()), text)
 
 
-def name_methods(functions, game, drafts):
+def plus(first, index):
+    """A number plus an index, as text: "19 + a1"."""
+    return "%d + %s" % (first, index) if first else index
+
+
+def linear(text):
+    """A sum as {variable: factor}, with its number under "": "local_18 * 2 + 9" is {"local_18": 2, "": 9}.
+
+    None when the text is something else.
+    """
+    parts = collections.Counter()
+    for sign, term in re.findall(r"(^| [+-] )([^+-]+?)(?= [+-] |$)", text):
+        match = re.fullmatch(r"(\w+)(?: \* (\d+))?", term.strip())
+        if not match:
+            return None
+        factor = -1 if "-" in sign else 1
+        if match.group(1).isdigit():
+            parts[""] += factor * int(match.group(1))
+        else:
+            parts[match.group(1)] += factor * int(match.group(2) or 1)
+    return dict(parts)
+
+
+Scene = collections.namedtuple("Scene", "functions names others installed objects")
+
+
+def name_methods(functions, drafts):
     """Give every function of every scene the name it has in the scene files.
 
-    Return, for each scene, its functions, the room that numbers its names, the functions that
-    say the line of another character, and what the scene installs by number.
+    Return, for each scene, its functions, their names, the ones that say the line of another
+    character, what the scene installs by number, and the names of its animations.
     """
-    rooms = {room["id"] for room in files.load_rooms(game)}
     by_scene = collections.OrderedDict()
     for function in functions:
         if function.scene:
             by_scene.setdefault(function.scene, []).append(function)
+    # What a chapter calls to clear its variables: a function for each scene.
+    uses = {address: "clears its variables" for function in functions if re.match(r"resetChapter\d$", function.name)
+            for _, text in function.body for address in re.findall(r"\bsub_([0-9A-F]{6})\(\);", text)}
     scenes = collections.OrderedDict()
-    taken = set()
     for scene, scene_functions in by_scene.items():
         numbered, named = read_installed(os.path.join(drafts, "scene_%s.cpp" % scene))
-        numbers = [number_ for number_ in scene_rooms(scene) if number_ in rooms]
-        # Scenes that share their first room take the next one, so that the names stay different.
-        first = ([number_ for number_ in numbers if number_ not in taken] + numbers + [0])[0]
-        taken.add(first)
-        objects = animation_names(scene_functions)
-        names, others = method_names(scene_functions, named, first, numbered, objects)
+        objects = Animations(scene_functions)
+        names, others = method_names(scene_functions, named, numbered, objects, uses)
         for function in scene_functions:
             function.method = names[function.address]
-        scenes[scene] = (scene_functions, numbers, first, names, others, numbered, objects)
+        scenes[scene] = Scene(scene_functions, names, others, numbered, objects)
     return scenes
 
 
@@ -1340,18 +1593,23 @@ def write_function(out, function, name, lines, alike=1):
     out.write("}\n\n")
 
 
-def write_actions(out, number, actions, installed, names, name):
+def write_actions(out, room, spots, actions, installed, names):
     """Write the switch that runs the function of each action of a room: hotspot, verb and item."""
-    spots = collections.OrderedDict((action[0], action[1]) for action in actions)
-    out.write("enum Room%dSpot {\n" % number)
-    for spot, spot_name in spots.items():
-        constant = identifier("%s %d" % (spot_name or "spot", number))
-        out.write("\t%s = %d, // %s\n" % (constant, spot, spot_name or "no name"))
-    out.write("};\n\n")
-    out.write("void NextBigThingEngine::%s(byte spot, Verb verb, byte item) {\n" % name)
+    number_ = room["id"]
+    if number_ != files.inventory_room(number_):
+        out.write("enum Room%dSpot {\n" % number_)
+        for spot, constant in spots.items():
+            name = next((action[1] for action in actions if action[0] == spot), "")
+            out.write("\t%s = %d, // %s\n" % (constant, spot, name or "no name"))
+        out.write("};\n\n")
+    else:
+        out.write("// What the player does with the items: they are in tables/items.txt, enum Item%d.\n" % number_)
+    out.write("void NextBigThingEngine::room%dAction(byte spot, Verb verb, byte item) {\n" % number_)
     out.write("\tswitch (spot) {\n")
-    for spot, spot_name in spots.items():
-        out.write("\tcase %s:\n\t\tswitch (verb) {\n" % identifier("%s %d" % (spot_name or "spot", number)))
+    for spot, constant in spots.items():
+        if not any(action[0] == spot for action in actions):
+            continue
+        out.write("\tcase %s:\n\t\tswitch (verb) {\n" % constant)
         verbs = collections.OrderedDict()
         for hotspot, _, verb, item, item_name, function in actions:
             if hotspot == spot:
@@ -1402,7 +1660,7 @@ def write_summary(out, game, scene_functions, objects):
                     where = "%3d frames at %d,%d - %d,%d" % (
                         len(frames), min(f[0] for f in drawn), min(f[2] for f in drawn),
                         max(f[1] for f in drawn), max(f[3] for f in drawn))
-                name = objects.get(target, target)
+                name = objects.names.get(target, target)
                 out.write("//   chunk %-3s %-26s %s%s\n" % (chunk, name, where, join(conditions)))
     exits = []
     for function in scene_functions:
@@ -1425,42 +1683,60 @@ def print_skeleton(functions, folder, game, drafts=DRAFTS):
     texts = files.load_texts(game)
     rooms = {room["id"]: room for room in files.load_rooms(game)}
     os.makedirs(folder, exist_ok=True)
-    taken = set()
     alike, _ = find_shapes(functions)
-    scenes = name_methods(functions, game, drafts)
+    scenes = name_methods(functions, drafts)
     # A scene can call a function that sits in the file of another one.
     everywhere = {function.address: function.method for function in functions if function.scene}
     for scene, parts in scenes.items():
-        scene_functions, numbers, number_, names, others, numbered, objects = parts
+        room, chapter = scene_room(scene), scene_room(scene) // 100
         with open(os.path.join(folder, "scene_%s.cpp" % scene), "w", encoding="utf-8", newline="\n") as out:
-            out.write("// Scene %s of the original program, made by tables.py from the drafts of lift.py.\n" % scene)
+            if room % 100:
+                out.write("// The scene of room %d, made by tables.py from the drafts of lift.py.\n" % room)
+            else:
+                out.write("// What the rooms of chapter %d share, made by tables.py from the drafts of lift.py.\n"
+                          % chapter)
             out.write("// The functions are drafts to rewrite: see the README.\n\n")
-            for room in numbers:
-                archive = files.room_archive(room)
-                path = files.game_file(game, "Resource", archive)
-                if os.path.exists(path) and rooms[room]["width"]:
-                    out.write("const Room kRoom%d = {kRoom%d, %d, %d, %d, \"%s\", %d, %d, %d};\n" % (
-                        room, room, rooms[room]["width"], rooms[room]["height"], len(files.read_chunk_table(path)),
-                        archive, files.BACKGROUND_CHUNK, files.AREAS_CHUNK, files.ROUTES_CHUNK))
-            out.write("\n")
-            write_summary(out, game, scene_functions, objects)
-            sounds = {}
-            for chapter in sorted({room // 100 for room in numbers}, reverse=True):
-                path = files.game_file(game, "Resource", "RESOURCE.S%02d" % chapter)
-                for slot, entry in enumerate(files.load_named(path) if os.path.exists(path) else []):
-                    if entry[0] and entry[0] != "null.wav":
-                        sounds[slot] = entry[0]
-            for function in scene_functions:
-                lines = translate(function.body, number_, texts, everywhere, others, sounds, objects)
-                write_function(out, function, names[function.address], lines, alike.get(function.address, 1))
-            for room in numbers:
-                actions = [action for action in room_actions(rooms[room], texts) if action[5] in numbered]
+            archive = files.room_archive(room)
+            path = files.game_file(game, "Resource", archive)
+            if room % 100 and os.path.exists(path) and rooms.get(room, {"width": 0})["width"]:
+                out.write("const Room kRoom%d = {kRoom%d, %d, %d, %d, \"%s\", %d, %d, %d};\n\n" % (
+                    room, room, rooms[room]["width"], rooms[room]["height"], len(files.read_chunk_table(path)),
+                    archive, files.BACKGROUND_CHUNK, files.AREAS_CHUNK, files.ROUTES_CHUNK))
+            write_summary(out, game, parts.functions, parts.objects)
+            path = files.game_file(game, "Resource", "RESOURCE.S%02d" % chapter)
+            entries = files.load_named(path) if os.path.exists(path) else []
+            sounds = {slot: entry[0] for slot, entry in enumerate(entries) if entry[0] and entry[0] != "null.wav"}
+            for function in parts.functions:
+                if parts.names[function.address].startswith("nameVariablesOf"):
+                    out.write("// %s in the original: only gives the saved games the names of the variables, "
+                              "that are in tables/state.cpp\n\n" % function.address)
+                    continue
+                spots = spot_names(rooms.get(function.room), texts)
+                lines = translate(function.body, function.room, texts, everywhere, parts.others, sounds, parts.objects,
+                                  spots)
+                write_function(out, function, parts.names[function.address], lines, alike.get(function.address, 1))
+            for number_, installed in parts.installed.items():
+                data = rooms.get(number_)
+                actions = [action for action in room_actions(data, texts) if action[5] in installed] if data else []
                 if actions:
-                    # A room with two scenes gets two switches: the second one is named after its scene.
-                    name = "room%dAction" % room
-                    name = name if name not in taken else "%sOfScene%s" % (name, scene.replace("_", ""))
-                    taken.add(name)
-                    write_actions(out, room, actions, numbered, names, name)
+                    write_actions(out, data, spot_names(data, texts), actions, installed, parts.names)
+
+
+def spot_names(room, texts):
+    """Return {number: constant} for the objects of a room, as the scene files name them: {5: "kHood101"}.
+
+    The objects of an inventory are its items, that have the names of tables/items.txt.
+    """
+    if not room:
+        return {}
+    number_ = room["id"]
+    names = {thing["id"]: files.object_name(texts, number_, thing["id"]) for thing in room["objects"] if thing["id"]}
+    if number_ == files.inventory_room(number_):
+        return {spot: identifier(name) for spot, name in names.items()}
+    used = collections.Counter(names.values())
+    # Objects with the same name, or without one, are told apart by their number.
+    return {spot: identifier("%s %d" % (name if name and used[name] == 1 else "%s spot %d" % (name, spot), number_))
+            for spot, name in names.items()}
 
 
 def shape(function):
@@ -1529,8 +1805,8 @@ def print_unreached(functions, out, game, drafts=DRAFTS):
     installed = {}
     for function in functions:
         if function.scene and function.scene not in installed:
-            numbered, named = read_installed(os.path.join(drafts, "scene_%s.cpp" % function.scene))
-            installed[function.scene] = set(numbered.values()) | set(named.values())
+            by_room, named = read_installed(os.path.join(drafts, "scene_%s.cpp" % function.scene))
+            installed[function.scene] = set(named.values()).union(*(numbered.values() for numbered in by_room.values()))
         if function.scene and not function.notes and function.address not in referred:
             # The first function of a scene is the one that the engine calls to enter it.
             enters = function.method.startswith("enterRoom") or not function.name.startswith("sub_")
@@ -1542,7 +1818,7 @@ def print_tests(functions, out, game, drafts=DRAFTS):
     """A sheet for the testers: every action of every room, with the lines it can say."""
     texts = files.load_texts(game)
     for room in files.load_rooms(game):
-        scene, installed, by_address = room_functions(functions, drafts, room["id"])
+        installed, by_address = room_functions(functions, drafts, room["id"])
         actions = [action for action in room_actions(room, texts) if action[5] in installed]
         if not actions:
             continue
@@ -1635,7 +1911,7 @@ TABLES = collections.OrderedDict([
 NEED_DRAFTS = (print_state, print_tests, print_calls, print_unreached)
 
 
-SCENE_AT_START = re.compile(r"(?:scene +|\w[\w-]* +)?([A-F]\d\d(?:_[A-F]\d\d|_IFZ)*)(?= )")
+SCENE_AT_START = re.compile(r"(?:scene +|\w[\w-]* +)?([A-F]\d\d)(?= )")
 
 
 def with_animation_names(text, objects):
@@ -1644,14 +1920,14 @@ def with_animation_names(text, objects):
     A line that starts with a scene sets the scene of the lines that follow it.
     """
     lines = []
-    names = {}
+    animations = None
     for line in text.split("\n"):
         scene = SCENE_AT_START.match(line)
         if scene and scene.group(1) in objects:
-            names = objects[scene.group(1)]
+            animations = objects[scene.group(1)]
         elif line and not line.startswith(" "):
-            names = {}
-        lines.append(re.sub(r"\bg_[0-9A-F]+\b", lambda found: names.get(found.group(), found.group()), line))
+            animations = None
+        lines.append(animations.rename(line) if animations else line)
     return "\n".join(lines)
 
 
@@ -1674,8 +1950,8 @@ def main():
 
     files.check_game(args.game)
     functions = read_drafts(args.drafts)
-    scenes = name_methods(functions, args.game, args.drafts)
-    args.objects = {scene: parts[6] for scene, parts in scenes.items()}
+    scenes = name_methods(functions, args.drafts)
+    args.objects = {scene: parts.objects for scene, parts in scenes.items()}
     if args.table == "all":
         folder = args.output or "tables"
         os.makedirs(folder, exist_ok=True)
