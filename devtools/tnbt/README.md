@@ -1,9 +1,9 @@
 # Tools for The Next BIG Thing
 
-The game keeps the logic of its scenes inside its program, not in script files. These six
+The game keeps the logic of its scenes inside its program, not in script files. These seven
 scripts take out of the program and of the data files everything that can be taken out
 automatically, so that writing a scene starts from named functions and tables instead of a
-disassembly. The last three also run the code of the original, without pictures and sounds: they
+disassembly. The last four also run the code of the original, without pictures and sounds: they
 tell what an action has to do, how the characters move, and whether a function that you have
 changed still does what the original does.
 
@@ -14,11 +14,12 @@ changed still does what the original does.
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
 | `animations.py` | the scene files and the program | where the animations of each room are drawn and how they move, as tables |
+| `audio.py`  | the scene files and the program | the music and the noises of each room              |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
 They only work with The Next BIG Thing.
 
-## In six commands
+## In seven commands
 
 ```
 python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
@@ -26,10 +27,11 @@ python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
 python play.py game               plays the original from the start to the credits, in played/
 python animations.py              the layers of the rooms and how they move, in played/animations/
+python audio.py                   what one hears in each room, in played/audio.txt
 python compare.py                 runs the scene files and the original side by side
 ```
 
-`play.py` and `compare.py` take a minute or two each, the others a few seconds. You need:
+`play.py` and `compare.py` take a minute or two each, the others less than half a minute. You need:
 
 - the game without copy protection, which is the GOG release: the program of the Steam release
   is encrypted;
@@ -67,6 +69,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | write a dialogue                               | `tables/choices.txt`: every line to choose, its answer and when it is offered |
 | write the help                                 | `tables/scenes/hints.cpp`: the hints of each chapter, in their order, and what each one waits for |
 | make the player walk                           | `python files.py routes RESOURCE.A01`, `tables/moves.txt`, `tables/zones.txt` |
+| play the music and the noises of a room        | `played/audio.txt`: what starts, stops or changes when the player comes in, and what comes now and then |
 | play voices, sounds and videos                 | `python files.py voices`, `mouths`, `sounds`, `subtitles`; `tables/sounds.txt`, `tables/videos.txt` |
 | know what the engine must offer to the scenes  | `tables/api.h`: the 125 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
 | write less                                     | `tables/shapes.txt`: the functions that are the same in many scenes; `tables/unreached.txt`: the ones that nothing calls |
@@ -558,6 +561,38 @@ static const AnimationState kLampStates101[] = {
 
 The 75 tables, with 659 states, stand for 147 functions, 7,900 lines of the scene files.
 
+## audio.py
+
+```
+python audio.py                    all the rooms, in played/audio.txt
+python audio.py 101 104            some rooms, on the screen
+```
+
+Each chapter has a function that changes the music and the noises when the player comes into a room,
+and one that goes on with them. `audio.py` runs both for every room and tells what they ask for. An
+invented example:
+
+```
+room 101
+    background 0  0 (Night.mp3), volume 0.4
+    background 1  if it is playing: volume 0.2, side 1
+    music 0       after a silence, 5 or 6, volume 0.8; goes on from where it had stopped, volume 0.8
+    now and then  30 (Owl00.wav) or 31 (Owl01.wav), volume 0.1 to 0.4
+  when kVisitedRoom102 is 1
+    music 0       if it is playing: fades out, to go on from there another time
+```
+
+- `background` and `music` have some channels each, that go on from a room to the next one. What is
+  not there stays as it is.
+- The number of a sound is its slot in the archive of the chapter: `python files.py sounds`. Many
+  have no name.
+- The volume goes from 0 to 1. The side goes from 0, the left, to 1, the right; it is not there when
+  the sound comes from the middle.
+- `after a silence`: when a music is over the original waits for 60, 90, 120 or 150 seconds, by
+  chance, then starts one of these.
+- A music fades out, and in when it goes on, in two seconds.
+- What also depends on the place of the player in the room is not there: see `playRandomSound100`.
+
 ## compare.py
 
 `compare.py` runs the functions of the scene files and the ones of the original from the same point
@@ -641,6 +676,9 @@ Do not write these as they are:
 - **The first hint has a picture or not by chance.** `setHelpStep` (41B6F0) forgets to say that the
   step is new: it returns what is left in a variable that has no value. `hint` shows the picture
   only from the second time on, as the code around it means.
+- **The party can play a noise in place of the music.** `playRandomSound100Helper1` (433B00) takes
+  seven numbers from lists of six. After the last list it finds 0, which is the noise of the night, or
+  the number of the last sound that came from the doghouse.
 - **Some lines have no text**: see `tables/check.txt`.
 
 ## files.py
