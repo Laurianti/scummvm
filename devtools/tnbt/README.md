@@ -413,7 +413,7 @@ struct Object 161
 ### How much it gets right
 
 On the game code (3570 functions, 232,000 instructions): 99.3% of the functions are fully
-understood, and 8 functions still need a `goto`.
+understood, and 7 functions still need a `goto`.
 
 `stats` also checks every draft against the original: each of the 28,632 calls and of the 40,305
 statements must be written exactly once. What the compiler adds is then folded: `switch (x)` for a

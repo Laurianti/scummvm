@@ -2453,7 +2453,8 @@ class Shape:
         leave = self.order[stop] if stop < len(self.order) else None
         inner = dict(context, break_to=leave, continue_to=head, follow=head, skip_exit=set())
         self.open_loops.add(head)
-        if last_block.exit[0] == 'jcc' and last_block.exit[2] == head:
+        if (last_block.exit[0] == 'jcc' and last_block.exit[2] == head
+                and not self.ends_in_switch(index, last, leave)):
             self.add_line(depth, 'do {')
             # a continue goes to the test, when the last block holds nothing else
             self.write_range(index, stop, depth + 1, dict(
@@ -2474,6 +2475,14 @@ class Shape:
             self.add_line(depth, '}')
         self.open_loops.discard(head)
         return stop
+
+    def ends_in_switch(self, index, last, leave):
+        """Whether the last block of a loop is inside a switch: its other cases jump to what comes after the loop.
+
+        A break in those cases leaves the switch, so the test cannot be the one of a do-while."""
+        exits = [self.blocks[self.order[position]].exit for position in range(index, last)]
+        return any(block_exit[0] == 'switch' and ('jmp', leave) in exits[number + 1:]
+                   for number, block_exit in enumerate(exits))
 
     def write_for(self, index, stop, depth, context):
         """Write a for loop, when the jump that ends the block at a position starts one.
@@ -2584,6 +2593,8 @@ class Shape:
             self.write_range(self.position[label], next_position, depth + 1,
                              dict(context, break_to=after, follow=follow, skip_exit=set()))
         self.add_line(depth, '}')
+        if body_stop == stop and after != context['follow']:
+            self.write_jump(after, stop, stop, depth, context, block)
         return body_stop
 
     def lines(self):
