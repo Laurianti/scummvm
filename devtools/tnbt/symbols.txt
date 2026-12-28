@@ -8,6 +8,7 @@
 #   address name[count*size]          an array, with the size of an element in bytes
 #   address name Type                 an object, described by a "struct" of this file
 #   address name[count] Type          an array of them
+#   address *name Type                a variable that points to an object
 #   saved.name[count] Type            the same, for a variable that has a name in the saved games
 #   struct Type size                  starts the list of the fields of an object: "offset name", in the
 #                                     lines below it, that start with a space
@@ -617,6 +618,23 @@ F01_incid[50-54]
 1FEE810 examPictures[6*1]       # the pictures on the screen, in their order
 1FEE816 examPlace               # the place of the right one: its line is the only one with the same place
 1FF106C instruments[6*1]        # which music each of the six objects plays: 4 and 5 are not for a tango
+
+# --- the scenes that keep in a variable which animation they are showing
+1FEC740 *pumpkinsRight2 Animation     # room 104
+1FEC744 *talk104 Animation            # of the player with one robot or the other
+1FECA2C *edgar105 Animation
+1FEF078 *onPyramid309 Animation       # the pyramid alone, with the top hat or with the rabbit
+1FEF710 *talk402 Animation            # of the player
+1FF14E0 *knife512 Animation           # the one that has been thrown
+4A4360 pressButton501(Animation *button, first)
+4A4420 addButton501(Animation *button, Animation *plate, frame)       # it appears little by little
+4BB1D0 pressButton511(Animation *button)
+
+# --- when the player is on another layer of the room
+1FEE87F guardCloseUp303         # the guard is seen from close, without the player
+47A2B0 startGuardCloseUp303
+47A410 endGuardCloseUp303
+1FEF074 overPyramid309          # the gesture of the player goes over the pyramid
 
 # --- the inventory on the screen
 41F2C0 loadInventoryScreen

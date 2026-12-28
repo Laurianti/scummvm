@@ -370,6 +370,9 @@ class Game(Machine):
         self.write(animation + 4, 1, 1)
         self.write(animation + 0x18, self.chunks[name, chunk], 2)
         self.write(animation + 0x1A, 0xFFFF, 2)
+        for place in range(animation + 0x1C, animation + 0x2C, 4):
+            self.write(place, 0)
+        self.write(animation + 0x2C, 0, 1)
         self.archives[animation] = chunk
         return 0
 
@@ -519,7 +522,7 @@ class Game(Machine):
 
     def on_drawPlayerAnimation(self):
         animation = self.argument(0)
-        self.write(animation + 0x2C, 0, 1)
+        self.draw(animation)
         if animation in self.archives:
             self.show_frame(self.archives[animation], signed(self.read(animation + 0x2E, 2), 2))
         return 0
@@ -684,10 +687,44 @@ class Game(Machine):
         self.write(this + 0x2E, frame, 2)
 
     def library_DrawFrame(self):
-        this = self.registers[1]
-        self.write(this + 0x1A, self.read(this + 0x2E, 2), 2)
-        self.write(this + 0x2C, 0, 1)
+        """An animation shows its frame on a layer, when it is not there already. The one before goes, or stays under."""
+        this, layer = self.registers[1], self.argument(0)
+        if self.read(this + 0x2C, 1) and self.argument(1, 1):
+            self.library_EraseFrame()
+        if self.draw(this):
+            self.write(this + 0x1C, self.argument(2))
+            self.write(this + 0x20, self.argument(3))
+            self.write(this + 0x24, layer)
+            self.write(this + 0x28, 1)
+            self.write(layer + 0x15, 1, 1)
         return 0
+
+    def draw(self, animation):
+        """Whether an animation has a new frame to draw: then it is not new any more."""
+        frame = signed(self.read(animation + 0x2E, 2), 2)
+        new = self.read(animation + 0x2C, 1) and 0 <= frame < self.read(animation + 0x18, 2)
+        if new:
+            self.write(animation + 0x1A, frame, 2)
+            self.write(animation + 0x2C, 0, 1)
+        return new
+
+    # The pictures of an animation are at 0x28. Here there is 1 while its frame is on the layer.
+    def library_EraseFrame(self):
+        self.write(self.registers[1] + 0x28, 0)
+
+    library_EraseLastFrame = library_EraseFrame
+
+    def library_FillTexture(self):
+        self.empty_layer(self.registers[1])
+
+    def library_CreateLayer(self):
+        self.empty_layer(self.argument(0))
+        return 0
+
+    def empty_layer(self, layer):
+        for animation, chunk in self.archives.items():
+            if isinstance(chunk, int) and self.read(animation + 0x24) == layer:
+                self.write(animation + 0x28, 0)
 
     def library_ChangeAlpha(self):
         self.write(self.registers[1] + 0x17, self.argument(0, 1), 1)

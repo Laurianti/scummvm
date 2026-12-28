@@ -537,20 +537,21 @@ scene_A01.cpp:140 lookLamp101
    everything goes back to where it was and the one of the scene file runs. They must say, show and
    do the same things in the same order, leave the same memory, last as many turns of the game and
    ask for as many random numbers.
+   The memory also tells on which layer each animation is drawn, and where.
 2. It runs every function by itself too, with other values in the variables that it looks at, until
    no new piece of it runs, nor of the original.
 3. It plays the chapters once more with the functions of the scene files in the place of the original
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3241 of the 3257 functions of the scenes do what the original does, and
-none does something else. The 16 left do not run here: `-v` tells why. 31,533 of the 33,455
+none does something else. The 16 left do not run here: `-v` tells why. 31,535 of the 33,455
 statements have run, and the 4,509 actions of the third step have the same results.
 
 ### What it does not see
 
 - The statements that do not run: a function tells how many they are when you ask for it by name.
-- What is not played: a call that only loads or draws something can be missing. The timers are always
-  due, so a timer that starts with another number makes no difference.
+- What is not played: a call that only loads something, or that draws the player or the whole room, can
+  be missing. The timers are always due, so a timer that starts with another number makes no difference.
 - A `say` in the place of a `startLine`: where the original only starts a line, both are the same.
 - The engine of the original, in `out/before_scenes.cpp`: only the scenes are compared.
 
@@ -694,6 +695,8 @@ struct Object 161
   that start with a space. `name Type` is an object, `name[count] Type` an array of them, and the
   drafts then show `objects[2].walkX` in place of an address. The variables that have a name in
   the saved games can have a type, or a number of elements and their size, as well.
+- `1FEC744 *talk104 Animation` is a variable that points to an object: the drafts then show
+  `talk104->iFotogramaActual`.
 - `A01_incid[3] kFoundKey` gives a name to a variable of the story. `A04_incid[15-16]` tells the ones
   that stay in their array, because a function reaches them with a computed number.
 - The tools look for many of the names that are there now, to find the rooms, the items, the goals

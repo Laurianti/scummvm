@@ -424,17 +424,18 @@ class Symbols:
 
     names        {address: name}
     variables    {address or name of a saved variable: (name, how many or None, size or None, type or None)}
+    pointers     {name of a variable: the type of the object that it points to}
     parameters   {address of a function, or of a pointer to one: [(type or None, name)]}
     results      {address of a function: the type of the object that its result points to}
     structures   {type: Structure}
     flags        {variable of the story: its name}, for tables.py
     in_arrays    {array of the story: [(first index, last index)]}, the ones that have no name"""
 
-    NAME_RE = re.compile(r'(@?[\w.]+)(?:\[(\d+)(?:\*(\d+))?\])?(?:\((.*)\))?(?:\s+(\w+))?$')
+    NAME_RE = re.compile(r'([@*]?[\w.]+)(?:\[(\d+)(?:\*(\d+))?\])?(?:\((.*)\))?(?:\s+(\w+))?$')
 
     def __init__(self, path):
         self.names, self.variables, self.parameters, self.results, self.structures = {}, {}, {}, {}, {}
-        self.flags, self.in_arrays = {}, {}
+        self.pointers, self.flags, self.in_arrays = {}, {}, {}
         structure = None
         for number, line in enumerate(open(path, encoding='utf-8') if os.path.exists(path) else (), 1):
             text = line.split('#')[0].rstrip()
@@ -463,7 +464,10 @@ class Symbols:
                 sys.exit('%s, line %d: not understood: %s' % (os.path.basename(path), number, line.strip()))
 
     def read_name(self, address, name, count, size, parameters, type_name):
-        """Keep what a line with an address says: a plain name, an array, an object or a function."""
+        """Keep what a line with an address says: a plain name, an array, an object, a pointer or a function."""
+        if name.startswith('*'):
+            name = name[1:]
+            self.pointers[name], type_name = type_name, None
         if parameters is not None and type_name:
             self.results[address] = type_name
         if (count or type_name) and parameters is None:
@@ -686,7 +690,7 @@ class Program:
         self.symbols = symbols.names
         self.structures = symbols.structures
         self.parameters = dict(symbols.parameters)
-        self.results = symbols.results
+        self.results, self.pointers = symbols.results, symbols.pointers
         self.text_records = texts       # as files.load_texts gives them
         self.texts = {text_id: record[0] for text_id, record in texts.items()}
         self.rooms = {room['id']: room for room in rooms}
@@ -1061,10 +1065,11 @@ class Function:
         return 'a%d' % (slot + 1) if not inside else 'a%d.m_%X' % (slot + 1, inside)
 
     def field_of(self, pointer, displacement):
-        """The name of a field of the object that a parameter, or the result of a call, points to: layer->order.
+        """The name of a field of the object that a parameter, a variable or the result of a call points to.
 
         None when the object or its field is not known."""
-        type_name = next((type_name for _, _, type_name, name in self.parameters if name == '*' + pointer.text), None)
+        type_name = next((type_name for _, _, type_name, name in self.parameters if name == '*' + pointer.text),
+                         self.program.pointers.get(pointer.text))
         if pointer.kind == 'call':
             type_name = self.calls[int(CALL_TOKEN_RE.fullmatch(pointer.text).group(1))].points_to
         structure = self.program.structures.get(type_name)
@@ -1530,7 +1535,7 @@ class BlockLifter:
             if base.kind in ('addrl', 'elem'):
                 name = base.extra if base.kind == 'addrl' else base.extra[0]
                 return Expression('%s.m_%X' % (name, displacement), 1) if displacement else Expression(name)
-            field = function.field_of(base, displacement) if base.kind in ('local', 'call') else None
+            field = function.field_of(base, displacement) if base.kind in ('local', 'call', 'glob') else None
             if field:
                 return Expression(field, 1)
             if displacement == 0:

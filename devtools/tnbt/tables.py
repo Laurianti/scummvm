@@ -2147,6 +2147,12 @@ def camel(words):
     return name[:1].lower() + name[1:] if name else "unnamed"
 
 
+def titled(variable, room):
+    """A variable inside the name of a function of a room: "A01_DanAnim" is DanAnim, "talk104" in room 104 is Talk."""
+    word = camel(re.sub(r"^([A-F]\d\d_|g_)", "", variable)).removesuffix(str(room))
+    return word[:1].upper() + word[1:]
+
+
 def thing_name(state, animation):
     """The name of something that has a state: "Dan" for A01_ucDanState. Without one, the name of its animation."""
     match = re.match(r"[A-F]\d\d_(?:uc|us|i|b)?(?=[A-Z])([A-Za-z_]+?)(?:_\d)?$", state)
@@ -2237,8 +2243,7 @@ def method_names(functions, installed, numbered, objects, uses):
             if name.startswith("wait"):
                 speech[function.address] = "both" if name.startswith("waitChoice") else "other"
         elif purpose.startswith("draws the player as "):
-            target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", purpose.split()[4]))
-            name = "draw%sAsTalkingPlayer%d" % (target[:1].upper() + target[1:], number)
+            name = "draw%sAsTalkingPlayer%d" % (titled(purpose.split()[4], number), number)
         elif purpose == "a line of another character":
             name = "otherLine%d" % number
             speech[function.address] = "start"
@@ -2251,16 +2256,14 @@ def method_names(functions, installed, numbered, objects, uses):
         elif not purpose and awaited.get(function.address) in things:
             name = "waitFor%sState%d" % (things[awaited[function.address]], number)
         elif purpose.startswith("sets the frame of "):
-            target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", purpose[18:]))
-            name = "set%sFrame%d" % (target[:1].upper() + target[1:], number)
+            name = "set%sFrame%d" % (titled(purpose[18:], number), number)
         elif purpose.startswith("waits "):
             target = re.search(r"\((.+?) (?:!=|==|<|>)", purpose)
             # "g_1FF1064[a2]" is the state of one of a group.
             shown = target.group(1).split("[")[0] if target else ""
             state = next((state for state in things if objects.rename(state) == shown), None)
-            target = things[state] + "State" if state else camel(
-                re.sub(r"^([A-F]\d\d_|g_)", "", target.group(1))) if target else ""
-            name = "waitFor%s%d" % (target[:1].upper() + target[1:], number)
+            target = things[state] + "State" if state else titled(target.group(1), number) if target else ""
+            name = "waitFor%s%d" % (target, number)
         elif purpose.startswith("plays the video "):
             name = "playVideo%s" % purpose[16:].split(".")[0]
         elif purpose == "says a line over the close-up of an item":
@@ -2272,9 +2275,8 @@ def method_names(functions, installed, numbered, objects, uses):
             # talks" and the fourth of "plays the gesture X of the player".
             kind = purpose.split()[0]
             target = purpose.split()[{"moves": 4, "draws": 1, "plays": 3}[kind]]
-            target = camel(re.sub(r"^([A-F]\d\d_|g_)", "", target))
             pattern = {"moves": "move%sMouth%d", "draws": "draw%sTalking%d", "plays": "play%sGesture%d"}[kind]
-            name = pattern % (target[:1].upper() + target[1:], number)
+            name = pattern % (titled(target, number), number)
         else:
             name = "room%d_%s" % (number, function.address)
         used[name] += 1

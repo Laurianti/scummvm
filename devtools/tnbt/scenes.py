@@ -1415,6 +1415,8 @@ class Scenes:
         address = self.game.names.get(name)
         if address is None or name in self.functions:
             return None
+        if name in self.program.pointers:
+            return address, INT._replace(target=self.structure(self.program.pointers[name]))
         described = self.program.described.get(address)
         if described and described[0] == name:
             _, count, size, struct_ = described
