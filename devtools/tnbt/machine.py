@@ -141,9 +141,13 @@ class Machine:
             return back
         self.blocks[address] = block
 
+    def native(self, address):
+        """The original code at an address up to its first jump, also when something is in its place."""
+        return Translator(self, address).translate()
+
     def tell(self, address, function):
         """Call a function of Python every time that the one at an address is called, then run it as usual."""
-        native = Translator(self, address).translate()
+        native = self.native(address)
 
         def block(registers):
             function()

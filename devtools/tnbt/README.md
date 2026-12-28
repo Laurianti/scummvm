@@ -1,10 +1,11 @@
 # Tools for The Next BIG Thing
 
-The game keeps the logic of its scenes inside its program, not in script files. These four
+The game keeps the logic of its scenes inside its program, not in script files. These five
 scripts take out of the program and of the data files everything that can be taken out
 automatically, so that writing a scene starts from named functions and tables instead of a
-disassembly. The last one also runs the code of the original, without pictures and sounds: it
-tells what an action has to do, and plays the whole game by itself.
+disassembly. The last two also run the code of the original, without pictures and sounds: one
+tells what an action has to do and plays the whole game by itself, the other tells whether a
+function that you have changed still does what the original does.
 
 | Script      | Reads                         | Writes                                              |
 |-------------|-------------------------------|-----------------------------------------------------|
@@ -12,19 +13,21 @@ tells what an action has to do, and plays the whole game by itself.
 | `tables.py` | the drafts and the data files | one C++ file for each room, and 30 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
+| `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
 They only work with The Next BIG Thing.
 
-## In four commands
+## In five commands
 
 ```
 python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
 python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
 python play.py game               plays the original from the start to the credits, in played/
+python compare.py                 runs the scene files and the original side by side
 ```
 
-The last one takes a minute, the others a few seconds. You need:
+The last two take a minute each, the others a few seconds. You need:
 
 - the game without copy protection, which is the GOG release: the program of the Steam release
   is encrypted;
@@ -44,6 +47,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | I want to...                                   | Look at                                           |
 |------------------------------------------------|---------------------------------------------------|
 | write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
+| change a function, and be sure that it still works | `python compare.py useLamp101`: runs it and the original, and tells the first thing that is different |
 | know what the original does for an action      | `python play.py room 101 look trunk`: lines, walks, items, sounds, changes, one after the other |
 | see whether the game can be completed          | `played/walkthrough.txt`: the actions from the start to the credits, tried on the code of the original |
 | start from any point of the game               | `played/stories.cpp`: for each goal, a function that sets the variables, the items and the room |
@@ -364,17 +368,75 @@ end, and writes in `played`:
   sarcophagi of room 304 and the dance of room 508. There `play.py` reads the answer from the
   variables, and the walkthrough only says that the right object changes every time.
 
-### Where the original freezes
+## compare.py
 
-In room 201 the original can go round in circles for ever: do not write function 455BA0 as it is.
-When the player uses the FALCON SPIRIT it draws the lines to choose among the ones that have not
-been said yet, and it does not see that there are none left:
+`compare.py` runs the functions of the scene files and the ones of the original from the same point
+of the game, and tells the first thing that they do in a different way. So you can give a function
+better names or a simpler shape, and know at once whether it still does the same.
 
-- of the first group, when `B00_incid[20]`, `B03_incid[5]` and `B03_incid[7]` are set and
-  `B01_incid[7]` is neither 0 nor 31;
-- of the third group, when `B01_incid[9]` is 255 and `B01_incid[10]` is 0.
+```
+python compare.py                      all the functions
+python compare.py scene_A01            the functions of a file
+python compare.py useLamp101           some functions, by name or by address
+python compare.py --scenes FOLDER      the scene files of another folder
+```
 
-`python play.py room 201 use falcon B01_incid[9]=255` shows the second case.
+`tables.py` writes the scene files again every time: work on a copy. The folder can also hold only
+the files that you have changed. An invented example, with two mistakes:
+
+```
+scene_A01.cpp:120 useLamp101
+    line 126: say(2, 1); // 3: "Too warm, in fact."
+        the original: say(2, 0); // 3: "It gives a warm light."
+scene_A01.cpp:140 lookLamp101
+    leaves 0 in _state.A01_incid[2]
+        the original: 1
+```
+
+- The comment `// 401000 in the original` tells which function to compare with: keep it. A function
+  without it is one of yours, that the others can call.
+- It reads the C++ that a scene needs: variables with any name, arrays, pointers to an animation,
+  `for (int i = 0; i < 6; ++i)`, `? :`, `MIN` and `MAX`. When there is something else it says where.
+
+### How it compares
+
+1. It plays the chapters as `play.py` does. When the game calls a function the original runs, then
+   everything goes back to where it was and the one of the scene file runs. They must say and do the
+   same things in the same order, leave the same memory, last as many turns of the game and ask for
+   as many random numbers.
+2. It runs every function by itself too, with other values in the variables that it looks at, until
+   nothing new comes out.
+3. It plays the chapters once more with the functions of the scene files in the place of the original
+   ones: every action must give the same result.
+
+As `tables.py` writes them, 3275 of the 3294 functions of the scenes do what the original does, and
+none does something else. The 19 left do not run here: `-v` tells why. 33,689 of the 36,017
+statements have run, and the 4,502 actions of the third step have the same results.
+
+### What it does not see
+
+- The statements that do not run: a function tells how many they are when you ask for it by name.
+- What is not played: a call that only loads or draws something can be missing. The timers are always
+  due, so a timer that starts with another number makes no difference.
+- The engine of the original, in `out/before_scenes.cpp`: only the scenes are compared.
+
+## Mistakes of the original
+
+Do not write these as they are:
+
+- **Room 201 can freeze.** When the player uses the FALCON SPIRIT, function 455BA0 draws the lines to
+  choose among the ones that have not been said yet, and it does not see that there are none left:
+  - of the first group, when `B00_incid[20]`, `B03_incid[5]` and `B03_incid[7]` are set and
+    `B01_incid[7]` is neither 0 nor 31;
+  - of the third group, when `B01_incid[9]` is 255 and `B01_incid[10]` is 0:
+    `python play.py room 201 use falcon B01_incid[9]=255` shows it.
+- **Rooms 206 and 516 can change a zone or an object by chance.** `showObjectsOfRoom206` and
+  `showObjectsOfRoom516` count more changes than they list, and the others are what is left on the
+  stack. The scene files and `play.py` only have the ones that are listed.
+- **A line of room 515 is never offered.** `setUpDialogue515` looks for item 23, that is not in that
+  inventory: 23 is the number of the name of the PIECE OF APRON, and its item is 8.
+- **A saved game forgets goal 23.** Its variable, `g_1FF0D50`, is not among the ones that are saved.
+- **Some lines have no text**: see `tables/check.txt`.
 
 ## files.py
 
@@ -502,12 +564,9 @@ statements must be written exactly once. What the compiler adds is then folded: 
 copy of `x` in a variable of its own, `new ResourceFile(...)` for the memory and the constructor, one
 line for the copy of a structure.
 
-The game that `play.py` plays on the original code gives another check: it says 14,463 lines and
-changes the variables of the story 2,092 times, and all of them are in the drafts: in the one of the
-function that the action runs, in the ones that it calls, or in the ones of the room.
-
-What these checks do not prove: that every condition has the right direction and that every
-expression is right. When a detail matters, ask `play.py` what the original does.
+That every condition and every expression is right is what `compare.py` finds out, for the scenes. The
+drafts of the engine have no such check: when a detail matters, look at the instructions of the
+original, in `cache/code.asm`.
 
 ### Known limits
 
