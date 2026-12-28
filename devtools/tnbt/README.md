@@ -120,10 +120,15 @@ A function gets its name from what it is for, with the number of its room:
 | only sets the frame of one animation       | `setLampAnimFrame101`                                |
 | only waits for a variable                  | `waitForUcLampState101`                              |
 | starts the line of another character       | `otherLine101`                                       |
+| moves the mouth of a character             | `moveGuardAnimMouth101`                              |
+| draws a character while it talks           | `drawGuardAnimTalking101`                            |
+| plays a gesture of the player              | `playTakeAnimGesture101`                             |
+| says a line over the close-up of an item   | `sayOverCloseUp100_16_0`: the room, the group and the index of the line |
+| plays one video                            | `playVideoVA01`                                      |
 | has a name in `symbols.txt`                | that name                                            |
 | anything else                              | `room101_401A30`: its address                        |
 
-A little less than half of the functions still have their address in the name: their shape
+A little more than a third of the functions still have their address in the name: their shape
 does not tell what they are for. `tables/calls.txt` shows who calls each of them.
 
 ### The calls
