@@ -82,8 +82,8 @@ void NextBigThingEngine::keepMusic(uint channel, uint sample, float volume, uint
 		playMusic(channel, sample, volume, 0.5f, kMusicFade);
 }
 
-void NextBigThingEngine::playTheme(uint sample, float volume, uint fadeIn, uint32 start) {
-	Music &music = _musics[kThemeMusic];
+void NextBigThingEngine::playTheme(uint sample, float volume, uint fadeIn, uint32 start, uint channel) {
+	Music &music = _musics[channel];
 	if (start == kAnywhere)
 		start = _random.getRandomNumber(0xffffff);
 	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, 0.5f, GameAudio::kLoop, start);

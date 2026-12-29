@@ -301,7 +301,7 @@ private:
 	// The music of a room starts again after some silence.
 	void keepMusic(uint channel, uint sample, float volume, uint elapsed);
 	// The music of a character goes on until the scene stops it.
-	void playTheme(uint sample, float volume, uint fadeIn = 0, uint32 start = 0);
+	void playTheme(uint sample, float volume, uint fadeIn = 0, uint32 start = 0, uint channel = kThemeMusic);
 	void updateSounds();
 	void stopSounds();
 	void advanceSounds(uint elapsed);
