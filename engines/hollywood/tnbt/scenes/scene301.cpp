@@ -57,11 +57,9 @@ void NextBigThingEngine::enterBedroom() {
 	if (_state.flags[kSeenKromHa301])
 		_room.hotspots[kKromHaSpot].nameVariant = 1;
 	if (_state.flags[kFoundPassage300]) {
-		_room.background = kLastBackgroundChunk;
 		_room.width = kWidth;
 		_camera = Common::Point();
-		if (!loadBackground())
-			fail("Cannot load a scene");
+		changeBackground(kLastBackgroundChunk);
 	} else if (_state.flags[kEmbraced301]) {
 		_actors[kDanActor].set(kDanEmbraces);
 		moveKromHa(kKromHaEmbraces);

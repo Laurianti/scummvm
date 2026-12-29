@@ -30,6 +30,12 @@ bool NextBigThingEngine::loadBackground() {
 	return loadPicture(_archive, _room.background, _background) && _background.w == _room.width && _background.h == _room.height;
 }
 
+void NextBigThingEngine::changeBackground(uint chunk) {
+	_room.background = chunk;
+	if (!loadBackground())
+		fail("Cannot load a scene");
+}
+
 bool NextBigThingEngine::loadCovers() {
 	// They are DDS pictures with only the alpha.
 	const uint kHeaderSize = 128;
@@ -133,6 +139,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kBalcony: enterBalcony(); break;
 	case kElevatorPanel: enterElevatorPanel(); break;
 	case kOtherElevatorPanel: enterOtherElevatorPanel(); break;
+	case kArmchair: enterArmchair(); break;
 	default:
 		break;
 	}
@@ -191,6 +198,9 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 		return true;
 	case kElevatorPanel: return playElevatorPanelEntrance(way);
 	case kOtherElevatorPanel: return playOtherElevatorPanelEntrance();
+	case kArmchair:
+		talkInArmchair();
+		return true;
 	default:
 		return false;
 	}
@@ -559,6 +569,7 @@ void NextBigThingEngine::drawRoom() {
 	case kBalcony: drawBalcony(); break;
 	case kElevatorPanel: drawElevatorPanel(); break;
 	case kOtherElevatorPanel: drawOtherElevatorPanel(); break;
+	case kArmchair: drawArmchair(); break;
 	default:
 		drawActor(false);
 		break;
@@ -584,6 +595,7 @@ void NextBigThingEngine::advanceActors() {
 	case kLounge: advanceAdrian(); break;
 	case kColdRoom: advanceColdRoom(); break;
 	case kTrophyRoom: advanceTrophyRoom(); break;
+	case kArmchair: advanceArmchair(); break;
 	default:
 		break;
 	}
@@ -610,6 +622,7 @@ bool NextBigThingEngine::areActorsStill() const {
 	case kFlysShip: return isFlyStill() && isVisitorStill();
 	case kBedroom: return areTheyStill();
 	case kTheater: return isPazzoStill();
+	case kArmchair: return isFitzStill() && isLizStill();
 	default:
 		return true;
 	}

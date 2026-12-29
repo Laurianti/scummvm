@@ -162,6 +162,8 @@ void NextBigThingEngine::playStep(float side, int surface, bool stop) {
 }
 
 void NextBigThingEngine::say(uint row, uint variant) {
+	if (_state.room == kArmchair)
+		showSpeaker(row, variant);
 	speak(TextStore::textId(_room.texts, row, variant));
 }
 

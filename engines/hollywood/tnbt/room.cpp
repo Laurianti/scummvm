@@ -111,8 +111,10 @@ bool RoomInfo::load(uint room) {
 	if (!file.open("RESOURCE.TAB"))
 		return false;
 	const uint count = file.readByte();
+	// The close-up of the armchair is a part of the dining room, and it is not in the file.
+	const uint described = room == kArmchair ? (uint)kDiningRoom : room;
 	uint index = 0;
-	while (index < count && file.readUint16LE() != room)
+	while (index < count && file.readUint16LE() != described)
 		++index;
 	if (index == count || !file.seek(1 + count * 2 + index * 4) || !file.seek(file.readUint32LE()))
 		return false;

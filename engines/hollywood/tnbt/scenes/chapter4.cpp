@@ -47,7 +47,7 @@ void NextBigThingEngine::updateChapter4Sounds() {
 		return;
 	}
 	_musics[kArmchairMusic].fadeOut(2000);
-	_musics[kTypingMusic].fadeOut(200);
+	_musics[kWhistleMusic].fadeOut(200);
 	if (_state.room == kTrophyRoom) {
 		_musics[kZeppelinMusic].leave();
 		if (_state.flags[kVisitedRoom405])
@@ -73,7 +73,7 @@ void NextBigThingEngine::advanceChapter4Sounds(uint elapsed) {
 
 void NextBigThingEngine::playArmchairMusic() {
 	playTheme(15, 0.6f, 0, 0, kArmchairMusic);
-	playTheme(16, 0, 0, 0, kTypingMusic);
+	playTheme(16, 0, 0, 0, kWhistleMusic);
 }
 
 void NextBigThingEngine::chapter4MovieCue(const Common::String &name, uint frame) {

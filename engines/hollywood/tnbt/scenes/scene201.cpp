@@ -41,11 +41,8 @@ void NextBigThingEngine::updateParkingLotByDay() {
 	const byte *flags = _state.flags;
 	RoomInfo::Hotspot &car = _room.hotspots[kFalconSpiritSpot];
 	const bool wrecked = flags[kUsedBatWithFalconSpirit201_2];
-	if (wrecked && _room.background != kWreckChunk) {
-		_room.background = kWreckChunk;
-		if (!loadBackground())
-			fail("Cannot load a scene");
-	}
+	if (wrecked && _room.background != kWreckChunk)
+		changeBackground(kWreckChunk);
 	_map.change(RoomMap::kHotspot, 5, wrecked ? 0 : 2);
 	_map.change(RoomMap::kHotspot, 6, wrecked ? 2 : 0);
 	if (wrecked) {

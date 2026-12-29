@@ -82,14 +82,14 @@ private:
 	enum { kDayMusic, kShipMusic, kStoreroomMusic, kMovieMusic = 7 };
 	// In the temple of chapter 3 the characters have their own music, and another one is for the embraces.
 	enum { kTempleMusic, kCharacterMusic, kLoveMusic, kShellGameMusic = 6 };
-	// In chapter 4 some rooms have their own music, and the robot is the theme. When Liz types one hears her in the music.
-	enum { kZeppelinMusic, kTrophyRoomMusic, kBoxMusic, kStaircaseMusic = 5, kArmchairMusic, kTypingMusic, kLastMusic };
 	// In the dream of chapter 5 each place has its own music, and a moment of the story can have another one. The instruments
 	// of the orchestra take the first channels, one each.
 	enum { kMomentMusic, kOrchestraMusic, kPaintingMusic, kCrocodileMusic, kStudioMusic = 5, kJungleMusic, kFilmSetMusic };
 	enum { kInstrumentCount = 6, kTangoInstruments = 4, kBeatTime = 500 };
 	// What happens when the player touches an instrument.
 	enum Performance { kInstrumentFits, kInstrumentIsOffBeat, kInstrumentIsWrong, kTangoIsReady };
+	// In chapter 4 some rooms have their own music, and the robot is the theme. When Liz whistles one hears her in the music.
+	enum { kZeppelinMusic, kTrophyRoomMusic, kBoxMusic, kStaircaseMusic = 5, kArmchairMusic, kWhistleMusic, kLastMusic };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
@@ -191,6 +191,7 @@ private:
 	bool loadChapter(uint chapter);
 	bool loadRoom(uint id);
 	bool loadBackground();
+	void changeBackground(uint chunk);
 	bool loadCovers();
 	bool openRoom(uint id);
 	void enter(uint id, uint way, bool atOnce = false);
@@ -830,6 +831,17 @@ private:
 	bool playOtherElevatorPanelEntrance();
 	void drawOtherElevatorPanel();
 	void otherElevatorPanelAction(byte spot);
+	void enterArmchair();
+	void talkInArmchair();
+	void showSpeaker(uint row, uint variant);
+	void drawArmchair();
+	bool isFitzStill() const;
+	bool isLizStill() const;
+	void advanceArmchair();
+	void advanceLiz();
+	void moveLiz(byte state);
+	void setUpArmchairDialogue();
+	void armchairReply(uint menu, uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

@@ -119,9 +119,7 @@ void NextBigThingEngine::showOracle(byte view) {
 		resumeMusic(kTempleMusic, kMusicVolume);
 		_musics[kCharacterMusic].fadeOut(2000);
 	}
-	_room.background = view == kFaceView ? kFaceBackgroundChunk : view == kBoardView ? kBoardBackgroundChunk : 0;
-	if (!loadBackground())
-		fail("Cannot load a scene");
+	changeBackground(view == kFaceView ? kFaceBackgroundChunk : view == kBoardView ? kBoardBackgroundChunk : 0);
 }
 
 void NextBigThingEngine::goToOracle() {
