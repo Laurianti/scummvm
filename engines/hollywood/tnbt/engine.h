@@ -120,6 +120,7 @@ private:
 	void wait(uint duration);
 	void present();
 
+	void startGame();
 	bool loadChapter(uint chapter);
 	bool loadRoom(uint id);
 	bool loadBackground(uint chunk);

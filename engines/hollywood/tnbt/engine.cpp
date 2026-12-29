@@ -21,6 +21,7 @@
 
 #include "common/config-manager.h"
 #include "common/events.h"
+#include "common/file.h"
 #include "common/fs.h"
 #include "common/system.h"
 #include "engines/util.h"
@@ -84,8 +85,10 @@ Common::Error NextBigThingEngine::run() {
 	_time = gameTime();
 	if (ConfMan.hasKey("save_slot"))
 		_error = loadGameState(ConfMan.getInt("save_slot"));
+	else if (ConfMan.hasKey("boot_param"))
+		startChapter1(ConfMan.getInt("boot_param"));
 	else
-		startChapter1(ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : 0);
+		startGame();
 	while (running()) {
 		poll(true);
 		if (running())
@@ -100,6 +103,16 @@ Common::Error NextBigThingEngine::run() {
 			runAction();
 	}
 	return _error;
+}
+
+void NextBigThingEngine::startGame() {
+	// Like the original, go on without the logos that are not there.
+	static const char *const logos[] = {"VZ02", "VZ01"};
+	for (const char *logo : logos) {
+		if (Common::File::exists(Common::Path(Common::String(logo) + ".000")))
+			playMovie(logo);
+	}
+	startChapter1(0);
 }
 
 bool NextBigThingEngine::poll(bool interactive) {
