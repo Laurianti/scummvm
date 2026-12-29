@@ -33,9 +33,14 @@ namespace NextBigThing {
 
 static const uint kEntrySize = 49;
 
+// How loud a sound is on one of the speakers, that gets this part of its volume.
+static float speakerLevel(float part) {
+	return part > 0.5f ? 0.6f + 0.4f * part : 1.6f * part;
+}
+
 void FadingSound::setLevel(float level) {
 	_level = level;
-	setVolume(_level * Audio::Mixer::kMaxChannelVolume);
+	setVolume(speakerLevel(_level * kQuiet / 2) * Audio::Mixer::kMaxChannelVolume);
 }
 
 void FadingSound::fade(float from, float to, uint duration) {
@@ -113,12 +118,14 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 	if (!sound)
 		return 0;
 	const uint32 duration = sound->getLength().msecs();
-	const float angle = (side - 0.5f) * M_PI;
+	// The channel finds the two levels again from the position of the sound.
+	const float left = speakerLevel(volume * (1 - side)), right = speakerLevel(volume * side), loudest = MAX(left, right);
+	const float angle = loudest > 0 ? (right * right / (left * left + right * right) - 0.5f) * M_PI : 0;
 	const Common::Point position(1000 * sinf(angle), 1000 * cosf(angle));
 	Audio::AudioStream *playback = sound;
 	if (loop)
 		playback = new Audio::LoopingAudioStream(sound, 0);
-	channel.play(_mixer, type, playback, volume * Audio::Mixer::kMaxChannelVolume, &position, 0, 1, SoundChannel::kStereoPan);
+	channel.play(_mixer, type, playback, loudest * Audio::Mixer::kMaxChannelVolume, &position, 0, 1, SoundChannel::kStereoPan);
 	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms", index, archive.toString().c_str(), duration);
 	return duration;
 }

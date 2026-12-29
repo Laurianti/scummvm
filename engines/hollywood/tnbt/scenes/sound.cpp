@@ -30,7 +30,7 @@ void NextBigThingEngine::playEffect(uint sample, float side, float volume) {
 }
 
 void NextBigThingEngine::playInterfaceSound(uint sample) {
-	_audio.play("RESOURCE.S00", sample, Audio::Mixer::kSFXSoundType, _interface);
+	_audio.play("RESOURCE.S00", sample, Audio::Mixer::kSFXSoundType, _interface, kInterfaceVolume * kQuiet);
 }
 
 void NextBigThingEngine::playMusic(uint sample) {
@@ -89,7 +89,9 @@ void NextBigThingEngine::playFootstep(bool stop) {
 		} while (step == _lastStep);
 	}
 	_lastStep = step;
-	_audio.play("RESOURCE.S00", kFirstStep + (surface > 7 ? 0 : surface) * 4 + step, Audio::Mixer::kSFXSoundType, _footstep, 0.7f,
+	// The smaller the player is, the farther it is.
+	const float volume = kStepVolume * kQuiet * (0.5f + _room.playerHeight(_map, _state.position) / 2000.0f);
+	_audio.play("RESOURCE.S00", kFirstStep + (surface > 7 ? 0 : surface) * 4 + step, Audio::Mixer::kSFXSoundType, _footstep, volume,
 		(float)(_state.position.x - _camera.x) / kWidth);
 }
 

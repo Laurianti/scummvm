@@ -30,7 +30,9 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-static const float kMusicVolume = 0.8f, kNoiseVolume = 0.4f;
+static const float kMusicVolume = 0.8f, kNoiseVolume = 0.4f, kStepVolume = 0.7f, kInterfaceVolume = 0.7f;
+// Only the voices and the effects have all their volume.
+static const float kQuiet = 0.7f;
 
 // A music or a noise of the background, that can come and go little by little.
 class FadingSound : public SoundChannel {
@@ -58,7 +60,7 @@ public:
 	byte mouth(uint32 elapsed) const;
 	uint32 lineDuration() const { return _lineDuration; }
 	void stopSpeech() { _speech.stop(); }
-	// The side goes from 0 on the left to 1 on the right. Return the duration.
+	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right. Return the duration.
 	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
 		float side = 0.5f, bool loop = false);
 
