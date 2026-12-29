@@ -26,7 +26,7 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-static const byte kSaveVersion = 1;
+static const byte kSaveVersion = 2;
 
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
 	return !_busy && _room.id && !_inventory && !_summary && !_held && !_walk.active();
@@ -51,6 +51,7 @@ Common::Error NextBigThingEngine::saveGameStream(Common::WriteStream *stream, bo
 	stream->writeSint16LE(_state.position.x);
 	stream->writeSint16LE(_state.position.y);
 	stream->writeByte(_state.facing);
+	stream->writeByte(_state.difficulty);
 	stream->write(_state.flags, kFlagCount);
 	stream->writeByte(_state.items.size());
 	for (byte item : _state.items)
@@ -66,7 +67,9 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	state.position.x = stream->readSint16LE();
 	state.position.y = stream->readSint16LE();
 	state.facing = stream->readByte();
-	if (stream->read(state.flags, kFlagCount) != kFlagCount || state.facing > 7)
+	state.difficulty = (Difficulty)stream->readByte();
+	if (stream->read(state.flags, kFlagCount) != kFlagCount || state.facing > 7 || state.difficulty < kEasy ||
+			state.difficulty > kHard)
 		return Common::kReadingFailed;
 	for (uint count = stream->readByte(); count; --count) {
 		const byte item = stream->readByte();
