@@ -1025,6 +1025,27 @@ private:
 	void caveBridgeAction(byte spot, Verb verb, byte item);
 	void barrelAction(Verb verb, byte item);
 	void lookAtBarrel();
+	void enterStudio();
+	bool playStudioEntrance(bool atOnce);
+	void drawStudio();
+	void advanceStudio();
+	void studioAction(byte spot, Verb verb, byte item);
+	void purseAction(Verb verb, byte item);
+	void openPurse();
+	void closePurse(uint frame);
+	void findBigThing();
+	void chairAction(Verb verb);
+	void reaperAction(Verb verb, byte item);
+	void evaAction(Verb verb, byte item);
+	void talkToEva(bool first);
+	void meetEva();
+	void turnEva(byte state);
+	void turnDan(bool toReaper);
+	void callReaper(byte state);
+	void leaveReaper();
+	void quarrel();
+	void setUpEvaDialogue();
+	void evaReply(uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
