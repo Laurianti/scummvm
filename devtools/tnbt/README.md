@@ -883,6 +883,14 @@ Do not write these as they are:
   `kUsedBaleOfHay505` and looks at `kTookSewingKit505`. The BAG of room 517 has the same counter as
   the boxes around it, `kUsedCactus517`. To find more of them, look for `// nothing` in
   `played/rooms`.
+- **Room 104 loses two lines.** In `lookBallroom104` an `else` is missing: from the second phase on the first
+  line starts, and the next one takes its place at once. The first time that the player comes in,
+  `room104WayIn1` leaves out the line of FitzRandolph if he is still looking away at the end of the walk.
+- **The guards of room 104 can have fewer than three questions.** After `kAsked104_92_1`, `setUpDialogue104`
+  also counts a question that is already in the menu.
+- **The robot of room 106 can do everything at once.** It wakes up at the end of a breath, which
+  `waitForRobotState106` waits for. If the player calls it at frame 0, between two breaths, the end is 116
+  frames away: before it listens it drinks, falls asleep and wakes up again.
 - **Two items have the same counter.** The CAVIAR takes its line from `kFlagA00_33`, that nothing
   changes, and counts with `kExaminedGlasses100`, the one of the GLASSES.
 - **Some lines are never said.** In room 607 the function of the dialogue counts the pairs of lines
