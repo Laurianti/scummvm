@@ -1101,6 +1101,20 @@ original, in `cache/code.asm`.
 What the original does with the chunks of `tables/interface.txt`, on a screen of 1920 by 1080. The numbers in
 brackets are the functions, for `python lift.py func`.
 
+- **The first pages** (420250). After the logos, `Datav/VZ02.000` and `Datav/VZ01.000`, the original asks who is
+  playing: the players are over chunk 69, and a new one chooses its picture over chunk 70. Then it chooses the
+  difficulty (421440), over chunk 77. There are a flag, chunk 88: this program always takes the one of France, frame
+  3, but frame 6 is the one for English; the picture of the player, chunk 72 at 754, 258; the difficulty, chunk 85 at
+  1001, 338; two bars, frame 100 of chunk 83 at 746, 266 and at 746, 314, and over them chunk 82 at the same places:
+  frame 1 when there is the help, or 0, and 3 when there are the objects, or 2. Below them there are chunk 78 and Dan,
+  chunk 94. The text is in group 92 of room 0, with its middle at 960, 995.
+- **The difficulty** goes from 1 to 3. Chunk 78 rests at frames 0, 8 and 16, Dan at 0, 7 and 16, and the next one of
+  his has the eyes shut. After a click chunk 78 moves first, a frame every 40 ms, then Dan, one every 80 ms, and all the
+  rest changes at the end. It only matters for the bar at the top: from 2 on there is no help, and with 3 no objects
+  either. Their buttons stay at frame 13, and a click or their key gives the cursor for what has no effect.
+- **The buttons of these pages** are circles, with nine frames: 0, then 1 to 7 under the mouse, one every 40 ms, and 8
+  when they do nothing. Back is chunk 26, at 146, 977, and play is chunk 81, at 1777, 977, with a radius of 75; the
+  arrows are chunks 79 and 80, at 683, 800 and at 1237, 800, with a radius of 82.
 - **The cursor** (40E750). Chunk 4 of `RESOURCE.IFZ`, cells of 96 pixels, and the point of the cursor is the
   middle. Its cells: 0 to 7 the cross, 8 to 15 look, 16 to 23 use, 24 to 31 use when the object has the arrow
   1, 32 to 39 talk, 47 for what has no effect. The arrows of the exits start from 48, 24 cells for each
