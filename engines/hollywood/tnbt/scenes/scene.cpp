@@ -115,6 +115,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kPier: enterPier(); break;
 	case kFlysShip: enterFlysShip(); break;
 	case kBedroom: enterBedroom(); break;
+	case kCourtyard: enterCourtyard(); break;
 	default:
 		break;
 	}
@@ -163,6 +164,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 		return true;
 	case kFlysShip: return playFlysShipEntrance(way, atOnce);
 	case kBedroom: return playBedroomEntrance(way);
+	case kCourtyard: return playCourtyardEntrance(way, atOnce);
 	default:
 		return false;
 	}
@@ -408,6 +410,7 @@ void NextBigThingEngine::runAction() {
 		case kPier: pierAction(action.spot, action.verb, action.item); break;
 		case kFlysShip: flysShipAction(action.spot, action.verb, action.item); break;
 		case kBedroom: bedroomAction(action.spot, action.verb, action.item); break;
+		case kCourtyard: courtyardAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -461,6 +464,7 @@ void NextBigThingEngine::drawRoom() {
 	case kFlysShip: drawFlysShip(); break;
 	case kTheaterBooth: drawTheaterBooth(); break;
 	case kBedroom: drawBedroom(); break;
+	case kCourtyard: drawCourtyard(); break;
 	default:
 		drawActor(false);
 		break;
@@ -480,6 +484,7 @@ void NextBigThingEngine::advanceActors() {
 	case kPier: advancePier(); break;
 	case kFlysShip: advanceFlysShip(); break;
 	case kBedroom: advanceBedroom(); break;
+	case kCourtyard: advanceTempleGuard(); break;
 	default:
 		break;
 	}

@@ -611,6 +611,19 @@ private:
 	void setUpKromHaDialogue();
 	void kromHaReply(uint menu, uint option);
 	void openPassage();
+	void enterCourtyard();
+	void updateCourtyard();
+	bool playCourtyardEntrance(uint way, bool atOnce);
+	void drawCourtyard();
+	void advanceTempleGuard();
+	void courtyardAction(byte spot, Verb verb, byte item);
+	void eyeAction(Verb verb, byte item);
+	void snakeAction(Verb verb, byte item);
+	void pondAction(Verb verb, byte item);
+	void templeGuardAction(Verb verb, byte item);
+	void talkToTempleGuard();
+	void visitTempleGuard();
+	void leaveTempleGuard(bool walksBack = true);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
