@@ -111,6 +111,8 @@ public:
 	enum { kMouthTime = 40 };
 	byte mouth(uint32 elapsed) const;
 	uint32 lineDuration() const { return _lineDuration; }
+	// A voice can fade away, from 1 to 0.
+	void setSpeechVolume(float volume) { _speech[_channel].setVolume(volume * 255); }
 	// At the end of a line its echo goes on.
 	void stopSpeech(bool finished);
 	// Somebody else says a line at the same time.

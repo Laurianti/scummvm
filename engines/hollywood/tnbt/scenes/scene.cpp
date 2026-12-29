@@ -143,6 +143,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kArmchair: enterArmchair(); break;
 	case kLaboratory: enterLaboratory(); break;
 	case kFilmSet: enterFilmSet(); break;
+	case kQueeniesStudio: enterQueeniesStudio(); break;
 	default:
 		break;
 	}
@@ -207,6 +208,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kDiningRoom: return playDiningRoomEntrance(way);
 	case kLaboratory: return playLaboratoryEntrance(way, atOnce);
 	case kFilmSet: return playFilmSetEntrance(atOnce);
+	case kQueeniesStudio: return playQueeniesStudioEntrance(atOnce);
 	default:
 		return false;
 	}
@@ -521,6 +523,7 @@ void NextBigThingEngine::runAction() {
 		case kDiningRoom: diningRoomAction(action.spot, action.verb, action.item); break;
 		case kLaboratory: laboratoryAction(action.spot, action.verb, action.item); break;
 		case kFilmSet: filmSetAction(action.spot, action.verb, action.item); break;
+		case kQueeniesStudio: queeniesStudioAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -555,6 +558,7 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	case kTrophyRoom: return isBehindBox(zone);
 	case kDiningRoom: return position.y > 1000 ? 0 : position.y >= 718 ? 1 : 2;
 	case kFilmSet: return position.y < 785;
+	case kQueeniesStudio: return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
 	default:
 		return 0;
 	}
@@ -595,6 +599,7 @@ void NextBigThingEngine::drawRoom() {
 	case kArmchair: drawArmchair(); break;
 	case kLaboratory: drawLaboratory(); break;
 	case kFilmSet: drawFilmSet(); break;
+	case kQueeniesStudio: drawQueeniesStudio(); break;
 	default:
 		drawActor(false);
 		break;
@@ -624,6 +629,7 @@ void NextBigThingEngine::advanceActors() {
 	case kArmchair: advanceArmchair(); break;
 	case kLaboratory: advanceLaboratory(); break;
 	case kFilmSet: advanceFilmSet(); break;
+	case kQueeniesStudio: advanceQueeniesStudio(); break;
 	default:
 		break;
 	}
@@ -652,6 +658,7 @@ bool NextBigThingEngine::areActorsStill() const {
 	case kTheater: return isPazzoStill();
 	case kArmchair: return isFitzStill() && isLizStill();
 	case kLaboratory: return isLaboratoryStill();
+	case kQueeniesStudio: return isQueenieStill();
 	default:
 		return true;
 	}
@@ -675,6 +682,7 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 			moveWorker(19);
 		break;
 	case kBedroom: moveKromHa(4); break;
+	case kQueeniesStudio: moveQueenie(15); break;
 	default:
 		break;
 	}

@@ -915,6 +915,24 @@ private:
 	void filmSetTableAction(Verb verb, byte item);
 	void boxAction(byte spot, Verb verb);
 	void nameBox(byte spot);
+	void enterQueeniesStudio();
+	void updateQueeniesStudio();
+	bool playQueeniesStudioEntrance(bool atOnce);
+	void drawQueeniesStudio();
+	bool isQueenieStill() const;
+	void moveQueenie(byte state);
+	void advanceQueeniesStudio();
+	void queeniesStudioAction(byte spot, Verb verb, byte item);
+	void queenieAction(Verb verb, byte item);
+	void tellMemory(uint number);
+	void finishPaintings();
+	void lookAtPainting(byte spot);
+	void canvasAction(Verb verb, byte item);
+	void findStudio();
+	void sayToQueenie(uint row, uint variant, byte state);
+	void talkToQueenie();
+	void setUpQueenieDialogue();
+	void queenieReply(uint menu, uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
