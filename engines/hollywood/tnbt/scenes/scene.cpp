@@ -144,6 +144,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kLaboratory: enterLaboratory(); break;
 	case kFilmSet: enterFilmSet(); break;
 	case kQueeniesStudio: enterQueeniesStudio(); break;
+	case kBathroom: enterBathroom(); break;
 	default:
 		break;
 	}
@@ -209,6 +210,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kLaboratory: return playLaboratoryEntrance(way, atOnce);
 	case kFilmSet: return playFilmSetEntrance(atOnce);
 	case kQueeniesStudio: return playQueeniesStudioEntrance(atOnce);
+	case kBathroom: return playBathroomEntrance(way, atOnce);
 	default:
 		return false;
 	}
@@ -524,6 +526,7 @@ void NextBigThingEngine::runAction() {
 		case kLaboratory: laboratoryAction(action.spot, action.verb, action.item); break;
 		case kFilmSet: filmSetAction(action.spot, action.verb, action.item); break;
 		case kQueeniesStudio: queeniesStudioAction(action.spot, action.verb, action.item); break;
+		case kBathroom: bathroomAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -559,6 +562,7 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	case kDiningRoom: return position.y > 1000 ? 0 : position.y >= 718 ? 1 : 2;
 	case kFilmSet: return position.y < 785;
 	case kQueeniesStudio: return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
+	case kBathroom: return position.y < 744;
 	default:
 		return 0;
 	}
@@ -600,6 +604,7 @@ void NextBigThingEngine::drawRoom() {
 	case kLaboratory: drawLaboratory(); break;
 	case kFilmSet: drawFilmSet(); break;
 	case kQueeniesStudio: drawQueeniesStudio(); break;
+	case kBathroom: drawBathroom(); break;
 	default:
 		drawActor(false);
 		break;
@@ -630,6 +635,7 @@ void NextBigThingEngine::advanceActors() {
 	case kLaboratory: advanceLaboratory(); break;
 	case kFilmSet: advanceFilmSet(); break;
 	case kQueeniesStudio: advanceQueeniesStudio(); break;
+	case kBathroom: advanceElevator(); break;
 	default:
 		break;
 	}

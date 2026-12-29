@@ -877,7 +877,7 @@ private:
 	void lookAtSafe();
 	void useSafe(byte item);
 	void tryCombinations();
-	void turnDial(float volume, float step);
+	void turnDial(uint sample, float volume, float step);
 	void enterLaboratory();
 	void updateLaboratory();
 	bool playLaboratoryEntrance(uint way, bool atOnce);
@@ -933,6 +933,25 @@ private:
 	void talkToQueenie();
 	void setUpQueenieDialogue();
 	void queenieReply(uint menu, uint option);
+	void enterBathroom();
+	void updateBathroom();
+	bool playBathroomEntrance(uint way, bool atOnce);
+	void drawBathroom();
+	void bathroomAction(byte spot, Verb verb, byte item);
+	void bathroomSafeAction(Verb verb, byte item);
+	void turnSafeDial();
+	void trySafe();
+	void meetSpencer();
+	void bathroomPaintingAction(Verb verb, byte item);
+	void bogeymanAction(Verb verb, byte item);
+	void faucetAction(Verb verb);
+	void turnFaucet(bool water);
+	void closeFaucet();
+	void brokenFaucetAction(Verb verb, byte item);
+	void bathtubAction(Verb verb, byte item);
+	void talkToSpencer();
+	void setUpSpencerDialogue();
+	void spencerReply(uint menu, uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

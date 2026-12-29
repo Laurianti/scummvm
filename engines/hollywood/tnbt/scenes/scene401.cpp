@@ -625,7 +625,7 @@ void NextBigThingEngine::tryCombinations() {
 		if (option < 0)
 			break;
 		if (option < 4) {
-			turnDial(0.6f, 0);
+			turnDial(25, 0.6f, 0);
 		} else if (option == 5) {
 			// It takes so long that the screen goes dark.
 			patient = true;
@@ -638,9 +638,9 @@ void NextBigThingEngine::tryCombinations() {
 			}
 			waitForLight();
 			wait(1000);
-			turnDial(0.6f, 0.1f);
+			turnDial(25, 0.6f, 0.1f);
 			wait(1000);
-			turnDial(0.3f, 0.1f);
+			turnDial(25, 0.3f, 0.1f);
 			fadeLight(1, 0.1f);
 		}
 		if (!_dialogue.advance())
@@ -654,11 +654,11 @@ void NextBigThingEngine::tryCombinations() {
 	tries = MIN(2, tries + 1);
 }
 
-void NextBigThingEngine::turnDial(float volume, float step) {
+void NextBigThingEngine::turnDial(uint sample, float volume, float step) {
 	// Three of the four noises.
 	const uint first = _random.getRandomNumber(3);
 	for (uint i = 0; i < 3; ++i) {
-		playEffect(25 + (first + 3 * i) % 4, 0.25f, volume - i * step);
+		playEffect(sample + (first + 3 * i) % 4, 0.25f, volume - i * step);
 		wait(1000);
 	}
 }
