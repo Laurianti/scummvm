@@ -201,6 +201,9 @@ private:
 	bool jump();
 	void animate(uint chunk, uint first = 0, int last = -1, int companion = -1);
 	void hold(uint chunk, uint frame, int companion = -1, bool talks = false);
+	// The player gets to a frame where it can talk, and in the end goes back.
+	void startGesture(uint chunk, uint frame);
+	void endGesture();
 	bool isBehind(Common::Point position, byte zone) const;
 	void drawRoom();
 	void drawActor(bool behind);
@@ -747,6 +750,22 @@ private:
 	void coldRoomAction(byte spot, Verb verb, byte item);
 	void skierAction(Verb verb, byte item);
 	void foodAction(byte spot, Verb verb, byte item);
+	void enterTrophyRoom();
+	void updateTrophyRoom();
+	void drawTrophyRoom();
+	bool isBehindBox(byte zone) const;
+	void advanceTrophyRoom();
+	void trophyRoomAction(byte spot, Verb verb, byte item);
+	void pistolsAction(Verb verb, byte item);
+	void targetAction(Verb verb, byte item);
+	void hangingBoxAction(Verb verb, byte item);
+	void lookAtHangingBox();
+	void shootParakeet();
+	void lookAtPulley();
+	void lowerBox();
+	void loweredBoxAction(Verb verb, byte item);
+	void bearAction(Verb verb, byte item);
+	void lookAtFishHead();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
