@@ -24,7 +24,8 @@ audio.py                 all the rooms, in played/audio.txt
 audio.py 101 104 ...     some rooms, on the screen
 
 Each chapter has two functions for this: one starts, stops or changes what is playing when the player comes into a room,
-the other one starts a music after some silence, and a sound now and then. Here they run for every room.
+the other one starts a music after some silence, and a sound now and then. Here they run for every room. The sounds of
+the steps come from the table that the chapter gives to the library.
 """
 
 import argparse
@@ -43,6 +44,13 @@ from scenes import Function, Scenes
 
 
 BACKGROUND, MUSIC, SOUND = 0, 1, 2          # what the library plays: the first two have channels that go on
+# Where the chapters start. The rooms of chapter 5 from 510 on are a part of their own, with other sounds for the steps.
+STARTS = 1000, 2000, 3000, 4000, 5000, 5111, 6000
+SECOND_PART = 510
+# Map 6 of a room tells the ground under the player. Each ground has three sounds for the steps, and one for the last.
+ZONES, GROUNDS = 0, 6
+MAP_SIZE = 0x10000
+KINDS_OF_GROUND, STEPS = 8, 4
 
 # What the library is asked to do. "what" is start, volume, fade, stop, leave (a music that will go on from there), or
 # next (the music that comes when the channel has been silent for a while).
@@ -55,6 +63,7 @@ class Game(compare.Game):
 
     def __init__(self, program, folder):
         self.busy, self.asked = False, []       # whether all the channels are playing, and what has been asked
+        self.steps = b""                        # the sounds of the steps
         super().__init__(program, folder)
 
     def number(self, place):
@@ -63,6 +72,9 @@ class Game(compare.Game):
 
     def ask(self, what, kind, **more):
         self.asked.append(Asked(what, kind, self.argument(kind != MUSIC or what not in ("leave", "next"), 1), **more))
+
+    def library_SND_InicializarCapitulo(self):
+        self.steps = bytes(self.read(self.argument(2) + place, 1) for place in range(KINDS_OF_GROUND * STEPS))
 
     def library_SND_Status(self):
         return 4 if self.busy else 2
@@ -106,6 +118,7 @@ class Listener:
     def __init__(self, game, scenes, chapter):
         self.game, self.scenes, self.start = game, scenes, game.keep()
         self.enter, self.meanwhile = "updateRoomAudio%d00" % chapter, "playRandomSound%d00" % chapter
+        self.walked = files.walked_rooms(game.folder)
         # The variables of the story that these functions look at: {place: numbers}.
         self.variables = collections.defaultdict(set)
         for address, method in scenes.methods.items():
@@ -148,6 +161,21 @@ class Listener:
             heard["now and then"] = self.tell_numbers(sounds)
         return heard
 
+    def tell_steps(self, room):
+        """The sounds of the steps on each ground of a room: they are in the archive of all the chapters."""
+        folder, archive = self.game.folder, files.room_archive(room)
+        if room not in self.walked:
+            return
+        areas, maps = (files.read_chunk(folder, archive, files.AREAS_CHUNK + number) for number in range(2))
+        grounds = {maps[GROUNDS * MAP_SIZE + area] for area, _ in struct.iter_unpack("<HH", areas)
+                   if maps[ZONES * MAP_SIZE + area]}
+        names = [entry[0] for entry in files.load_named(files.game_file(folder, "Resource", "RESOURCE.S00"))]
+        for ground in sorted(grounds):
+            place = STEPS * (ground if ground < KINDS_OF_GROUND else 0)
+            sounds = ["%d%s" % (number, " (%s)" % names[number] if names[number] else "")
+                      for number in self.game.steps[place:place + STEPS]]
+            yield "steps on %d" % ground, "%s, %s or %s, and %s for the last one" % tuple(sounds)
+
     def tell_channel(self, new, back, changed, later, leaving):
         """What happens to a channel, in words."""
         started, again = ([one for one in asked if one.what == "start"] for asked in (new, back))
@@ -186,6 +214,8 @@ class Listener:
         out.write("room %d\n" % room)
         for channel, what in (usual or {"nothing": ""}).items():
             out.write(("    %-13s %s" % (channel, what)).rstrip() + "\n")
+        for steps in self.tell_steps(room):
+            out.write("    %-13s %s\n" % steps)
         for place, numbers in sorted(self.variables.items()):
             for value in sorted(numbers - {0}):
                 heard = self.listen(room, {place: value})
@@ -201,13 +231,16 @@ class Listener:
 
 def hear_chapter(task):
     """What one hears in the rooms of a chapter: {room: text}. It runs in a process of its own."""
-    folder, chapter, rooms = task
+    folder, start, rooms = task
+    chapter = start // 1000
     game = Game(lift.load_program(folder), folder)
-    Player(game, (chapter,)).play(chapter * 1000)
+    Player(game, (chapter,)).play(start)
     scenes, found = Scenes(game, compare.SCENES, compare.DRAFTS), {}
     listener = Listener(game, scenes, chapter)
     for room in sorted(set(scenes.rooms.values())):
-        if room // 100 == chapter and "drawRoom%d" % room in scenes.named and (not rooms or room in rooms):
+        if room // 100 != chapter or (room >= SECOND_PART) != (start // 10 >= SECOND_PART):
+            continue
+        if "drawRoom%d" % room in scenes.named and (not rooms or room in rooms):
             out = io.StringIO()
             listener.write_room(out, room)
             found[room] = out.getvalue()
@@ -223,10 +256,10 @@ def main():
     args = parser.parse_args()
     files.check_game(args.game)
     compare.check_folders()
-    chapters = sorted({room // 100 for room in args.rooms} & set(range(1, 7))) or range(1, 7)
+    starts = [start for start in STARTS if not args.rooms or start // 1000 in {room // 100 for room in args.rooms}]
     with concurrent.futures.ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
         found = {}
-        for part in pool.map(hear_chapter, [(args.game, chapter, args.rooms) for chapter in chapters]):
+        for part in pool.map(hear_chapter, [(args.game, start, args.rooms) for start in starts]):
             found.update(part)
     text = "".join(text for _, text in sorted(found.items()))
     if args.rooms:

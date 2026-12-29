@@ -485,6 +485,12 @@ def load_routes(path):
     return crossings, paths
 
 
+def walked_rooms(game):
+    """The rooms where the player walks. The others have no routes, or no planes for its height."""
+    return {room["id"] for room in load_rooms(game)
+            if room["planes"][0] and load_routes(find_archive(game, room_archive(room["id"])))[0] is not None}
+
+
 def print_routes(game, out, names):
     """The walking routes of the room archives: where the zones touch, and the way from each zone to the others."""
     rooms = game_file(game, "Resource", "RESOURCE.[A-F][0-9][0-9]")

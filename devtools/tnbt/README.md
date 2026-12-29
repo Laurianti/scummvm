@@ -14,7 +14,7 @@ function that you have changed still does what the original does.
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
 | `animations.py` | the scene files and the program | where the animations of each room are drawn, how they move and what each action shows, for the classes of the engine |
-| `audio.py`  | the scene files and the program | the music and the noises of each room              |
+| `audio.py`  | the scene files and the program | the music, the noises and the sounds of the steps of each room |
 | `picture.py` | the program and the data files | a picture of each room as the original draws it, with the player, and a film of any action |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
@@ -620,8 +620,8 @@ python audio.py 101 104            some rooms, on the screen
 ```
 
 Each chapter has a function that changes the music and the noises when the player comes into a room,
-and one that goes on with them. `audio.py` runs both for every room and tells what they ask for. An
-invented example:
+and one that goes on with them. `audio.py` runs both for every room and tells what they ask for, and
+the sounds of the steps on each kind of ground. An invented example:
 
 ```
 room 101
@@ -629,6 +629,7 @@ room 101
     background 1  if it is playing: volume 0.2, side 1
     music 0       after a silence, 5 or 6, volume 0.8; goes on from where it had stopped, volume 0.8
     now and then  30 (Owl00.wav) or 31 (Owl01.wav), volume 0.1 to 0.4
+    steps on 2    28, 29 or 30, and 31 for the last one
   when kVisitedRoom102 is 1
     music 0       if it is playing: fades out, to go on from there another time
 ```
@@ -637,12 +638,29 @@ room 101
   not there stays as it is.
 - The number of a sound is its slot in the archive of the chapter: `python files.py sounds`. Many
   have no name.
+- `steps on 2` is where map 6 of the room is 2. These sounds are in `RESOURCE.S00`. The original takes
+  one of the first three by chance, never the same twice in a row, and the fourth one when the player
+  stops.
 - The volume goes from 0 to 1. The side goes from 0, the left, to 1, the right; it is not there when
   the sound comes from the middle.
 - `after a silence`: when a music is over the original waits for 60, 90, 120 or 150 seconds, by
   chance, then starts one of these.
 - A music fades out, and in when it goes on, in two seconds.
 - What also depends on the place of the player in the room is not there: see `playRandomSound100`.
+
+### How loud it is
+
+The library of the original changes these numbers before it plays a sound. A voice in the middle comes out
+at 0.8, a movie at 1.
+
+- **The kind.** Background, music, steps and interface are multiplied by 0.7. Voices and the other sounds are
+  not.
+- **The speakers.** The left one gets volume × (1 - side), the right one volume × side. Then what is up to 0.5
+  is multiplied by 1.6, and what is above becomes 0.6 + 0.4 of it.
+- **The steps** have the volume 0.7 × (0.5 + height of the player / 2000), and come from where the player is on
+  the screen.
+- **The interface** has the volume 0.7. Its sounds are in `RESOURCE.S00`: 0 when the cursor becomes another one,
+  1 for a new item and for a goal, 6 for the pause, 12 for what has no effect.
 
 ## picture.py
 
