@@ -73,6 +73,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | find where a line is said                      | `tables/lines.txt`                                |
 | find the lines that the game never says        | `tables/check.txt` (a wrong number or a wrong variable in the original) and `tables/unused.txt` (candidates) |
 | know what a variable of the story means        | `tables/scenes/flags.h`: what changes it, the goal that it closes and the hint of the game; `tables/flags.txt`: every function that changes it or reads it; `tables/puzzles.dot` for the whole picture |
+| write the cursor, the bar at the top, the subtitles, the page of the goals | [The interface](#the-interface): the chunks, the places and the times |
 | write the inventory                            | `tables/items.txt`: an enum for each chapter, the frames of each close-up, where items come and go; `scene_A00.cpp` for what the items do |
 | write a dialogue                               | `tables/choices.txt`: every line to choose, its answer and when it is offered |
 | write the help                                 | `tables/scenes/hints.cpp`: the hints of each chapter, in their order, and what each one waits for |
@@ -1094,3 +1095,60 @@ original, in `cache/code.asm`.
 - **Interface** (`RESOURCE.IFZ`): chunks 0 to 4 are the cursors, 16 in a row, in cells of 52,
   64, 72, 84 and 96 pixels; a font is two chunks, 7 bytes for each character and then the
   pixels. `tables/interface.txt` lists what is known of the others.
+
+## The interface
+
+What the original does with the chunks of `tables/interface.txt`, on a screen of 1920 by 1080. The numbers in
+brackets are the functions, for `python lift.py func`.
+
+- **The cursor** (40E750). Chunk 4 of `RESOURCE.IFZ`, cells of 96 pixels, and the point of the cursor is the
+  middle. Its cells: 0 to 7 the cross, 8 to 15 look, 16 to 23 use, 24 to 31 use when the object has the arrow
+  1, 32 to 39 talk, 47 for what has no effect. The arrows of the exits start from 48, 24 cells for each
+  direction. There is a new cell every 80 ms. The cross goes from 0 to 7 and back; the others go to 7, stay
+  there for seven times more and come back. An arrow of kind 1 opens with 4, 6, 7 and then goes between 16 and 23, one
+  of kind 2 between 8 and 15.
+- **An item on the cursor.** Chunk 4 of the archive of the chapter, `RESOURCE.A00`: 15 cells for each picture,
+  8 that go and come back, and 7 for when it is over something.
+- **The name of an object** has the font of 36 pixels. It goes on the side of the cursor where there is more
+  screen: the point that decides is the one of the name.
+- **The bar at the top** (4287C0) opens when the mouse is on the first row of the screen, or with Esc, and
+  closes when it leaves 600, 0 - 1320, 160. Its buttons are chunks 42 to 46, an animation each: help, objects,
+  inventory, goals, menu. They are circles: the middles are at 670, 70, at 810, 70, at 960, 80, at 1110, 70 and at
+  1250, 70, the radius is 60, and 72 for the inventory. Their names are the texts of group 94 of room 0. The
+  middle one starts, the next ones when it is at frame 2, and so on: a frame every 40 ms, up to 5, or to 12 for
+  the one under the mouse. At the end all the bar fades away, by 25 of 255 every 40 ms.
+- **The inventory** (41F2C0). The room in sepia, chunk 17 over it, and seven columns by three rows of items:
+  the first one is at 276, 248, the next ones 196 pixels away. The pictures are in chunk 5 of `RESOURCE.A00`, six
+  frames for each item: the last ones shine. It closes when an item leaves 252, 223 - 1668, 856.
+- **Sepia.** Red is (0.393 r + 0.769 g + 0.189 b) / 1.12, green (0.349 r + 0.686 g + 0.168 b) / 1.2 and blue
+  (0.272 r + 0.534 g + 0.131 b) / 1.2.
+- **The lines** have the font of 48 pixels, 43 from a row to the next one, 1680 at most. Behind them there is a
+  box with round corners, black at one half, with 30 pixels more at the sides and 15 above and below. Its middle is
+  at 950 and its bottom at 1060. In a dialogue the line under the mouse is blue, 0, 160, 255.
+- **All the objects** (41E400). The room in sepia without the player, and over each object its own cursor, at the
+  point of its icon. The one under the mouse moves. Any click closes it.
+- **The goals** (41A2A0). The page is chunk 6 of `RESOURCE.A00`. The pictures of the goals are chunks 7 to 11, with
+  frame 0 to do and frame 1 done, and chunk 12 has the lines between two goals that are done. Chunks 51 to 54
+  of `RESOURCE.IFZ` are their borders, large and small, to do and done: they shine under the mouse. Chunk 48
+  goes around the page, and chunk 47 tells how much of it one sees. Chunks 13 and 14 of `RESOURCE.A00` are the
+  areas and the maps of the page: a goal is an object, and object 13 is what closes it. A click on a goal that is
+  done says a line of group 90 of room 0.
+- **A click** while the player walks changes its way at once: see [Another click](#how-the-player-walks). What it
+  does on an object comes when the player gets there.
+- **A double click**, within half a second. On the floor, if there are 14 steps or more to go, the player goes on
+  for ten steps while it fades away, and at the same time it comes back in the last ten steps of its way; the
+  screen gets there in 800 ms. There are no sounds of steps. On an exit that is marked for it the player leaves at
+  once, and for this a click on an exit waits for half a second before the player starts. The objects of
+  `RESOURCE.TAB` have the mark: "leaves at once".
+- **At rest** the player moves after 3 or 4 seconds: 37 to 41 or 79 to 85, by chance. After 35 seconds more, 59 to
+  75 and back to 41, or 103 to 119 and back to 85. It stays at 111, with the eyes shut at 112, until one chance in a
+  hundred at every frame. It goes back to 0 with 76 to 78 from the first side, with 120 to 122 from the other
+  one. When it faces right or left it stands still.
+- **The keys.** Enter is a click, Esc goes on with a line or opens the bar, Tab is the inventory, F1 the help, F2 the
+  objects, F3 the goals, F4 the menu, the space bar the pause.
+- **The pause.** Everything stops, with chunk 63 of `RESOURCE.IFZ` in the middle of the screen and a black of 160 of
+  255 over the rest. Its sound comes at the start and at the end.
+- **The help** (41AF80). `Datav/VX01.000` is the narrator: three gestures of 75 frames. When he starts to talk the
+  frames go on, whenever the mouth changes, up to the 74th and again from the first one; before he stops the last
+  four bring him back. From the second time that the player asks for the same hint the movie is `VX02.000`, with
+  the picture of the hint at 1150, 287.
