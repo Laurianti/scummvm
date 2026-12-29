@@ -109,7 +109,7 @@ bool NextBigThingEngine::playMovie(const Common::String &name, bool hold, uint f
 			drawSubtitle(_screen, _lineFont, _texts.read(text), speakerColor(_texts.speaker(text)));
 		else if (_speaking && subtitles)
 			drawSubtitle(_screen, _lineFont, _subtitle, speakerColor(_speaker));
-		present();
+		present(_screen);
 	}
 	_movie = nullptr;
 	if (skipped && _speaking) {

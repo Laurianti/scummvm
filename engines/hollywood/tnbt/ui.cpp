@@ -24,7 +24,6 @@
 #include "common/memstream.h"
 #include "common/system.h"
 #include "graphics/cursorman.h"
-#include "hollywood/runaway/menu.h"
 #include "hollywood/tnbt/engine.h"
 #include "image/jpeg.h"
 #include "image/png.h"

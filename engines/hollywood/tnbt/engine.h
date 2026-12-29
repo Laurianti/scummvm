@@ -25,9 +25,9 @@
 #include "common/hashmap.h"
 #include "common/ptr.h"
 #include "common/random.h"
-#include "engines/engine.h"
 #include "graphics/framelimiter.h"
 #include "hollywood/runaway/graphics.h"
+#include "hollywood/runaway/menu.h"
 #include "hollywood/tnbt/audio.h"
 #include "hollywood/tnbt/dialogue.h"
 #include "hollywood/tnbt/font.h"
@@ -45,17 +45,16 @@ class VideoDecoder;
 namespace Hollywood {
 namespace NextBigThing {
 
-class NextBigThingEngine : public Engine {
+class NextBigThingEngine : public RunawayMenuEngine {
 public:
 	explicit NextBigThingEngine(OSystem *system);
-	void initializePath(const Common::FSNode &path) override;
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
 	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
-	bool copySaveThumbnail(Graphics::Surface &thumbnail);
+	bool copySaveThumbnail(Graphics::Surface &thumbnail) override;
 
 protected:
 	void pauseEngineIntern(bool pause) override;
@@ -120,7 +119,6 @@ private:
 	void tick();
 	void advanceScene(uint elapsed);
 	void wait(uint duration);
-	void present();
 
 	void startGame();
 	bool chooseDifficulty();
@@ -178,6 +176,8 @@ private:
 	void drawToolbar();
 	byte inventoryAt(Common::Point position) const;
 	void toggleInventory();
+	bool menuInventoryOpen() const override { return _inventory; }
+	void toggleMenuInventory() override { pressButton(kInventoryButton); }
 	void drawInventory();
 	void turnToSepia();
 	bool loadSummary();

@@ -22,26 +22,17 @@
 #include "common/config-manager.h"
 #include "common/events.h"
 #include "common/file.h"
-#include "common/fs.h"
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
-#include "hollywood/runaway/menu.h"
 #include "hollywood/tnbt/engine.h"
 #include "video/video_decoder.h"
 
 namespace Hollywood {
 namespace NextBigThing {
 
-NextBigThingEngine::NextBigThingEngine(OSystem *system) : Engine(system), _random("tnbt"), _limiter(system, 60), _audio(_mixer) {
-}
-
-void NextBigThingEngine::initializePath(const Common::FSNode &path) {
-	const Common::FSNode root = path.getName().equalsIgnoreCase("Resource") ? path.getParent() : path;
-	Engine::initializePath(root);
-	SearchMan.addSubDirectoryMatching(root, "Resource");
-	SearchMan.addSubDirectoryMatching(root, "Dataa");
-	SearchMan.addSubDirectoryMatching(root, "Datav");
+NextBigThingEngine::NextBigThingEngine(OSystem *system) : RunawayMenuEngine(system, "tnbt", 0), _random("tnbt"),
+		_limiter(system, 60), _audio(_mixer) {
 }
 
 bool NextBigThingEngine::hasFeature(EngineFeature feature) const {
@@ -210,7 +201,7 @@ void NextBigThingEngine::pauseGame() {
 		}
 	}
 	_screen.transBlitFrom(picture, Common::Point(area.left, area.top));
-	present();
+	present(_screen);
 	const bool pointer = CursorMan.showMouse(false);
 	PauseToken pause = pauseEngine();
 	playInterfaceSound(kPauseSound);
@@ -239,12 +230,7 @@ void NextBigThingEngine::tick() {
 	updatePointer();
 	draw();
 	_limiter.delayBeforeSwap();
-	present();
-}
-
-void NextBigThingEngine::present() {
-	_system->copyRectToScreen(_screen.getPixels(), _screen.pitch, 0, 0, kWidth, kHeight);
-	_system->updateScreen();
+	present(_screen);
 }
 
 void NextBigThingEngine::advanceScene(uint elapsed) {
