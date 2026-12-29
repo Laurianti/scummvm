@@ -118,6 +118,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kCourtyard: enterCourtyard(); break;
 	case kOraclesRoom: enterOraclesRoom(); break;
 	case kCrypt: enterCrypt(); break;
+	case kTheater: enterTheater(); break;
 	default:
 		break;
 	}
@@ -169,6 +170,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kCourtyard: return playCourtyardEntrance(way, atOnce);
 	case kOraclesRoom: return playOraclesRoomEntrance(way);
 	case kCrypt: return playCryptEntrance(way, atOnce);
+	case kTheater: return playTheaterEntrance(way);
 	default:
 		return false;
 	}
@@ -362,7 +364,8 @@ void NextBigThingEngine::startAction(byte spot, Verb verb) {
 	restPlayer();
 	_busy = false;
 	if (!spot) {
-		if (!_room.hasPlayer)
+		// In the corner of the theater there is no place to go.
+		if (!_room.hasPlayer || (_state.room == kTheater && _state.position.y > kHeight))
 			return;
 		Common::Point target = _mouse + _camera;
 		// The player does not stop in front of Dan.
@@ -425,6 +428,7 @@ void NextBigThingEngine::runAction() {
 		case kCourtyard: courtyardAction(action.spot, action.verb, action.item); break;
 		case kOraclesRoom: oraclesRoomAction(action.spot, action.verb, action.item); break;
 		case kCrypt: cryptAction(action.spot, action.verb, action.item); break;
+		case kTheater: theaterAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -453,6 +457,7 @@ bool NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	case kVestibule: return position.y < 850;
 	case kHallway: return position.y < 826;
 	case kStoreroom: return zone == 7;
+	case kTheater: return position.y >= kHeight || (position.x >= 1400 && position.y < 793);
 	default:
 		return false;
 	}
@@ -481,6 +486,7 @@ void NextBigThingEngine::drawRoom() {
 	case kCourtyard: drawCourtyard(); break;
 	case kOraclesRoom: drawOraclesRoom(); break;
 	case kCrypt: drawCrypt(); break;
+	case kTheater: drawTheater(); break;
 	default:
 		drawActor(false);
 		break;
@@ -502,6 +508,7 @@ void NextBigThingEngine::advanceActors() {
 	case kBedroom: advanceBedroom(); break;
 	case kCourtyard: advanceTempleGuard(); break;
 	case kOraclesRoom: advanceOracle(); break;
+	case kTheater: advanceTheater(); break;
 	default:
 		break;
 	}
@@ -527,6 +534,7 @@ bool NextBigThingEngine::areActorsStill() const {
 	case kPier: return isPoetStill();
 	case kFlysShip: return isFlyStill() && isVisitorStill();
 	case kBedroom: return areTheyStill();
+	case kTheater: return isPazzoStill();
 	default:
 		return true;
 	}

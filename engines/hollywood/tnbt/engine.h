@@ -663,6 +663,27 @@ private:
 	void cryptAction(byte spot, Verb verb, byte item);
 	void playShellGame(byte spot);
 	void mummyAction(Verb verb, byte item);
+	void enterTheater();
+	void updateTheater();
+	void showProps(bool close);
+	bool playTheaterEntrance(uint way);
+	void drawTheater();
+	void drawProps(uint chunk);
+	bool isPazzoStill() const;
+	void advanceTheater();
+	void theaterAction(byte spot, Verb verb, byte item);
+	void rabbitAction(Verb verb, byte item);
+	void carrotAction(Verb verb, byte item);
+	void pazzoAction(Verb verb, byte item);
+	void duckyAction(Verb verb, byte item);
+	void theaterSarcophagusAction(Verb verb, byte item);
+	void theaterBoothAction(Verb verb, byte item);
+	void useRemoteControl();
+	void setUpPazzoDialogue();
+	void talkToPazzo(bool ducky);
+	void pazzoReply(uint menu, uint option);
+	void callDucky();
+	void sendDucky();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
