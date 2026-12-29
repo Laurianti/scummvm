@@ -1644,9 +1644,11 @@ class Visitor(Player):
         self.pending = list(actions)                     # [(kind, object, verb or item)]
         self.results = []                                # [(action, steps)]
         self.current, self.mark, self.entries = None, None, 0
+        self.start = None                                # the code of the start of the chapter, until the room is read again
 
     def visit(self, start):
         """Do everything, from the start of a chapter. Return why it could not."""
+        self.start = start
         reason = self.play(start)
         # An action can end the game: the others start again from the room.
         while self.pending and self.mark:
@@ -1658,6 +1660,11 @@ class Visitor(Player):
         if not self.mark:
             if not self.entries:
                 self.set_story()
+                if self.start and self.code and self.room() == self.code // 10:
+                    # The chapter starts in this room. The game has to read it again to show the story.
+                    game.call(game.names["goToRoom"], self.start, 0, this=game.names["engine"])
+                    self.start = None
+                    return
             if self.code and (not self.entries or self.room() != self.code // 10):
                 if self.entries == self.ENTRIES:
                     raise Finished("this story takes the player to room %d" % self.room())
