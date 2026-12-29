@@ -736,6 +736,17 @@ private:
 	void adrianReply(uint menu, uint option);
 	void playRobotTheme(uint channel, uint sample, uint32 start);
 	void leaveRobotTheme(uint channel);
+	void enterColdRoom();
+	void updateColdRoom();
+	void nameSkier();
+	void openColdRoom();
+	void drawColdRoom();
+	bool isLookingInside() const;
+	void lookInside(byte pose);
+	void advanceColdRoom();
+	void coldRoomAction(byte spot, Verb verb, byte item);
+	void skierAction(Verb verb, byte item);
+	void foodAction(byte spot, Verb verb, byte item);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

@@ -132,7 +132,7 @@ static uint nextRestFrame(uint frame, bool back) {
 void NextBigThingEngine::advancePlayerIdle() {
 	// With nothing to do the player moves its weight to a side, and much later it does something with its hands.
 	const uint kWeightDelay = 3500, kGestureDelay = 35500;
-	if (_walk.active() || _state.facing == 2 || _state.facing == 6) {
+	if (!_room.hasPlayer || _walk.active() || _state.facing == 2 || _state.facing == 6) {
 		_idleTime = 0;
 		return;
 	}

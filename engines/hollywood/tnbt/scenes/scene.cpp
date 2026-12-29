@@ -87,6 +87,8 @@ bool NextBigThingEngine::openRoom(uint id) {
 	}
 	_state.room = id;
 	_zone = 0;
+	if (!_room.hasPlayer)
+		_camera = Common::Point();
 	for (Actor &actor : _actors)
 		actor = Actor();
 	Common::fill(_sceneValues, _sceneValues + kSceneValueCount, 0);
@@ -123,6 +125,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kTheater: enterTheater(); break;
 	case kAltarRoom: enterAltarRoom(); break;
 	case kLounge: enterLounge(); break;
+	case kColdRoom: enterColdRoom(); break;
 	default:
 		break;
 	}
@@ -176,6 +179,9 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kCrypt: return playCryptEntrance(way, atOnce);
 	case kTheater: return playTheaterEntrance(way);
 	case kLounge: return playLoungeEntrance(way);
+	case kColdRoom:
+		openColdRoom();
+		return true;
 	default:
 		return false;
 	}
@@ -440,6 +446,7 @@ void NextBigThingEngine::runAction() {
 		case kTheater: theaterAction(action.spot, action.verb, action.item); break;
 		case kAltarRoom: altarRoomAction(action.spot, action.verb, action.item); break;
 		case kLounge: loungeAction(action.spot, action.verb, action.item); break;
+		case kColdRoom: coldRoomAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -502,6 +509,7 @@ void NextBigThingEngine::drawRoom() {
 	case kTheater: drawTheater(); break;
 	case kAltarRoom: drawAltarRoom(); break;
 	case kLounge: drawLounge(); break;
+	case kColdRoom: drawColdRoom(); break;
 	default:
 		drawActor(false);
 		break;
@@ -525,6 +533,7 @@ void NextBigThingEngine::advanceActors() {
 	case kOraclesRoom: advanceOracle(); break;
 	case kTheater: advanceTheater(); break;
 	case kLounge: advanceAdrian(); break;
+	case kColdRoom: advanceColdRoom(); break;
 	default:
 		break;
 	}
