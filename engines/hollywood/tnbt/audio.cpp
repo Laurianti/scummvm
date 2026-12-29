@@ -92,6 +92,35 @@ int RobotVoice::readBuffer(int16 *buffer, const int numSamples) {
 	return count;
 }
 
+// What is behind a wall: only the lower tones get out.
+class MuffledSound : public Audio::AudioStream {
+public:
+	explicit MuffledSound(Audio::AudioStream *sound) : _sound(sound) {}
+
+	int readBuffer(int16 *buffer, const int numSamples) override;
+	bool isStereo() const override { return _sound->isStereo(); }
+	int getRate() const override { return _sound->getRate(); }
+	bool endOfData() const override { return _sound->endOfData(); }
+	bool endOfStream() const override { return _sound->endOfStream(); }
+
+private:
+	Common::ScopedPtr<Audio::AudioStream> _sound;
+	float _last[2] = {};
+	bool _right = false;
+};
+
+int MuffledSound::readBuffer(int16 *buffer, const int numSamples) {
+	const float kHighest = 2200, weight = 1 - expf(-2 * M_PI * kHighest / getRate());
+	const int count = _sound->readBuffer(buffer, numSamples);
+	for (int i = 0; i < count; ++i) {
+		float &last = _last[_right];
+		last += (buffer[i] - last) * weight;
+		buffer[i] = last;
+		_right = isStereo() && !_right;
+	}
+	return count;
+}
+
 void FadingSound::update() {
 	Common::Point position;
 	const byte volume = placeSound(_level * _loudness, _side, position);
@@ -228,6 +257,8 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 		playback = new Audio::LoopingAudioStream(sound, 0);
 	else if (mode == kRobotVoice)
 		playback = new RobotVoice(sound);
+	else if (mode == kMuffled)
+		playback = new MuffledSound(sound);
 	channel.play(_mixer, type, playback, level, &position, 0, 1, SoundChannel::kStereoPan);
 	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms", index, archive.toString().c_str(), duration);
 	return duration;

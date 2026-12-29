@@ -90,6 +90,9 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kParkingLot:
 		enterParkingLot();
 		break;
+	case kMansion:
+		enterMansion();
+		break;
 	default:
 		break;
 	}
@@ -108,6 +111,8 @@ void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {
 	}
 	if (id == kParkingLot && way == 2)
 		quarrelWithDan();
+	else if (id == kMansion && way == 1)
+		_state.flags[kVisitedMansion] = 1;
 }
 
 void NextBigThingEngine::placePlayer(Common::Point position, byte facing, byte frame) {
@@ -189,13 +194,26 @@ bool NextBigThingEngine::hasItem(byte item) const {
 	return false;
 }
 
+void NextBigThingEngine::addItem(byte item) {
+	if (!hasItem(item))
+		_state.items.push_back(item);
+	_state.statistics.count(Statistics::kItems);
+}
+
+void NextBigThingEngine::removeItem(byte item) {
+	for (uint i = 0; i < _state.items.size(); ++i) {
+		if (_state.items[i] == item)
+			_state.items.remove_at(i);
+	}
+	if (_held == item)
+		_held = 0;
+}
+
 void NextBigThingEngine::take(byte item, uint row, uint variant) {
 	_held = 0;
 	toggleInventory();
 	wait(500);
-	if (!hasItem(item))
-		_state.items.push_back(item);
-	_state.statistics.count(Statistics::kItems);
+	addItem(item);
 	wait(500);
 	playInterfaceSound(1);
 	_spot = item;
@@ -214,10 +232,10 @@ void NextBigThingEngine::refuse() {
 	_refusing = false;
 }
 
-void NextBigThingEngine::showItem(byte item, uint row, uint variant, int next) {
+void NextBigThingEngine::showItem(byte item, uint row, uint variant, int next, uint room) {
 	// The line starts with the movie, that stays on the last picture until the player has said everything.
 	const ItemInfo &info = itemInfo(item);
-	const uint32 id = TextStore::textId(chapter() * 100, row, variant);
+	const uint32 id = TextStore::textId(room ? room : chapter() * 100, row, variant);
 	int line = _texts.find(id);
 	startLine(line);
 	playMovie(Common::String::format("V%c00", 'A' + chapter() - 1), true, info.firstFrame, info.lastFrame);
@@ -298,6 +316,9 @@ void NextBigThingEngine::runAction() {
 		case kParkingLot:
 			parkingLotAction(action.spot, action.verb, action.item);
 			break;
+		case kMansion:
+			mansionAction(action.spot, action.verb, action.item);
+			break;
 		default:
 			break;
 		}
@@ -330,6 +351,9 @@ void NextBigThingEngine::drawRoom() {
 	case kParkingLot:
 		drawParkingLot();
 		break;
+	case kMansion:
+		drawMansion();
+		break;
 	default:
 		drawActor(false);
 		break;
@@ -340,6 +364,9 @@ void NextBigThingEngine::advanceActors() {
 	switch (_state.room) {
 	case kParkingLot:
 		advanceDan();
+		break;
+	case kMansion:
+		advanceRobot();
 		break;
 	default:
 		break;
@@ -358,6 +385,8 @@ bool NextBigThingEngine::areActorsStill() const {
 	switch (_state.room) {
 	case kParkingLot:
 		return isDanStill();
+	case kMansion:
+		return isRobotStill();
 	default:
 		return true;
 	}
@@ -374,6 +403,9 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 	switch (_state.room) {
 	case kParkingLot:
 		_actors[kDanActor].set(event == 1 ? kDanTurns : kDanDrinks);
+		break;
+	case kMansion:
+		_robotWanted = event == 1 ? kRobotListens : kRobotStands;
 		break;
 	default:
 		break;
@@ -398,9 +430,13 @@ void NextBigThingEngine::drawActor(bool behind) {
 	}
 	if (isBehind(_zone) != behind)
 		return;
-	if (_companion >= 0)
+	// Something else moves together with the player: behind it, or in front.
+	const bool front = _state.room == kMansion;
+	if (_companion >= 0 && !front)
 		drawAnimation(_companion, _frame);
 	drawAnimation(_animation, _frame + (_animationTalks ? face(isPlayerTalking()) : 0));
+	if (_companion >= 0 && front)
+		drawAnimation(_companion, _frame);
 }
 
 } // End of namespace NextBigThing

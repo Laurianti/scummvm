@@ -25,13 +25,13 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-Effect &NextBigThingEngine::playEffect(uint sample, float side, float volume) {
+Effect &NextBigThingEngine::playEffect(uint sample, float side, float volume, GameAudio::Mode mode) {
 	// It goes on the first channel that is free.
 	uint channel = 0;
 	while (channel + 1 < kEffectCount && _effects[channel].isPlaying())
 		++channel;
 	Effect &effect = _effects[channel];
-	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, effect, volume, side);
+	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, effect, volume, side, mode);
 	effect.set(volume, side);
 	return effect;
 }
@@ -70,6 +70,14 @@ void NextBigThingEngine::resumeMusic(uint channel, float volume, float side, uin
 	const Music &music = _musics[channel];
 	if ((!music.isPlaying() || music.isEnding()) && music.position())
 		playMusic(channel, music.sample(), volume, side, fadeIn, music.position());
+}
+
+void NextBigThingEngine::playTheme(uint sample, float volume, uint fadeIn) {
+	Music &music = _musics[kThemeMusic];
+	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, 0.5f, GameAudio::kLoop);
+	music.set(fadeIn ? 0 : volume, 0.5f);
+	if (fadeIn)
+		music.fade(0, volume, fadeIn);
 }
 
 void NextBigThingEngine::updateSounds() {

@@ -122,7 +122,7 @@ void NextBigThingEngine::advanceChapter1Sounds(uint elapsed) {
 		return;
 	const uint record = _state.flags[kChangedRecord] ? kNewRecord : kOldRecord;
 	if (_state.room == kParkingLot || _state.room == kMansion) {
-		if (_musics[kNightMusic].isOver(elapsed, _random))
+		if (!_quiet && !_musics[kThemeMusic].isPlaying() && _musics[kNightMusic].isOver(elapsed, _random))
 			playMusic(kNightMusic, 5 + _random.getRandomBit(), kMusicVolume, 0.5f, kMusicFade);
 	} else if (_state.room == kOffice || _state.room == kBeverleysOffice) {
 		if (_musics[record].isOver(elapsed, _random))
@@ -130,6 +130,13 @@ void NextBigThingEngine::advanceChapter1Sounds(uint elapsed) {
 	}
 	if (place->music && !_musics[kPartyMusic].isPlaying())
 		playPartyMusic(place->music, place->side);
+	// One can hear Tobby in its house.
+	if (_state.room == kMansion && !_state.flags[kTakenNotebook] && _state.position.x > 850 && _state.position.x < 1100 &&
+			(!_growl || !_growl->isPlaying())) {
+		const uint sample = 48 + (_growlNumber + 1 + _random.getRandomNumber(5)) % 7;
+		_growlNumber = sample - 48;
+		_growl = &playEffect(sample, 0.4f, 0.35f, GameAudio::kMuffled);
+	}
 }
 
 void NextBigThingEngine::playPartyMusic(float volume, float side) {

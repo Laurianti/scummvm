@@ -72,15 +72,17 @@ private:
 	// The noises and the music go on from a room to another one, on channels of their own.
 	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8 };
 	enum { kNightNoise, kPartyNoise };
-	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord };
+	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord, kThemeMusic, kSceneMusic };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
-	enum { kDanActor, kActorCount = 4 };
+	enum { kDanActor, kRobotActor = 0, kActorCount = 4 };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
+	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
+	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
 
 	struct State {
 		uint room = kParkingLot;
@@ -164,9 +166,12 @@ private:
 	void startAction(byte spot, Verb verb);
 	void runAction();
 	bool hasItem(byte item) const;
+	void addItem(byte item);
+	void removeItem(byte item);
 	void take(byte item, uint row, uint variant);
 	void refuse();
-	void showItem(byte item, uint row, uint variant, int next = -1);
+	// The lines are the ones of the inventory, or of a room.
+	void showItem(byte item, uint row, uint variant, int next = -1, uint room = 0);
 	uint nextLine(Flag flag, uint count);
 	const ItemInfo &itemInfo(byte item) const;
 	void examine(byte item);
@@ -241,6 +246,8 @@ private:
 	void setNoise(uint channel, uint sample, float volume, float side);
 	void playMusic(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0, uint32 position = 0);
 	void resumeMusic(uint channel, float volume, float side = 0.5f, uint fadeIn = kMusicFade);
+	// The music of a character goes on until the scene stops it.
+	void playTheme(uint sample, float volume, uint fadeIn = 0);
 	void updateSounds();
 	void stopSounds();
 	void advanceSounds(uint elapsed);
@@ -248,7 +255,7 @@ private:
 	// The last picture can stay on the screen, until the close-up is free.
 	bool playMovie(const Common::String &name, bool hold = false, uint first = 1, uint last = 0);
 	void movieCue(const Common::String &name, uint frame);
-	Effect &playEffect(uint sample, float side = 0.5f, float volume = 1);
+	Effect &playEffect(uint sample, float side = 0.5f, float volume = 1, GameAudio::Mode mode = GameAudio::kOnce);
 	// On the floor where the player is, or on another one.
 	void playStep(float side, int surface = -1, bool stop = false);
 	void say(uint row, uint variant);
@@ -281,6 +288,19 @@ private:
 	void trunkAction(Verb verb);
 	void hipFlaskAction(Verb verb, byte item);
 	void hoodAction(Verb verb, byte item);
+	void enterMansion();
+	void drawMansion();
+	void advanceRobot();
+	void raiseRobot(bool up);
+	bool isRobotStill() const;
+	void mansionAction(byte spot, Verb verb, byte item);
+	void robotAction(Verb verb, byte item);
+	void doghouseAction(Verb verb, byte item);
+	void windowAction(Verb verb, byte item);
+	void feedTobby();
+	void talkToPhil();
+	void setUpPhilDialogue();
+	void philReply(uint menu, uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
@@ -330,10 +350,16 @@ private:
 	uint _helpGesture = 0, _helpFrame = 0, _helpTime = 0;
 	Actor _actors[kActorCount];
 	uint _actorTime = 0;
+	// The state that the robot goes to, when it can.
+	byte _robotWanted = 0;
+	Effect *_growl = nullptr;
+	uint _growlNumber = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
 	byte _event = 0;
 	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false, _choosing = false;
 	bool _toolbarCalled = false, _toolbarEntered = false;
+	// The music of the night does not start now.
+	bool _quiet = false;
 	bool _playerHidden = false, _fading = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };
 

@@ -82,7 +82,7 @@ private:
 
 class GameAudio {
 public:
-	enum Mode { kOnce, kLoop, kRobotVoice };
+	enum Mode { kOnce, kLoop, kRobotVoice, kMuffled };
 
 	explicit GameAudio(Audio::Mixer *mixer) : _mixer(mixer) {}
 	bool load() { return _lipSync.open("RESOURCE.004"); }
