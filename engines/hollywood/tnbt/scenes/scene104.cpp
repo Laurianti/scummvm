@@ -314,7 +314,7 @@ void NextBigThingEngine::pumpkinAction(Verb verb, byte item) {
 			flags[kTakenGlasses] = 1;
 			updateVestibule();
 		} else {
-			walkInView(_state.position, WalkPath::facingTo(_state.position, pumpkin.turnPoint, false));
+			turnPlayer(facingSpot(kPumpkinSpot));
 			if (flags[kTakenHipFlask] && (!flags[kTriedPumpkin] || half)) {
 				flags[kTriedPumpkin] = 1;
 				say(10, 2);

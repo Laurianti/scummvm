@@ -203,12 +203,20 @@ void NextBigThingEngine::walkInView(Common::Point target, byte facing, bool stop
 	if (!running())
 		return;
 	startWalk(target, facing, stop);
+	finishWalk();
+}
+
+void NextBigThingEngine::finishWalk() {
 	while (running() && _walk.active()) {
 		if (poll(false))
 			_walk.finish(_state.position, _state.facing);
 		tick();
 	}
 	updatePlace();
+}
+
+byte NextBigThingEngine::facingSpot(byte spot) const {
+	return WalkPath::facingTo(_state.position, _room.hotspots[spot].turnPoint, false);
 }
 
 void NextBigThingEngine::walkToSpot(byte spot) {
@@ -378,7 +386,7 @@ void NextBigThingEngine::startAction(byte spot, Verb verb) {
 		startWalk(_state.position, 0xff);
 		break;
 	default:
-		startWalk(_state.position, WalkPath::facingTo(_state.position, hotspot.turnPoint, false));
+		startWalk(_state.position, facingSpot(spot));
 		break;
 	}
 }

@@ -188,6 +188,9 @@ private:
 	void walkInView(Common::Point target, byte facing, bool stop = true);
 	void walkToSpot(byte spot);
 	void turnPlayer(byte facing) { walkInView(_state.position, facing); }
+	// Where a hotspot is, from the player.
+	byte facingSpot(byte spot) const;
+	void finishWalk();
 	bool jump();
 	void animate(uint chunk, uint first = 0, int last = -1, int companion = -1);
 	void hold(uint chunk, uint frame, int companion = -1, bool talks = false);

@@ -467,7 +467,7 @@ void NextBigThingEngine::tankAction(Verb verb, byte item) {
 				say(27, 1);
 				++flags[kSeenTank204];
 				updateFlysShip();
-				turnPlayer(WalkPath::facingTo(_state.position, _room.hotspots[kTankSpot].turnPoint, false));
+				turnPlayer(facingSpot(kTankSpot));
 				say(27, 2);
 			} else {
 				say(27, 3);
