@@ -444,7 +444,7 @@ void NextBigThingEngine::blackboardAction(Verb verb, byte item) {
 			walkToSpot(kBlackboardSpot);
 			say(23, 2);
 			animate(kScratchChunk, 1, 9);
-			playStep(0.35f);
+			playStep(0.35f, -1, true);
 			animate(kScratchChunk, 10, 14);
 			playEffect(36, 0.35f);
 			animate(kScratchChunk, 15, 24);

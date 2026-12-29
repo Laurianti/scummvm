@@ -210,7 +210,7 @@ void NextBigThingEngine::backyardAction(byte spot, Verb verb, byte item) {
 			say(13, 0);
 		} else {
 			animate(kTakeLeafChunk, 1, 3);
-			playStep(0.88f);
+			playStep(0.88f, -1, true);
 			animate(kTakeLeafChunk, 4, 6);
 			flags[kUsedLeaf208] = 1;
 			updateBackyard();

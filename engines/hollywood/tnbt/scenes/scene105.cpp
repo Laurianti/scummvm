@@ -251,9 +251,9 @@ void NextBigThingEngine::posterAction(Verb verb, byte item) {
 		say(11, 1);
 		walkInView(edgar.walkPoint, edgar.facing);
 		animate(kPointChunk, 1, 5);
-		playStep(0.61f);
+		playStep(0.61f, -1, true);
 		animate(kPointChunk, 6, 36);
-		playStep(0.61f);
+		playStep(0.61f, -1, true);
 		animate(kPointChunk, 37, 38);
 		say(11, 2);
 		waitForActor(kEdgar, kEdgarListens);

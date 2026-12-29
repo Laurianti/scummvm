@@ -84,7 +84,7 @@ void NextBigThingEngine::parkingLotByDayAction(byte spot, Verb verb, byte item) 
 			speak(TextStore::textId(2, 12, 1));
 		} else {
 			animate(kTakeCorkscrewChunk, 1, 3);
-			playStep(0.79f);
+			playStep(0.79f, -1, true);
 			animate(kTakeCorkscrewChunk, 4, 6);
 			flags[kTookSoulExtractor201] = 1;
 			take(kSoulExtractor, 9, 0);

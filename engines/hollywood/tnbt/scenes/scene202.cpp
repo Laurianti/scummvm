@@ -151,19 +151,19 @@ void NextBigThingEngine::advanceTobby() {
 		}
 		return;
 	}
-	if (tobby.state() == 4) {
-		static const struct {
-			byte frame, sample;
-			float side;
-		} steps[] = {{65, 47, 0.34f}, {70, 48, 0.33f}, {75, 47, 0.32f}, {78, 48, 0.31f}, {82, 47, 0.31f}, {86, 48, 0.3f}, {90, 47, 0.31f}};
-		for (const auto &step : steps) {
-			if (step.frame == tobby.frame())
-				playEffect(step.sample, step.side, 0.5f);
-		}
-		if (tobby.frame() == 93)
-			_ownEffects[7].fadeOut(1000);
-	}
 	tobby.advance();
+	if (tobby.state() != 4)
+		return;
+	static const struct {
+		byte frame, sample;
+		float side;
+	} steps[] = {{65, 47, 0.34f}, {70, 48, 0.33f}, {75, 47, 0.32f}, {78, 48, 0.31f}, {82, 47, 0.31f}, {86, 48, 0.3f}, {90, 47, 0.31f}};
+	for (const auto &step : steps) {
+		if (step.frame == tobby.frame())
+			playEffect(step.sample, step.side, 0.5f);
+	}
+	if (tobby.frame() == 93)
+		_ownEffects[7].fadeOut(1000);
 }
 
 void NextBigThingEngine::advanceMansionByDay() {
@@ -194,7 +194,7 @@ void NextBigThingEngine::mansionByDayAction(byte spot, Verb verb, byte item) {
 			say(15, 0);
 		} else {
 			animate(kTakeCharangoteChunk, 1, 4);
-			playStep(0.7f);
+			playStep(0.7f, -1, true);
 			animate(kTakeCharangoteChunk, 5, 6);
 			flags[kTookSaltOrLemon202] = 1;
 			take(kSaltOrLemon, 16, 0);
@@ -413,7 +413,7 @@ void NextBigThingEngine::doorAction(Verb verb, byte item) {
 			animate(kBreakClawChunk, 95, 99);
 			playStep(0.55f, 1);
 			animate(kBreakClawChunk, 100, 104);
-			playStep(0.55f, 1);
+			playStep(0.55f, 1, true);
 			animate(kBreakClawChunk, 105, 111);
 			flags[kTookClaw202] = 1;
 			take(kClaw, 26, 1);
@@ -482,7 +482,7 @@ void NextBigThingEngine::callTobby() {
 	playEffect(_ownEffects[7], 49, 0.34f, 0.0f, GameAudio::kLoop);
 	_ownEffects[7].fadeTo(0.6f, 1000);
 	animate(kCallTobbyChunk, 2, 9);
-	playStep(0.29f);
+	playStep(0.29f, -1, true);
 	animate(kCallTobbyChunk, 10, 13);
 	playStep(0.29f);
 	animate(kCallTobbyChunk, 14, 18);
@@ -518,14 +518,14 @@ void NextBigThingEngine::pullClaw() {
 	animate(kBreakClawChunk, 12, 8);
 	playStep(0.55f, 1);
 	animate(kBreakClawChunk, 7, 2);
-	playStep(0.55f, 1);
+	playStep(0.55f, 1, true);
 	animate(kBreakClawChunk, 1, 0);
 }
 
 void NextBigThingEngine::leaveTobby() {
 	_sceneValues[kTobbyCalled] = 1;
 	animate(kCallTobbyChunk, 15, 5);
-	playStep(0.29f);
+	playStep(0.29f, -1, true);
 	animate(kCallTobbyChunk, 4, 0);
 }
 

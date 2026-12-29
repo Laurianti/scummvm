@@ -209,7 +209,7 @@ void NextBigThingEngine::advanceVisitor() {
 	if (frame == 122 && state == 3)
 		playEffect(87, 0.43f);
 	if ((frame == 122 && state == 3) || (frame == 121 && state == 4) || (frame == 71 && state == 14) || (frame == 113 && state == 16))
-		playStep(0.43f);
+		playStep(0.43f, -1, true);
 }
 
 void NextBigThingEngine::moveFly(byte state) {
@@ -299,7 +299,7 @@ void NextBigThingEngine::flysShipAction(byte spot, Verb verb, byte item) {
 			say(12, 0);
 		} else {
 			animate(kTakeCameraChunk, 1, 4);
-			playStep(0.41f);
+			playStep(0.41f, -1, true);
 			animate(kTakeCameraChunk, 5, 6);
 			flags[kTookCamera204] = 1;
 			take(kCamera, 13, 0);
