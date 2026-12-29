@@ -167,11 +167,40 @@ void NextBigThingEngine::danAction(Verb verb, byte item) {
 		say(6, 0);
 		break;
 	case kTickets:
-		say(7, 0);
+		if (_state.flags[kVisitedHall])
+			giveTicketsToDan();
+		else
+			say(7, 0);
 		break;
 	default:
 		break;
 	}
+}
+
+void NextBigThingEngine::giveTicketsToDan() {
+	const RoomInfo::Hotspot &hotspot = _room.hotspots[kDanSpot];
+	_held = 0;
+	walkInView(hotspot.walkPoint, hotspot.facing);
+	_inConversation = true;
+	say(7, 1);
+	waitForDan(kDanWaits);
+	setDan(kDanTurns);
+	waitForDan(kDanListens);
+	say(7, 2);
+	say(7, 3);
+	_inConversation = false;
+	animate(kTicketsChunk, 1, 12);
+
+	// Dan goes to the party, and the owner of the office leaves his place to follow him.
+	_music.pause(true);
+	playMovie("VA07");
+	_music.pause(false);
+	_ambience.stop();
+	updateAmbience();
+	_state.flags[kChapter1Phase] = 1;
+	setDan(kDanAway);
+	updateParkingLot();
+	showGoal(2, TextStore::textId(_room.id, 7, 40));
 }
 
 void NextBigThingEngine::leanOnCar(bool closer) {

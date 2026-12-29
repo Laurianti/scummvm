@@ -55,6 +55,8 @@ Common::Array<NextBigThingEngine::MovieLine> NextBigThingEngine::loadMovieLines(
 void NextBigThingEngine::movieCue(const Common::String &name, uint frame) {
 	if (name == "VA02" && frame == 3095)
 		playMusic(5);
+	else if (name == "VA07" && frame == 232)
+		_audio.play(soundBank(), 1, Audio::Mixer::kSFXSoundType, _ambience, 0.4f, 0.5f, true);
 }
 
 bool NextBigThingEngine::playMovie(const Common::String &name, bool hold, uint first, uint last) {

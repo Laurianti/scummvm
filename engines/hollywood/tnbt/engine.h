@@ -213,6 +213,7 @@ private:
 	void drawParkingLot();
 	void parkingLotAction(byte spot, Verb verb, byte item);
 	void danAction(Verb verb, byte item);
+	void giveTicketsToDan();
 	void talkToDan();
 	void leanOnCar(bool closer);
 	void setUpDanDialogue();
