@@ -23,6 +23,7 @@
 #define HOLLYWOOD_TNBT_TEXT_H
 
 #include "common/array.h"
+#include "common/hashmap.h"
 #include "common/ustr.h"
 
 namespace Hollywood {
@@ -43,12 +44,15 @@ public:
 	Common::U32String read(uint position) const;
 	byte speaker(uint position) const { return _records[position * kRecordSize + kTextSize]; }
 	Common::U32String get(uint room, uint group, uint index, uint variant = 0) const;
+	// A scene can make a line that is not in the file.
+	void write(uint32 id, const Common::U32String &text) { _written[id] = text; }
 
 private:
 	enum { kTextSize = 401, kRecordSize = 403 };
 
 	Common::Array<uint32> _ids;
 	Common::Array<byte> _records;
+	Common::HashMap<uint32, Common::U32String> _written;
 };
 
 } // End of namespace NextBigThing

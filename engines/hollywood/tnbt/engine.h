@@ -216,9 +216,10 @@ private:
 	// The player gets to a frame where it can talk, and in the end goes back.
 	void startGesture(uint chunk, uint frame);
 	void endGesture();
-	bool isBehind(Common::Point position, byte zone) const;
+	// 0 in front of all that a scene draws, 1 behind it. In some rooms it can be behind something more.
+	uint isBehind(Common::Point position, byte zone) const;
 	void drawRoom();
-	void drawActor(bool behind);
+	void drawActor(uint behind);
 	void advanceActors();
 	void waitForActor(uint actor, byte state);
 	// A dialogue goes on when everybody is in a place where one can talk.
@@ -842,6 +843,28 @@ private:
 	void moveLiz(byte state);
 	void setUpArmchairDialogue();
 	void armchairReply(uint menu, uint option);
+	void enterDiningRoom();
+	void updateDiningRoom();
+	void nameFitz();
+	bool playDiningRoomEntrance(uint way);
+	void callCook();
+	void leaveArmchair();
+	void drawDiningRoom();
+	void setFitz(byte state);
+	void advanceDiningRoom();
+	void diningRoomAction(byte spot, Verb verb, byte item);
+	void fitzAction(Verb verb);
+	void useWithFitz(byte item);
+	void shiftPlayer();
+	bool saysMore(Flag flag);
+	void pipeAction(Verb verb, byte item);
+	void drugFitz();
+	void cartAction(Verb verb);
+	void safeAction(Verb verb, byte item);
+	void lookAtSafe();
+	void useSafe(byte item);
+	void tryCombinations();
+	void turnDial(float volume, float step);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

@@ -56,8 +56,8 @@ void NextBigThingEngine::updateChapter4Sounds() {
 			playMusic(kTrophyRoomMusic, 12, kMusicVolume);
 	} else {
 		_musics[kTrophyRoomMusic].leave();
-		// When Liz stands up without another word the music does not come back at once.
-		if (_state.room != kDiningRoom || _way != 4)
+		// While the cook is called there is another music, and then a movie in the lounge.
+		if (_way != 4)
 			resumeMusic(kZeppelinMusic, kMusicVolume);
 	}
 }

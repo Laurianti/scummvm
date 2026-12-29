@@ -139,6 +139,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kBalcony: enterBalcony(); break;
 	case kElevatorPanel: enterElevatorPanel(); break;
 	case kOtherElevatorPanel: enterOtherElevatorPanel(); break;
+	case kDiningRoom: enterDiningRoom(); break;
 	case kArmchair: enterArmchair(); break;
 	default:
 		break;
@@ -201,6 +202,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kArmchair:
 		talkInArmchair();
 		return true;
+	case kDiningRoom: return playDiningRoomEntrance(way);
 	default:
 		return false;
 	}
@@ -501,6 +503,7 @@ void NextBigThingEngine::runAction() {
 		case kBalcony: balconyAction(action.spot, action.verb, action.item); break;
 		case kElevatorPanel: elevatorPanelAction(action.spot, action.item); break;
 		case kOtherElevatorPanel: otherElevatorPanelAction(action.spot); break;
+		case kDiningRoom: diningRoomAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -523,7 +526,7 @@ bool NextBigThingEngine::jump() {
 	return true;
 }
 
-bool NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
+uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	switch (_state.room) {
 	case kParkingLot: return zone == 6;
 	case kVestibule: return position.y < 850;
@@ -533,8 +536,9 @@ bool NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	case kAltarRoom: return !isOverPyramid();
 	case kLounge: return zone == 4 || zone == 7;
 	case kTrophyRoom: return isBehindBox(zone);
+	case kDiningRoom: return position.y > 1000 ? 0 : position.y >= 718 ? 1 : 2;
 	default:
-		return false;
+		return 0;
 	}
 }
 
@@ -569,6 +573,7 @@ void NextBigThingEngine::drawRoom() {
 	case kBalcony: drawBalcony(); break;
 	case kElevatorPanel: drawElevatorPanel(); break;
 	case kOtherElevatorPanel: drawOtherElevatorPanel(); break;
+	case kDiningRoom: drawDiningRoom(); break;
 	case kArmchair: drawArmchair(); break;
 	default:
 		drawActor(false);
@@ -595,6 +600,7 @@ void NextBigThingEngine::advanceActors() {
 	case kLounge: advanceAdrian(); break;
 	case kColdRoom: advanceColdRoom(); break;
 	case kTrophyRoom: advanceTrophyRoom(); break;
+	case kDiningRoom: advanceDiningRoom(); break;
 	case kArmchair: advanceArmchair(); break;
 	default:
 		break;
@@ -651,7 +657,7 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 	}
 }
 
-void NextBigThingEngine::drawActor(bool behind) {
+void NextBigThingEngine::drawActor(uint behind) {
 	if (_playerHidden || !_room.hasPlayer)
 		return;
 	if (_animation < 0) {

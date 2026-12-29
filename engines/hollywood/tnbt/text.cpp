@@ -57,8 +57,9 @@ Common::U32String TextStore::read(uint position) const {
 }
 
 Common::U32String TextStore::get(uint room, uint group, uint index, uint variant) const {
-	const int position = find(textId(room, group, index) + variant);
-	return position < 0 ? Common::U32String() : read(position);
+	const uint32 id = textId(room, group, index) + variant;
+	const int position = find(id);
+	return position < 0 ? _written.getValOrDefault(id) : read(position);
 }
 
 } // End of namespace NextBigThing
