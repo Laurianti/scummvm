@@ -207,6 +207,105 @@ bool GameAudio::readEntry(Common::File &file, Entry &entry) {
 	return !file.err() && !file.eos();
 }
 
+// The echo of a large room, as the original makes it: the lower tones go round in four delays, and two more mix them.
+class EchoedSound : public Audio::AudioStream {
+public:
+	EchoedSound(Audio::AudioStream *sound, const GameAudio::Echo &echo, float level);
+
+	int readBuffer(int16 *buffer, const int numSamples) override;
+	bool isStereo() const override { return true; }
+	int getRate() const override { return _sound->getRate(); }
+	bool endOfData() const override { return _sound->endOfData() && _left <= 0; }
+	bool endOfStream() const override { return _sound->endOfStream() && _left <= 0; }
+
+private:
+	enum { kRounds = 4, kDelays = 6 };
+
+	struct Delay {
+		Common::Array<float> samples;
+		uint position = 0;
+		float strength = 0;
+
+		float &now() { return samples[position]; }
+		void push(float sample);
+	};
+
+	void add(float sample, float (&echo)[2]);
+
+	Common::ScopedPtr<Audio::AudioStream> _sound;
+	Common::Array<int16> _input;
+	Delay _start, _delays[kDelays];
+	float _filter[3], _last[2] = {}, _lastLow[2] = {};
+	const float _level;
+	// How many samples the echo goes on when the sound is over.
+	int _left;
+};
+
+EchoedSound::EchoedSound(Audio::AudioStream *sound, const GameAudio::Echo &echo, float level) :
+		_sound(sound), _level(level), _left((echo.delay + echo.decay) * sound->getRate()) {
+	static const float delays[kDelays] = {0.0297f, 0.0371f, 0.0411f, 0.0437f, 0.005f, 0.0017f};
+	for (uint i = 0; i < kDelays; ++i) {
+		_delays[i].samples.resize(delays[i] * getRate());
+		// In the end it is a thousand times weaker.
+		_delays[i].strength = i < kRounds ? powf(0.001f, delays[i] / echo.decay) : 0.7f;
+	}
+	_start.samples.resize(MAX<uint>(1, echo.delay * getRate()));
+	const float width = 1 / tanf(echo.damping * M_PI / 8);
+	_filter[0] = 1 / (1 + width * (width + M_SQRT2));
+	_filter[1] = 2 * _filter[0] * (1 - width * width);
+	_filter[2] = _filter[0] * (1 + width * (width - M_SQRT2));
+}
+
+void EchoedSound::Delay::push(float sample) {
+	now() = sample;
+	position = (position + 1) % samples.size();
+}
+
+void EchoedSound::add(float sample, float (&echo)[2]) {
+	const float late = _start.now() * _filter[0];
+	_start.push(sample);
+	const float low = late + 2 * _last[0] + _last[1] - _lastLow[0] * _filter[1] - _lastLow[1] * _filter[2];
+	_last[1] = _last[0];
+	_last[0] = late;
+	_lastLow[1] = _lastLow[0];
+	_lastLow[0] = low;
+	float sum = 0;
+	for (uint i = 0; i < kRounds; ++i) {
+		const float now = _delays[i].now();
+		sum += now;
+		_delays[i].push(now * _delays[i].strength + low);
+	}
+	Delay &first = _delays[kRounds], &second = _delays[kRounds + 1];
+	const float before = first.now(), mixed = sum + before * first.strength, once = before - mixed * first.strength;
+	first.push(mixed);
+	// The two sides are a little different.
+	const float now = second.now(), left = now * second.strength + 0.25f * once, right = now * second.strength + 0.15f * once;
+	echo[0] = now - left * second.strength;
+	echo[1] = now - right * second.strength;
+	second.push(left);
+}
+
+int EchoedSound::readBuffer(int16 *buffer, const int numSamples) {
+	const int channels = _sound->isStereo() ? 2 : 1, wanted = numSamples / 2;
+	_input.resize(wanted * channels);
+	const int count = _sound->endOfData() ? 0 : MAX(0, _sound->readBuffer(_input.data(), wanted * channels)) / channels;
+	const bool over = _sound->endOfData();
+	int i = 0;
+	for (; i < wanted && (i < count || (over && _left > 0)); ++i) {
+		float sound[2] = {}, echo[2];
+		if (i < count) {
+			sound[0] = _input[i * channels];
+			sound[1] = _input[(i + 1) * channels - 1];
+		} else {
+			--_left;
+		}
+		add((sound[0] + sound[1]) / 2, echo);
+		for (uint side = 0; side < 2; ++side)
+			*buffer++ = CLIP<float>(sound[side] + echo[side] * _level, -32768, 32767);
+	}
+	return i * 2;
+}
+
 static Common::Path voiceArchive(uint chapter) {
 	return Common::Path(Common::String::format("DATAA%u.000", chapter));
 }
@@ -264,6 +363,8 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 		playback = new RobotVoice(sound);
 	else if (mode == kMuffled)
 		playback = new MuffledSound(sound);
+	if (_echo && (type == Audio::Mixer::kSpeechSoundType || mode == kStep))
+		playback = new EchoedSound(playback, *_echo, _distant ? 0.35f : 0.2f);
 	channel.play(_mixer, type, playback, level, &position, 0, 1, SoundChannel::kStereoPan);
 	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms", index, archive.toString().c_str(), duration);
 	return duration;
@@ -278,11 +379,11 @@ void GameAudio::playLine(uint position, uint32 id, bool robot) {
 			_lipSync.read(_mouth.data(), count);
 		}
 	}
-	_speech.stop();
+	_channel = !_channel;
 	_lineDuration = 0;
 	if (_voices.contains(id))
-		_lineDuration = play(voiceArchive(_voices[id].chapter), _voices[id].index, Audio::Mixer::kSpeechSoundType, _speech, 1, 0.5f,
-			robot ? kRobotVoice : kOnce);
+		_lineDuration = play(voiceArchive(_voices[id].chapter), _voices[id].index, Audio::Mixer::kSpeechSoundType,
+			_speech[_channel], 1, 0.5f, robot ? kRobotVoice : kOnce);
 }
 
 void GameAudio::playOtherLine(uint32 id, bool robot) {
@@ -293,8 +394,11 @@ void GameAudio::playOtherLine(uint32 id, bool robot) {
 	}
 }
 
-void GameAudio::stopSpeech() {
-	_speech.stop();
+void GameAudio::stopSpeech(bool finished) {
+	if (finished && _echo)
+		return;
+	for (SoundChannel &speech : _speech)
+		speech.stop();
 	_otherSpeech.stop();
 }
 

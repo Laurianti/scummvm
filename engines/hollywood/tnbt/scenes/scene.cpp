@@ -48,6 +48,8 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 		return true;
 	_chapter = chapter;
 	_character = chapter == 1 || chapter == 4 || chapter == 5 ? kLiz : kDan;
+	static const GameAudio::Echo temple = {0.5f, 0.1f, 0.3f};
+	_audio.setEcho(chapter == 3 ? &temple : nullptr);
 	stopSounds();
 	ChunkArchive archive;
 	const Common::Path name = itemArchive(chapter);

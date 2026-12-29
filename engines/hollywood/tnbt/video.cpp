@@ -131,7 +131,7 @@ bool NextBigThingEngine::playMovie(const Common::String &name, bool hold, uint f
 	}
 	_movie = nullptr;
 	if (skipped && _speaking) {
-		_audio.stopSpeech();
+		_audio.stopSpeech(false);
 		_speaking = false;
 	}
 	_time = gameTime();

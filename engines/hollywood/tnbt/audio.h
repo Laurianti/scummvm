@@ -83,7 +83,13 @@ private:
 
 class GameAudio {
 public:
-	enum Mode { kOnce, kLoop, kRobotVoice, kMuffled };
+	enum Mode { kOnce, kLoop, kRobotVoice, kMuffled, kStep };
+
+	// In some chapters the voices and the steps have an echo. How long it takes to fade and to start, in seconds, and how
+	// much it loses of the highest tones.
+	struct Echo {
+		float decay, delay, damping;
+	};
 
 	explicit GameAudio(Audio::Mixer *mixer) : _mixer(mixer) {}
 	bool load() { return _lipSync.open("RESOURCE.004"); }
@@ -92,9 +98,13 @@ public:
 	bool loadVoices(uint chapter);
 	// A line has its position in the texts and its id.
 	void playLine(uint position, uint32 id, bool robot);
+	// It is louder when the player is far.
+	void setEcho(const Echo *echo) { _echo = echo; }
+	void setDistant(bool distant) { _distant = distant; }
 	byte mouth(uint32 elapsed) const;
 	uint32 lineDuration() const { return _lineDuration; }
-	void stopSpeech();
+	// At the end of a line its echo goes on.
+	void stopSpeech(bool finished);
 	// Somebody else says a line at the same time.
 	void playOtherLine(uint32 id, bool robot);
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right. Return the duration.
@@ -116,7 +126,11 @@ private:
 	Common::File _lipSync;
 	Common::Array<byte> _mouth;
 	Common::HashMap<uint32, Voice> _voices;
-	SoundChannel _speech, _otherSpeech;
+	// While the echo of a line goes on, the next one is on the other channel.
+	SoundChannel _speech[2], _otherSpeech;
+	uint _channel = 0;
+	const Echo *_echo = nullptr;
+	bool _distant = false;
 	uint32 _lineDuration = 0;
 };
 

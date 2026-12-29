@@ -152,7 +152,9 @@ void NextBigThingEngine::playStep(float side, int surface, bool stop) {
 	_lastStep = step;
 	// The smaller the player is, the farther it is.
 	const float volume = kStepVolume * kQuiet * (0.5f + _room.playerHeight(_map, _state.position) / 2000.0f);
-	_audio.play("RESOURCE.S00", first[surface < (int)ARRAYSIZE(usual) ? surface : 0] + step, Audio::Mixer::kSFXSoundType, _footstep, volume, side);
+	_audio.setDistant(isPlayerDistant());
+	_audio.play("RESOURCE.S00", first[surface < (int)ARRAYSIZE(usual) ? surface : 0] + step, Audio::Mixer::kSFXSoundType,
+		_footstep, volume, side, GameAudio::kStep);
 }
 
 void NextBigThingEngine::say(uint row, uint variant) {
@@ -168,6 +170,7 @@ bool NextBigThingEngine::startLine(int line) {
 		return false;
 	_subtitle = _texts.read(line);
 	_speaker = _texts.speaker(line);
+	_audio.setDistant(isPlayerDistant());
 	_audio.playLine(line, _texts.id(line), TextStore::isRobot(_speaker));
 	_speaking = true;
 	_speechStart = gameTime();
@@ -210,12 +213,13 @@ void NextBigThingEngine::finishSpeech(uint cut) {
 		return;
 	const uint32 length = _audio.lineDuration() ? _audio.lineDuration() : MAX<uint32>(1100, _subtitle.size() * 50);
 	const uint32 duration = length > cut ? length - cut : 0;
-	while (running() && gameTime() - _speechStart < duration) {
-		if (poll(false))
-			break;
-		tick();
+	bool skipped = false;
+	while (running() && !skipped && gameTime() - _speechStart < duration) {
+		skipped = poll(false);
+		if (!skipped)
+			tick();
 	}
-	_audio.stopSpeech();
+	_audio.stopSpeech(!skipped && !cut);
 	_speaking = false;
 	_subtitle.clear();
 }

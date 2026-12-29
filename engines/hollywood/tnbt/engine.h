@@ -318,6 +318,7 @@ private:
 	void playEffect(Effect &effect, uint sample, float side, float volume, GameAudio::Mode mode = GameAudio::kOnce);
 	// On the floor where the player is, or on another one.
 	void playStep(float side, int surface = -1, bool stop = false);
+	bool isPlayerDistant() const { return _room.hasPlayer && _room.playerHeight(_map, _state.position) < 240; }
 	void say(uint row, uint variant);
 	// Somebody interrupts who is speaking, before the last word.
 	void sayInterrupted(uint row, uint variant, uint cut = 400);
