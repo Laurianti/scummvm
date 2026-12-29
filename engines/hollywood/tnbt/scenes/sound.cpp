@@ -25,8 +25,15 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-void NextBigThingEngine::playEffect(uint sample, float side, float volume) {
-	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, _effect, volume, side);
+Effect &NextBigThingEngine::playEffect(uint sample, float side, float volume) {
+	// It goes on the first channel that is free.
+	uint channel = 0;
+	while (channel + 1 < kEffectCount && _effects[channel].isPlaying())
+		++channel;
+	Effect &effect = _effects[channel];
+	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, effect, volume, side);
+	effect.set(volume, side);
+	return effect;
 }
 
 void NextBigThingEngine::playInterfaceSound(uint sample) {
@@ -59,10 +66,10 @@ void NextBigThingEngine::playMusic(uint channel, uint sample, float volume, floa
 		music.fade(0, volume, fadeIn);
 }
 
-void NextBigThingEngine::resumeMusic(uint channel, float volume, float side) {
+void NextBigThingEngine::resumeMusic(uint channel, float volume, float side, uint fadeIn) {
 	const Music &music = _musics[channel];
-	if (!music.isPlaying() && music.position())
-		playMusic(channel, music.sample(), volume, side, kMusicFade, music.position());
+	if ((!music.isPlaying() || music.isEnding()) && music.position())
+		playMusic(channel, music.sample(), volume, side, fadeIn, music.position());
 }
 
 void NextBigThingEngine::updateSounds() {
@@ -71,6 +78,8 @@ void NextBigThingEngine::updateSounds() {
 }
 
 void NextBigThingEngine::stopSounds() {
+	for (Effect &effect : _effects)
+		effect.stop();
 	for (FadingSound &noise : _noises)
 		noise.stop();
 	for (Music &music : _musics) {
@@ -84,6 +93,8 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 		noise.advance(elapsed);
 	for (Music &music : _musics)
 		music.advance(elapsed);
+	for (Effect &effect : _effects)
+		effect.advance(elapsed);
 	// A movie has its own music.
 	if (_room.id && !_movie && chapter() == 1)
 		advanceChapter1Sounds(elapsed);

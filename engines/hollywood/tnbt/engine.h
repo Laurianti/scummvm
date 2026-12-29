@@ -70,7 +70,7 @@ private:
 	// What is around the page of the goals has a number like theirs.
 	enum { kGoalCount = 5, kPageEdge = 13 };
 	// The noises and the music go on from a room to another one, on channels of their own.
-	enum { kNoiseCount = 3, kMusicCount = 9 };
+	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8 };
 	enum { kNightNoise, kPartyNoise };
 	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
@@ -240,7 +240,7 @@ private:
 	// A silent noise stops, and the other ones go on or start.
 	void setNoise(uint channel, uint sample, float volume, float side);
 	void playMusic(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0, uint32 position = 0);
-	void resumeMusic(uint channel, float volume, float side = 0.5f);
+	void resumeMusic(uint channel, float volume, float side = 0.5f, uint fadeIn = kMusicFade);
 	void updateSounds();
 	void stopSounds();
 	void advanceSounds(uint elapsed);
@@ -248,7 +248,7 @@ private:
 	// The last picture can stay on the screen, until the close-up is free.
 	bool playMovie(const Common::String &name, bool hold = false, uint first = 1, uint last = 0);
 	void movieCue(const Common::String &name, uint frame);
-	void playEffect(uint sample, float side = 0.5f, float volume = 1);
+	Effect &playEffect(uint sample, float side = 0.5f, float volume = 1);
 	// On the floor where the player is, or on another one.
 	void playStep(float side, int surface = -1, bool stop = false);
 	void say(uint row, uint variant);
@@ -287,7 +287,8 @@ private:
 	GameAudio _audio;
 	FadingSound _noises[kNoiseCount];
 	Music _musics[kMusicCount];
-	SoundChannel _effect, _footstep, _interface;
+	Effect _effects[kEffectCount];
+	SoundChannel _footstep, _interface;
 	ChunkArchive _archive, _sprites;
 	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture, _toolbarLayer;
 	Common::SharedPtr<Video::BinkDecoder> _helpMovie;

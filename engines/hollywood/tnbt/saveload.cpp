@@ -101,7 +101,6 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	closeSummary();
 	_state = state;
 	_held = 0;
-	_effect.stop();
 	stopSounds();
 	if (!loadChapter(chapter())) {
 		fail("Cannot load a chapter");

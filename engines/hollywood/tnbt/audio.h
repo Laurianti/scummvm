@@ -36,22 +36,30 @@ static const float kMusicVolume = 0.8f, kNoiseVolume = 0.4f, kStepVolume = 0.7f,
 static const float kQuiet = 0.7f;
 static const uint kMusicFade = 2000;
 
-// A music or a noise of the background, that can come and go little by little.
+// A sound that can come and go little by little.
 class FadingSound : public SoundChannel {
 public:
+	explicit FadingSound(float loudness = kQuiet) : _loudness(loudness) {}
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right.
 	void set(float level, float side);
 	void fade(float from, float to, uint duration);
 	void fadeTo(float level, uint duration) { fade(_level, level, duration); }
 	// It ends when nobody can hear it.
 	void fadeOut(uint duration);
+	bool isEnding() const { return _ends; }
 	void advance(uint elapsed);
 
 private:
 	void update();
 
+	const float _loudness;
 	float _level = 0, _target = 0, _speed = 0, _side = 0.5f;
 	bool _ends = false;
+};
+
+class Effect : public FadingSound {
+public:
+	Effect() : FadingSound(1) {}
 };
 
 // A music can stop, and go on from there when the player is back.
@@ -61,7 +69,7 @@ public:
 	void setPiece(uint sample, uint32 start, uint32 position);
 	uint sample() const { return _sample; }
 	// Where it is, or where it has stopped.
-	uint32 position() const { return isPlaying() ? _start + elapsed() : _position; }
+	uint32 position() const { return isPlaying() && !isEnding() ? _start + elapsed() : _position; }
 	void leave();
 	// Whether it is time for another piece: there is some silence after each one.
 	bool isOver(uint elapsed, Common::RandomSource &random);

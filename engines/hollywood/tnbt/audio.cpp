@@ -48,7 +48,7 @@ static byte placeSound(float volume, float side, Common::Point &position) {
 
 void FadingSound::update() {
 	Common::Point position;
-	const byte volume = placeSound(_level * kQuiet, _side, position);
+	const byte volume = placeSound(_level * _loudness, _side, position);
 	setPosition(position, volume);
 }
 
