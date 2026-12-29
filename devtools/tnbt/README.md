@@ -670,7 +670,7 @@ at 0.8, a movie at 1.
 
 ### The voice of the robots
 
-Speakers 7, 9, 17, 18, 29, 30 and 31 are robots. Before their lines the scenes set `bAudioFXRobot`, and the
+Speakers 7, 8, 9, 17, 18, 29, 30, 31 and 33 are robots. Before their lines the scenes set `bAudioFXRobot`, and the
 library makes the voice go through two filters:
 
 - it is multiplied by 0.7 + 0.3 × sin(2π × 1500 × t), with t in seconds;

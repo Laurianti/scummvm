@@ -1686,11 +1686,11 @@ def fold_next_lines(lines, counters):
     return result
 
 
-def read_start(text, speech):
+def read_start(text, speech, count=3):
     """The function that starts a line of text, "" for the one of the player, and its room, group and index."""
     match = re.match(r"(engine\.say|sub_([0-9A-F]{6}))\(", text)
     call = arguments(text, match.group(1)) if match and speech.get(match.group(2), "start") == "start" else None
-    return (match.group(2) or "", call) if call and len(call) == 3 and (
+    return (match.group(2) or "", call) if call and len(call) == count and (
         match.group(2) is None or match.group(2) in speech) else ("", None)
 
 
@@ -1786,6 +1786,10 @@ def spoken_lines(body, speech):
     waits = dict(WAITS, **speech)
     for index, (_, text) in enumerate(body):
         starter, call = read_start(text, speech)
+        if not call:
+            # A function can also take which one of two characters speaks, before the text, or something else after it.
+            starter, call = read_start(text, speech, 4)
+            call = call and (call[:3] if call[0].isdigit() and int(call[0]) >= 100 else call[1:])
         if call:
             after = next_statement(body, index)
             while after is not None and after < len(body) and CHANGED.fullmatch(body[after][1]):
