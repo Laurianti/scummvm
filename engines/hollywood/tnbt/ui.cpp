@@ -232,14 +232,18 @@ void NextBigThingEngine::toggleInventory() {
 }
 
 void NextBigThingEngine::drawInventory() {
+	// In chapters 3 and 6 the first icon is an empty one, for what the player does not have. It has no cursor, so the icons of
+	// the other items come one place after their cursors.
+	const bool shifted = chapter() == 3 || chapter() == 6;
 	_screen.simpleBlitFrom(_bag);
 	for (int i = 0; i < MIN<int>(kBagSlots, _state.items.size()); ++i) {
 		// The item under the mouse shines little by little.
 		const byte item = _state.items[i];
+		const uint icon = itemInfo(item).picture + (shifted && item > kNoTickets);
 		const uint frame = _spot == item ? MIN<uint>(5, (_time - _cursorStart) / 30) : 0;
 		if (_held != item)
 			_itemIcons.draw(_screen, Common::Point(kBagX + i % kBagColumns * kSlotPitch, kBagY + i / kBagColumns * kSlotPitch),
-				itemInfo(item).picture * 6 + frame);
+				icon * 6 + frame);
 	}
 }
 
