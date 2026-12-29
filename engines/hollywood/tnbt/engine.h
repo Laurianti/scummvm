@@ -76,6 +76,8 @@ private:
 	// A piece that starts from any point.
 	static const uint32 kAnywhere = 0xffffffff;
 	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord, kThemeMusic, kSceneMusic };
+	// In chapter 2 the ship and the storeroom have a music of their own. The one of a movie can go on after it.
+	enum { kDayMusic, kShipMusic, kStoreroomMusic, kMovieMusic = 7 };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
@@ -221,12 +223,12 @@ private:
 	void restPlayer();
 	// The player moves its weight to a foot, or to the other one.
 	void leanPlayer(bool right);
-	void drawAnimation(uint chunk, uint frame);
-	Figure playerFigure() const;
 	// All the picture gets darker or lighter, by a step at each frame.
 	void fadeLight(float light, float step);
 	void waitForLight();
 	void dimScreen();
+	void drawAnimation(uint chunk, uint frame);
+	Figure playerFigure() const;
 	void drawPlayer(const Figure &figure, float opacity);
 	void drawPlayerPart(const Figure &figure, float opacity, RoomGraphic::Part part, const Common::Rect &bounds);
 
@@ -459,6 +461,19 @@ private:
 	void talkToGuard(uint number);
 	void setUpGuardDialogue();
 	void guardReply(uint menu, uint option);
+	void enterStoreroom();
+	void updateStoreroom();
+	bool playStoreroomEntrance(uint way, bool atOnce);
+	void drawStoreroom();
+	void storeroomAction(byte spot, Verb verb, byte item);
+	void trapdoorAction(Verb verb, byte item);
+	void storeroomPosterAction(Verb verb, byte item);
+	void boothAction(Verb verb, byte item);
+	void boilerAction(Verb verb, byte item);
+	void sofaAction(Verb verb, byte item);
+	void newspapersAction(Verb verb, byte item);
+	void restOnSofa();
+	void getUpFromSofa();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
@@ -507,6 +522,7 @@ private:
 	uint _chapter = 0, _partyPiece = 0, _interfaceTime = 0, _soundTime = 0, _goalPage = 0, _arrowFrame = 0;
 	// The way that the player has taken to the room.
 	uint _way = 0;
+	float _light = 1, _lightWanted = 1, _lightStep = 0;
 	ToolbarState _toolbarState = kToolbarHidden;
 	byte _toolbarFrames[kButtonCount] = {}, _toolbarAlpha = 0;
 	byte _speaker = 0, _lastStep = 0;
@@ -522,7 +538,6 @@ private:
 	Effect *_growl = nullptr;
 	uint _growlNumber = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
-	float _light = 1, _lightWanted = 1, _lightStep = 0;
 	byte _event = 0;
 	// What a scene has to remember until the player leaves. Each scene gives its own names to them.
 	int _sceneValues[kSceneValueCount] = {};

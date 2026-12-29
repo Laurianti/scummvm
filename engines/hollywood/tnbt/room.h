@@ -116,6 +116,8 @@ struct RoomInfo {
 	bool load(uint room);
 	// The wall between the two offices turns, and there is another room behind it.
 	void turnWall(bool turned);
+	// The storeroom changes when the trapdoor is open, and when the booth is there.
+	void openTrapdoor(bool booth);
 	bool findEntrance(uint way, Entrance &entrance) const;
 	// Whether something in front of the player hides it: some things only do it when the player is behind them.
 	bool isCovered(byte cover, Common::Point position, byte zone) const;

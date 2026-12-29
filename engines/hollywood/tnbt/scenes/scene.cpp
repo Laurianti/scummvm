@@ -62,6 +62,8 @@ bool NextBigThingEngine::loadRoom(uint id) {
 		return false;
 	if (id == kOffice || id == kBeverleysOffice)
 		_room.turnWall(_state.flags[kChangedRecord]);
+	if (id == kStoreroom && _state.flags[kUsedBeltWithTobby202])
+		_room.openTrapdoor(_state.flags[kAsked204_92_23]);
 	return openArchive(_archive, Common::Path(Common::String::format("RESOURCE.%c%02u", 'A' + id / 100 - 1, id % 100))) &&
 		loadBackground() && _map.load(_archive, _room.maps, _room.width, _room.height) && _walkMap.load(_archive, _room.routes) &&
 		loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
@@ -82,9 +84,9 @@ bool NextBigThingEngine::openRoom(uint id) {
 	Common::fill(_sceneValues, _sceneValues + kSceneValueCount, 0);
 	_actorTime = 0;
 	_animation = _companion = -1;
+	_light = _lightWanted = 1;
 	_inConversation = _fading = false;
 	_action = Action();
-	_light = _lightWanted = 1;
 	_spot = _exitSpot = 0;
 	_inventory = false;
 	updateSounds();
@@ -98,6 +100,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kOffice: enterOffice(); break;
 	case kBeverleysOffice: enterBeverleysOffice(); break;
 	case kReadingRoom: enterReadingRoom(); break;
+	case kStoreroom: enterStoreroom(); break;
 	default:
 		break;
 	}
@@ -138,6 +141,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kOffice: return playOfficeEntrance();
 	case kBeverleysOffice: return playBeverleysOfficeEntrance(way, atOnce);
 	case kReadingRoom: return playReadingRoomEntrance(way, atOnce);
+	case kStoreroom: return playStoreroomEntrance(way, atOnce);
 	default:
 		return false;
 	}
@@ -365,6 +369,7 @@ void NextBigThingEngine::runAction() {
 		case kOffice: officeAction(action.spot, action.verb, action.item); break;
 		case kBeverleysOffice: beverleysOfficeAction(action.spot, action.verb, action.item); break;
 		case kReadingRoom: readingRoomAction(action.spot, action.verb); break;
+		case kStoreroom: storeroomAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -392,6 +397,7 @@ bool NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	case kParkingLot: return zone == 6;
 	case kVestibule: return position.y < 850;
 	case kHallway: return position.y < 826;
+	case kStoreroom: return zone == 7;
 	default:
 		return false;
 	}
@@ -409,6 +415,7 @@ void NextBigThingEngine::drawRoom() {
 	case kOffice: drawOffice(); break;
 	case kBeverleysOffice: drawBeverleysOffice(); break;
 	case kReadingRoom: drawReadingRoom(); break;
+	case kStoreroom: drawStoreroom(); break;
 	default:
 		drawActor(false);
 		break;

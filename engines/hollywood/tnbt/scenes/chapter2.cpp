@@ -24,9 +24,6 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-// The ship of Professor Fly and the storeroom have a music of their own. The movies have another one, that goes on after them.
-enum { kDayMusic, kShipMusic, kStoreroomMusic, kMovieMusic = 7 };
-
 void NextBigThingEngine::startChapter2() {
 	// Dan is looking for Liz.
 	_state.items = {kHat, kNoPressPass, kBaseballCard};

@@ -171,6 +171,12 @@ void RoomInfo::turnWall(bool turned) {
 	}
 }
 
+void RoomInfo::openTrapdoor(bool booth) {
+	maps = booth ? 16 : 13;
+	routes = maps + 2;
+	floor.left = 453;
+}
+
 bool RoomInfo::findEntrance(uint way, Entrance &entrance) const {
 	for (const auto &one : entrances) {
 		if (one.number == id * 10 + way) {
