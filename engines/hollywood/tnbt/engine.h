@@ -1046,6 +1046,29 @@ private:
 	void quarrel();
 	void setUpEvaDialogue();
 	void evaReply(uint option);
+	void enterCorridor();
+	void updateCorridor();
+	bool playCorridorEntrance(uint way, bool atOnce);
+	void drawCorridor();
+	void advanceCorridor();
+	void corridorAction(byte spot, Verb verb, byte item);
+	void machineAction(Verb verb, byte item);
+	void pushMachine();
+	void pressButtons(uint way);
+	void dialCode();
+	void goDownToLaboratory();
+	void enterElevator();
+	void hearFromFar(bool fromRight);
+	void filmRoomAction(Verb verb, byte item);
+	void peepIntoFilmRoom();
+	void leaveKeyhole();
+	void knock();
+	void tryFilmRoomDoor();
+	void blowUpDoor();
+	void sayBehindDoor(uint row, uint variant);
+	void talkAtDoor();
+	void setUpDoorDialogue();
+	void doorReply(uint menu, uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
@@ -1122,6 +1145,8 @@ private:
 	bool _atOnce = false;
 	// The music of the place does not start now.
 	bool _quiet = false;
+	// Who speaks is behind a door.
+	bool _muffled = false;
 	bool _playerHidden = false, _fading = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };
 

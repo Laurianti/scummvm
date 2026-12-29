@@ -186,7 +186,7 @@ bool NextBigThingEngine::startLine(int line) {
 	_subtitle = _texts.read(line);
 	_speaker = _texts.speaker(line);
 	_audio.setDistant(isPlayerDistant());
-	_audio.playLine(line, _texts.id(line), voiceOf(_speaker));
+	_audio.playLine(line, _texts.id(line), _muffled ? GameAudio::kMuffled : voiceOf(_speaker));
 	_speaking = true;
 	_speechStart = gameTime();
 	return true;
