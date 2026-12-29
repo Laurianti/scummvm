@@ -77,6 +77,7 @@ void NextBigThingEngine::enter(uint id, Common::Point position, byte facing) {
 	_inConversation = false;
 	_spot = 0;
 	placePlayer(position, facing);
+	updateAmbience();
 	if (id == kParkingLot)
 		enterParkingLot();
 }

@@ -64,7 +64,7 @@ bool GameAudio::loadVoices(uint chapter) {
 }
 
 uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume,
-		float side) {
+		float side, bool loop) {
 	channel.stop();
 	Common::ScopedPtr<Common::File> file(new Common::File);
 	Entry entry;
@@ -88,7 +88,10 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 	const uint32 duration = sound->getLength().msecs();
 	const float angle = (side - 0.5f) * M_PI;
 	const Common::Point position(1000 * sinf(angle), 1000 * cosf(angle));
-	channel.play(_mixer, type, sound, volume * Audio::Mixer::kMaxChannelVolume, &position, 0, 1, SoundChannel::kStereoPan);
+	Audio::AudioStream *playback = sound;
+	if (loop)
+		playback = new Audio::LoopingAudioStream(sound, 0);
+	channel.play(_mixer, type, playback, volume * Audio::Mixer::kMaxChannelVolume, &position, 0, 1, SoundChannel::kStereoPan);
 	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms", index, archive.toString().c_str(), duration);
 	return duration;
 }

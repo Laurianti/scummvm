@@ -52,6 +52,11 @@ Common::Array<NextBigThingEngine::MovieLine> NextBigThingEngine::loadMovieLines(
 	return lines;
 }
 
+void NextBigThingEngine::movieCue(const Common::String &name, uint frame) {
+	if (name == "VA02" && frame == 3095)
+		playMusic(5);
+}
+
 bool NextBigThingEngine::playMovie(const Common::String &name, bool hold) {
 #ifdef USE_BINK
 	if (!running())
@@ -89,6 +94,7 @@ bool NextBigThingEngine::playMovie(const Common::String &name, bool hold) {
 		_screen.copyRectToSurface(*image, 0, 0, bounds);
 		if (hold)
 			_closeup.copyFrom(_screen);
+		movieCue(name, decoder.getCurFrame() + 1);
 		if (text >= 0 && subtitles)
 			drawSubtitle(_screen, _lineFont, _texts.read(text), speakerColor(_texts.speaker(text)));
 		present();

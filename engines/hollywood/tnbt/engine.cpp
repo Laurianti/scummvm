@@ -88,6 +88,8 @@ void NextBigThingEngine::startGame() {
 		speak(TextStore::textId(104, 50, i));
 	_closeup.free();
 	playMovie("VA02");
+	if (!_music.isPlaying())
+		playMusic(5);
 	enter(kParkingLot, Common::Point(1267, 957), 7);
 	speak(TextStore::textId(104, 0, 0));
 	_busy = false;
@@ -131,6 +133,7 @@ void NextBigThingEngine::present() {
 }
 
 void NextBigThingEngine::advanceScene(uint elapsed) {
+	updateMusic(elapsed);
 	if (_walk.active()) {
 		if (_walk.advance(elapsed, _state.position, _state.facing))
 			playFootstep(!_walk.frame());

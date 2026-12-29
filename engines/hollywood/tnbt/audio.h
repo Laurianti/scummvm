@@ -43,7 +43,7 @@ public:
 	void stopSpeech() { _speech.stop(); }
 	// The side goes from 0 on the left to 1 on the right. Return the duration.
 	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
-		float side = 0.5f);
+		float side = 0.5f, bool loop = false);
 
 private:
 	struct Entry {

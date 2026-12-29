@@ -123,9 +123,14 @@ private:
 	uint32 speakerColor(byte speaker) const;
 
 	uint chapter() const { return _state.room / 100; }
+	Common::Path soundBank() const { return Common::Path(Common::String::format("RESOURCE.S%02u", chapter())); }
+	void playMusic(uint sample);
+	void updateMusic(uint elapsed);
+	void updateAmbience();
 	Common::Array<MovieLine> loadMovieLines(const Common::String &name) const;
 	// The last picture can stay on the screen, until the close-up is free.
 	bool playMovie(const Common::String &name, bool hold = false);
+	void movieCue(const Common::String &name, uint frame);
 	void playEffect(uint sample, float side = 0.5f, float volume = 1);
 	void playFootstep(bool stop);
 	void say(uint row, uint variant);
@@ -152,7 +157,7 @@ private:
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
 	GameAudio _audio;
-	SoundChannel _effect, _footstep;
+	SoundChannel _music, _ambience, _effect, _footstep;
 	ChunkArchive _archive, _sprites;
 	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors;
 	Font _font, _lineFont;
@@ -180,7 +185,7 @@ private:
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
 	byte _speaker = 0, _lastStep = 0;
 	DanState _dan = kDanAway;
-	uint _npcFrame = 0, _actorTime = 0;
+	uint _npcFrame = 0, _actorTime = 0, _musicDelay = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0;
 	byte _event = 0;
 	bool _busy = false, _speaking = false, _animationTalks = false, _inConversation = false;

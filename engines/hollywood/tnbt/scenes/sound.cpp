@@ -26,7 +26,31 @@ namespace Hollywood {
 namespace NextBigThing {
 
 void NextBigThingEngine::playEffect(uint sample, float side, float volume) {
-	_audio.play(Common::Path(Common::String::format("RESOURCE.S%02u", chapter())), sample, Audio::Mixer::kSFXSoundType, _effect, volume, side);
+	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, _effect, volume, side);
+}
+
+void NextBigThingEngine::playMusic(uint sample) {
+	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, _music, 0.8f);
+}
+
+void NextBigThingEngine::updateMusic(uint elapsed) {
+	if (_state.room != kParkingLot || _music.isPlaying()) {
+		_musicDelay = 0;
+	} else if (!_musicDelay) {
+		// After a piece there are from one to two and a half minutes of silence.
+		_musicDelay = (2 + _random.getRandomNumber(3)) * 30000;
+	} else {
+		_musicDelay -= MIN(elapsed, _musicDelay);
+		if (!_musicDelay)
+			playMusic(5 + _random.getRandomBit());
+	}
+}
+
+void NextBigThingEngine::updateAmbience() {
+	if (_state.room != kParkingLot)
+		_ambience.stop();
+	else if (!_ambience.isPlaying())
+		_audio.play(soundBank(), 0, Audio::Mixer::kSFXSoundType, _ambience, 0.4f, 0.5f, true);
 }
 
 void NextBigThingEngine::playFootstep(bool stop) {
