@@ -382,9 +382,11 @@ void NextBigThingEngine::click(bool right) {
 		else if (_verb == kLook)
 			examine(spot);
 		else if (chapter() == 2 && spot == kNoPressPass)
-			useNoPressPass();
+			useNothing(kUsedNoPressPass200, 15);
 		else if (chapter() == 3 && spot == kNoTickets)
-			useNoTickets();
+			useNothing(kUsedNoTickets300, 13);
+		else if (chapter() == 6 && spot == kNoPassNoTickets)
+			useNothing(kUsedNoPass600, 11);
 		else
 			_held = spot;
 		_busy = false;

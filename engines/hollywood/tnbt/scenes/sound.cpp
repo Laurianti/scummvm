@@ -99,6 +99,7 @@ void NextBigThingEngine::updateSounds() {
 	case 3: updateChapter3Sounds(); break;
 	case 4: updateChapter4Sounds(); break;
 	case 5: updateChapter5Sounds(); break;
+	case 6: updateChapter6Sounds(); break;
 	default: break;
 	}
 }
@@ -110,9 +111,9 @@ void NextBigThingEngine::stopSounds() {
 		effect.stop();
 	for (FadingSound &noise : _noises)
 		noise.stop();
-	for (Music &music : _musics) {
-		music.stop();
-		music.setPiece(0, 0, 0);
+	for (uint i = 0; i < kLastMusic; ++i) {
+		_musics[i].stop();
+		_musics[i].setPiece(0, 0, 0);
 	}
 }
 
@@ -134,6 +135,7 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 		case 3: advanceChapter3Sounds(kStep); break;
 		case 4: advanceChapter4Sounds(kStep); break;
 		case 5: advanceChapter5Sounds(kStep); break;
+		case 6: advanceChapter6Sounds(kStep); break;
 		default: break;
 		}
 	}

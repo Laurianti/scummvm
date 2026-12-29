@@ -90,6 +90,9 @@ private:
 	enum Performance { kInstrumentFits, kInstrumentIsOffBeat, kInstrumentIsWrong, kTangoIsReady };
 	// In chapter 4 some rooms have their own music, and the robot is the theme. When Liz whistles one hears her in the music.
 	enum { kZeppelinMusic, kTrophyRoomMusic, kBoxMusic, kStaircaseMusic = 5, kArmchairMusic, kWhistleMusic, kLastMusic };
+	// Chapter 6 has a music for the laboratory and its caves, and one for the studios above them. Dan has one for his great
+	// moments, and one for his thoughts.
+	enum { kLaboratoryMusic, kCorridorMusic, kGreatMomentMusic, kThoughtMusic };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
@@ -242,6 +245,8 @@ private:
 	ItemInfo itemInfo(byte item) const;
 	void examine(byte item);
 	void combine(byte item);
+	// The player tries to use what it does not have any more.
+	void useNothing(Flag flag, uint row);
 
 	bool loadPlayer(uint chapter, uint sprites);
 	bool loadPlayerFrame(uint facing, uint frame);
@@ -336,6 +341,7 @@ private:
 	// The music of a character goes on until the scene stops it.
 	void playTheme(uint sample, float volume, uint fadeIn = 0, uint32 start = 0, uint channel = kThemeMusic);
 	void updateSounds();
+	// The last music can go on from a chapter to the next one.
 	void stopSounds();
 	void advanceSounds(uint elapsed);
 	Common::Array<MovieLine> loadMovieLines(const Common::String &name) const;
@@ -381,7 +387,6 @@ private:
 	void leaveTheme();
 	void examineChapter2(byte item);
 	void combineChapter2(byte item);
-	void useNoPressPass();
 	void chapter3Goals(byte *goals) const;
 	void chapter3Hint();
 	void updateChapter3Sounds();
@@ -389,7 +394,6 @@ private:
 	void chapter3MovieCue(const Common::String &name, uint frame);
 	void examineChapter3(byte item);
 	void combineChapter3(byte item);
-	void useNoTickets();
 	void chapter4Goals(byte *goals) const;
 	void chapter4Hint();
 	void updateChapter4Sounds();
@@ -428,6 +432,13 @@ private:
 	void combineChapter5(byte item);
 	void combineSecondDream(byte item);
 	void endDream();
+	void chapter6Goals(byte *goals) const;
+	void chapter6Hint();
+	void updateChapter6Sounds();
+	void advanceChapter6Sounds(uint elapsed);
+	void chapter6MovieCue(const Common::String &name, uint frame);
+	void examineChapter6(byte item);
+	void combineChapter6(byte item);
 	void addToKit(Flag part);
 	bool isKitComplete() const;
 	ItemInfo chapter1Item(byte item) const;

@@ -227,14 +227,6 @@ void NextBigThingEngine::examineChapter3(byte item) {
 	}
 }
 
-void NextBigThingEngine::useNoTickets() {
-	byte &count = _state.flags[kUsedNoTickets300];
-	if (count < 3)
-		inventoryLine(13, count++);
-	else
-		inventoryLine(13, _random.getRandomBit() ? 0 : 1 + _random.getRandomBit());
-}
-
 void NextBigThingEngine::combineChapter3(byte item) {
 	const auto together = [&](byte one, byte other) { return (item == one && _held == other) || (item == other && _held == one); };
 	if (together(kPyramid, kBookOfTheDead)) {

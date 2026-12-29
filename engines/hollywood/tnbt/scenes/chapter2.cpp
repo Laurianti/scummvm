@@ -400,14 +400,6 @@ void NextBigThingEngine::examineChapter2(byte item) {
 	}
 }
 
-void NextBigThingEngine::useNoPressPass() {
-	byte &count = _state.flags[kUsedNoPressPass200];
-	if (count < 3)
-		inventoryLine(15, count++);
-	else
-		inventoryLine(15, _random.getRandomBit() ? 0 : 1 + _random.getRandomBit());
-}
-
 void NextBigThingEngine::combineChapter2(byte item) {
 	if (item == kNoPressPass) {
 		// It is not there.

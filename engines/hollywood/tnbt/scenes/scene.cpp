@@ -408,6 +408,7 @@ void NextBigThingEngine::examine(byte item) {
 	case 3: examineChapter3(item); break;
 	case 4: examineChapter4(item); break;
 	case 5: examineChapter5(item); break;
+	case 6: examineChapter6(item); break;
 	default: break;
 	}
 }
@@ -419,8 +420,15 @@ void NextBigThingEngine::combine(byte item) {
 	case 3: combineChapter3(item); break;
 	case 4: combineChapter4(item); break;
 	case 5: combineChapter5(item); break;
+	case 6: combineChapter6(item); break;
 	default: break;
 	}
+}
+
+void NextBigThingEngine::useNothing(Flag flag, uint row) {
+	// Three lines in their order, and then the first one half of the times.
+	byte &count = _state.flags[flag];
+	inventoryLine(row, count < 3 ? count++ : _random.getRandomBit() ? 0 : 1 + _random.getRandomBit());
 }
 
 void NextBigThingEngine::startAction(byte spot, Verb verb) {

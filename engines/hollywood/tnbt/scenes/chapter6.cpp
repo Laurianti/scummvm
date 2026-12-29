@@ -26,7 +26,8 @@ namespace NextBigThing {
 
 void NextBigThingEngine::startChapter6() {
 	// The chapter has three parts, and the dream of Liz comes between one and the other.
-	switch (_state.flags[kChapter6Phase600]) {
+	const byte *flags = _state.flags;
+	switch (flags[kChapter6Phase600]) {
 	case 0:
 		_state.items = {kNoPassNoTickets};
 		enter(kLaboratory, 1);
@@ -37,7 +38,131 @@ void NextBigThingEngine::startChapter6() {
 		break;
 	default:
 		_state.items = {kNoPassNoTickets, kRoboticBat, kReallyBigThing, kNote, kChipExtractor};
+		if (flags[kTookTeaBag602] && !flags[kUsedTeaBagWithDoor604])
+			_state.items.push_back(kTeaBag);
 		enter(kLastScene, 1);
+		break;
+	}
+}
+
+void NextBigThingEngine::updateChapter6Sounds() {
+	const bool underground = _state.room <= kCaveBridge;
+	// Between the laboratory and the caves the noise stays the same.
+	if (!underground)
+		_noises[0].stop();
+	else if (!_noises[0].isPlaying() && (_state.room != kLaboratory || _way != 1))
+		playNoise(0, _state.room == kLaboratory ? 1 : 0, 0.5f);
+	_musics[underground ? kCorridorMusic : kLaboratoryMusic].leave();
+	if (_state.room == kCorridor && !_state.flags[kVisitedRoom604])
+		playMusic(kCorridorMusic, 8, kMusicVolume);
+	else
+		resumeMusic(underground ? kLaboratoryMusic : kCorridorMusic, kMusicVolume);
+}
+
+void NextBigThingEngine::advanceChapter6Sounds(uint elapsed) {
+	// Each of the first two parts has its own piece, and in the last one they take turns.
+	const byte part = _state.flags[kChapter6Phase600];
+	if (_state.room <= kCaveBridge)
+		keepMusic(kLaboratoryMusic, 5 + (part < 2 ? part : _random.getRandomBit()), kMusicVolume, elapsed);
+	else if (_state.room != kLastScene)
+		keepMusic(kCorridorMusic, 8, kMusicVolume, elapsed);
+}
+
+void NextBigThingEngine::chapter6MovieCue(const Common::String &name, uint frame) {
+	if (name == "VF01" && frame == 100)
+		_musics[kLastMusic].fadeOut(3000);
+	else if (name == "VF01" && frame == 2100)
+		playMusic(kLaboratoryMusic, 5, kMusicVolume);
+	else if (name == "VF07" && frame == 4)
+		startLine(_texts.find(TextStore::textId(kCorridor, 95, 10)));
+	else if (name == "VF14" && (frame == 5 || frame == 31 || frame == 65))
+		playEffect(frame == 5 ? 20 : frame == 31 ? 21 : 22);
+}
+
+void NextBigThingEngine::chapter6Goals(byte *goals) const {
+	const byte *flags = _state.flags;
+	// The first ones are for the second part of the dream.
+	if (flags[kVisitedRoom517])
+		goals[28] = flags[kUsedDollWithPieceOfApron510] == 4 ? 2 : 1;
+	if (flags[kVisitedRoom515])
+		goals[29] = flags[kUsedTomTomWithAnneMarie515] == 4 ? 2 : 1;
+	if (flags[kVisitedRoom512])
+		goals[30] = flags[kVisitedRoom512] == 2 ? 2 : 1;
+	if (flags[kVisitedRoom602]) {
+		goals[32] = flags[kChapter6Phase600] > 1 ? 2 : 1;
+		goals[33] = flags[kConvincedFitz604] ? 2 : 1;
+	}
+	if (flags[kVisitedRoom608] == 2)
+		goals[34] = flags[kChapter6Phase600] > 2 ? 2 : 1;
+	if (flags[kVisitedRoom608])
+		goals[35] = flags[kUsedSteamGunWithImmaterialMan602] ? 2 : 1;
+}
+
+void NextBigThingEngine::chapter6Hint() {
+	const byte *flags = _state.flags;
+	switch (flags[kChapter6Phase600]) {
+	case 0:
+		if (!flags[kLastHint]) {
+			setHelpGesture(1);
+			sayHint(0);
+		}
+		if (!flags[kAsked601_82_5]) {
+			hint(1, 1, 1);
+		} else if (!flags[kLoweredCage601]) {
+			hint(2, 2);
+		} else {
+			setHelpGesture(1);
+			hint(3, 3, 2);
+		}
+		break;
+	case 1:
+		if (!flags[kTookBigThing607]) {
+			setHelpGesture(2);
+			hint(4, 4, 3);
+		} else if (!flags[kConvincedFitz604]) {
+			setHelpGesture(1);
+			hint(5, 5);
+		} else if (!flags[kTookNote607]) {
+			hint(6, 6, 3);
+		} else if (!flags[kUsedNoteWithHiddenElevator604]) {
+			setHelpGesture(2);
+			hint(7, 7, 4);
+		} else if (!flags[kUsedBraceletWithProfessorFly602]) {
+			setHelpGesture(1);
+			hint(8, 8, 5, 1);
+		} else if (!flags[kTookRobotHead603]) {
+			hint(9, 9, 6);
+		} else {
+			hint(10, 9, 7);
+		}
+		break;
+	case 2:
+		hint(11, 11);
+		break;
+	default:
+		if (!flags[kVisitedRoom605]) {
+			hint(12, 12, 8);
+		} else if (!flags[kTookPipe605]) {
+			setHelpGesture(1);
+			hint(13, 13, 9);
+		} else if (!flags[kTookTeaBag602]) {
+			setHelpGesture(2);
+			hint(14, 14, 10);
+		} else if (!flags[kFilledTeaBag603]) {
+			hint(15, 15, 11);
+		} else if (!flags[kUsedTeaBagWithDoor604]) {
+			// Here and at the end there is a picture from the first time on.
+			setHelpGesture(1);
+			showHintPicture(countHint(16) % 2 ? 8 : 12);
+			sayHint(16);
+		} else if (!flags[kTookSteamGun604]) {
+			setHelpGesture(1);
+			hint(17, 17, 13);
+		} else {
+			setHelpGesture(2);
+			showHintPicture(countHint(18) % 2 ? 14 : 15);
+			sayHint(18);
+		}
 		break;
 	}
 }
@@ -48,7 +173,77 @@ NextBigThingEngine::ItemInfo NextBigThingEngine::chapter6Item(byte item) const {
 		{7, 396, 444}, {9, 494, 542}
 	};
 	assert(item && item <= ARRAYSIZE(items));
+	// There is gunpowder in it.
+	if (item == kTeaBag && _state.flags[kFilledTeaBag603])
+		return {8, 445, 493, 1};
 	return items[item - 1];
+}
+
+void NextBigThingEngine::examineChapter6(byte item) {
+	switch (item) {
+	case kNoPassNoTickets:
+		inventoryLine(1, 0);
+		break;
+	case kRoboticBat:
+		showItem(item, 2, nextLine(kExaminedRoboticBat600, 2));
+		break;
+	case kRobotHead:
+		showItem(item, 3, 0);
+		break;
+	case kBracelet:
+		// The first time one reads the note that came with it.
+		if (nextLine(kExaminedBracelet600, 2))
+			showItem(item, 4, 0);
+		else
+			showItem(item, 3, 2, -1, -1, kStudio);
+		break;
+	case kReallyBigThing:
+		showItem(item, 5, nextLine(kExaminedBigThing600, 2));
+		break;
+	case kNote:
+		showItem(item, 6, _state.flags[kUsedNoteWithHiddenElevator604] ? 1 + nextLine(kExaminedNote600, 2) : 0);
+		break;
+	case kChipExtractor:
+		showItem(item, 7, nextLine(kExaminedChipExtractor600, 2));
+		break;
+	case kPipe:
+		showItem(item, 8, nextLine(kExaminedPipe600, 2));
+		break;
+	case kTeaBag:
+		showItem(item, 9, itemInfo(item).nameVariant);
+		break;
+	case kSteamGun:
+		showItem(item, 10, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void NextBigThingEngine::combineChapter6(byte item) {
+	const auto together = [&](byte one, byte other) { return (item == one && _held == other) || (item == other && _held == one); };
+	if (together(kRoboticBat, kRobotHead)) {
+		inventoryLine(12, 0);
+	} else if (together(kPipe, kTeaBag)) {
+		inventoryLine(15, _state.flags[kFilledTeaBag603]);
+	} else if (item == kNoPassNoTickets) {
+		refuse();
+	} else {
+		switch (_held) {
+		case kRoboticBat:
+			inventoryLine(13, nextLine(kUsedRoboticBat600, 2));
+			break;
+		case kReallyBigThing:
+			inventoryLine(14, nextLine(kUsedBigThing600, 2));
+			break;
+		case kPipe:
+			inventoryLine(16, nextLine(kUsedPipe600, 2));
+			break;
+		default:
+			refuse();
+			break;
+		}
+	}
 }
 
 } // End of namespace NextBigThing

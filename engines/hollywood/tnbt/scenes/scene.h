@@ -167,7 +167,12 @@ enum Flag {
 	kTookPenKnife406, kTookSyringe406, kUsedBowl406, kUsedGloveWithSpiralStaircase406, kUsedSculpture406, kWentToDoor406,
 	kWentToDoor406_2, kWentToSpiralStaircase406, kVisitedRoom421,
 	// Chapter 6. The number is the one of the room.
-	kChapter6Phase600, kVisitedRoom601,
+	kChapter6Phase600, kExaminedBigThing600, kExaminedBracelet600, kExaminedChipExtractor600, kExaminedNote600,
+	kExaminedPipe600, kExaminedRoboticBat600, kUsedBigThing600, kUsedNoPass600, kUsedPipe600, kUsedRoboticBat600,
+	kAsked601_82_5, kLoweredCage601, kVisitedRoom601, kTookTeaBag602, kUsedBraceletWithProfessorFly602,
+	kUsedSteamGunWithImmaterialMan602, kVisitedRoom602, kFilledTeaBag603, kTookRobotHead603, kConvincedFitz604,
+	kTookSteamGun604, kUsedNoteWithHiddenElevator604, kUsedTeaBagWithDoor604, kVisitedRoom604, kTookPipe605, kVisitedRoom605,
+	kTookBigThing607, kTookNote607, kVisitedRoom608,
 	// Chapter 5. The number is the one of the room.
 	kExaminedCactusButton500, kExaminedCourage500, kExaminedDanceCard500, kExaminedFirstButton500, kExaminedHelmet500,
 	kExaminedHipFlask500, kExaminedJuicer500, kExaminedNotebook500, kExaminedSecondButton500, kExaminedSewingKit500,
@@ -182,8 +187,8 @@ enum Flag {
 	kExaminedCrank510, kExaminedJacket510, kExaminedKnife510, kExaminedMagnet510, kExaminedParachute510,
 	kExaminedPieceOfApron510, kExaminedTickets510, kExaminedTomTom510, kMagnetizedApple510, kUsedClamp510,
 	kUsedDollWithPieceOfApron510, kUsedKnife510, kUsedMagnet510, kUsedParachute510, kVisitedRoom511, kVisitedRoom512,
-	kTookPieceOfApron514, kTookDoll515, kUsedTomTomWithAnneMarie515, kAsked516_94_0, kTookSheetMusic516, kTookTomTom516,
-	kVisitedRoom516, kAsked517_92_5, kTookMagnet517, kTookTickets517,
+	kTookPieceOfApron514, kTookDoll515, kUsedTomTomWithAnneMarie515, kVisitedRoom515, kAsked516_94_0, kTookSheetMusic516,
+	kTookTomTom516, kVisitedRoom516, kAsked517_92_5, kTookMagnet517, kTookTickets517, kVisitedRoom517,
 	kFlagCount
 };
 
