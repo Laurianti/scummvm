@@ -41,6 +41,10 @@ bool TextStore::load() {
 	return file.read(_records.data(), _records.size()) == _records.size();
 }
 
+bool TextStore::isRobot(byte speaker) {
+	return speaker == 7 || speaker == 9 || speaker == 17 || speaker == 18 || (speaker >= 29 && speaker <= 31);
+}
+
 int TextStore::find(uint32 id) const {
 	const uint32 *found = Common::lowerBound(_ids.begin(), _ids.end(), id);
 	return found == _ids.end() || *found != id ? -1 : found - _ids.begin();

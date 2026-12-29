@@ -42,7 +42,7 @@ void NextBigThingEngine::playInterfaceSound(uint sample) {
 
 void NextBigThingEngine::playNoise(uint channel, uint sample, float volume, float side, uint fadeIn) {
 	FadingSound &noise = _noises[channel];
-	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, noise, 0, side, true);
+	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, noise, 0, side, GameAudio::kLoop);
 	noise.set(fadeIn ? 0 : volume, side);
 	if (fadeIn)
 		noise.fade(0, volume, fadeIn);
@@ -59,7 +59,7 @@ void NextBigThingEngine::setNoise(uint channel, uint sample, float volume, float
 
 void NextBigThingEngine::playMusic(uint channel, uint sample, float volume, float side, uint fadeIn, uint32 position) {
 	Music &music = _musics[channel];
-	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, side, false, position);
+	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, side, GameAudio::kOnce, position);
 	music.setPiece(sample, position, 0);
 	music.set(fadeIn ? 0 : volume, side);
 	if (fadeIn)
@@ -133,7 +133,7 @@ bool NextBigThingEngine::startLine(int line) {
 		return false;
 	_subtitle = _texts.read(line);
 	_speaker = _texts.speaker(line);
-	_audio.playLine(line, _texts.id(line));
+	_audio.playLine(line, _texts.id(line), TextStore::isRobot(_speaker));
 	_speaking = true;
 	_speechStart = gameTime();
 	return true;

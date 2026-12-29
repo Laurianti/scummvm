@@ -82,19 +82,21 @@ private:
 
 class GameAudio {
 public:
+	enum Mode { kOnce, kLoop, kRobotVoice };
+
 	explicit GameAudio(Audio::Mixer *mixer) : _mixer(mixer) {}
 	bool load() { return _lipSync.open("RESOURCE.004"); }
 	// The voices of chapter 1 are in DATAA1.000, the ones for every chapter in DATAA0.000. The name of each one is the
 	// id of its text.
 	bool loadVoices(uint chapter);
 	// A line has its position in the texts and its id.
-	void playLine(uint position, uint32 id);
+	void playLine(uint position, uint32 id, bool robot);
 	byte mouth(uint32 elapsed) const;
 	uint32 lineDuration() const { return _lineDuration; }
 	void stopSpeech() { _speech.stop(); }
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right. Return the duration.
 	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
-		float side = 0.5f, bool loop = false, uint start = 0);
+		float side = 0.5f, Mode mode = kOnce, uint start = 0);
 
 private:
 	struct Entry {

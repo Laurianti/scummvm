@@ -36,6 +36,7 @@ public:
 
 	bool load();
 	static uint32 textId(uint room, uint group, uint index) { return room * 100000 + group * 1000 + index * 10; }
+	static bool isRobot(byte speaker);
 	// The position of a text, or -1. The parts of a long line have the next ids and follow each other.
 	int find(uint32 id) const;
 	uint32 id(uint position) const { return position < _ids.size() ? _ids[position] : 0; }
