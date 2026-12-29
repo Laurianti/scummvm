@@ -20,21 +20,18 @@
  */
 
 #include "common/config-manager.h"
-#include "common/debug.h"
 #include "common/events.h"
-#include "common/file.h"
 #include "common/fs.h"
-#include "common/memstream.h"
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
-#include "graphics/framelimiter.h"
-#include "hollywood/debug.h"
 #include "hollywood/tnbt/engine.h"
-#include "image/jpeg.h"
 
 namespace Hollywood {
 namespace NextBigThing {
+
+NextBigThingEngine::NextBigThingEngine(OSystem *system) : Engine(system), _random("tnbt"), _limiter(system, 60) {
+}
 
 void NextBigThingEngine::initializePath(const Common::FSNode &path) {
 	const Common::FSNode root = path.getName().equalsIgnoreCase("Resource") ? path.getParent() : path;
@@ -48,29 +45,78 @@ bool NextBigThingEngine::hasFeature(EngineFeature feature) const {
 	return feature == kSupportsReturnToLauncher;
 }
 
+bool NextBigThingEngine::running() const {
+	return !shouldQuit() && _error.getCode() == Common::kNoError;
+}
+
+void NextBigThingEngine::fail(const char *message) {
+	if (_error.getCode() == Common::kNoError)
+		_error = Common::Error(Common::kReadingFailed, message);
+}
+
 Common::Error NextBigThingEngine::run() {
 	const Graphics::PixelFormat format = Graphics::PixelFormat::createFormatRGBA32();
 	initGraphics(kWidth, kHeight, &format);
 	if (_system->getScreenFormat() != format)
 		return Common::kUnsupportedColorMode;
+	_limiter.initialize();
 	_screen.create(kWidth, kHeight, format);
+	_actor.create(kPlayerSize + 2, kPlayerSize + 2, format);
 	if (!loadInterface())
 		return Common::Error(Common::kReadingFailed, "Cannot load the interface");
-	const uint room = ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : kParkingLot;
-	if (!loadRoom(room))
-		return Common::Error(Common::kReadingFailed, Common::String::format("Cannot load room %u", room));
 	CursorMan.setDefaultArrowCursor();
-	CursorMan.showMouse(true);
-
-	Graphics::FrameLimiter limiter(_system, 60);
-	while (!shouldQuit()) {
-		limiter.startFrame();
-		processEvents();
-		draw();
-		limiter.delayBeforeSwap();
-		_system->updateScreen();
+	_mouse = _eventMan->getMousePos();
+	_time = _system->getMillis();
+	enter(ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : kParkingLot, Common::Point(1267, 957), 7);
+	while (running()) {
+		poll(true);
+		if (running())
+			tick();
 	}
-	return Common::kNoError;
+	return _error;
+}
+
+bool NextBigThingEngine::poll(bool interactive) {
+	Common::Event event;
+	bool advance = false;
+	while (_eventMan->pollEvent(event)) {
+		if (event.type == Common::EVENT_MOUSEMOVE) {
+			_mouse = event.mouse;
+		} else if (event.type == Common::EVENT_LBUTTONDOWN) {
+			_mouse = event.mouse;
+			if (interactive)
+				click();
+			else
+				advance = true;
+		}
+		if (!running())
+			break;
+	}
+	return advance;
+}
+
+void NextBigThingEngine::tick() {
+	_limiter.startFrame();
+	const uint32 now = _system->getMillis();
+	advanceScene(MIN<uint32>(now - _time, 100));
+	_time = now;
+	_spot = _busy ? 0 : hotspotAt(_mouse);
+	CursorMan.showMouse(!_busy);
+	draw();
+	_system->copyRectToScreen(_screen.getPixels(), _screen.pitch, 0, 0, kWidth, kHeight);
+	_limiter.delayBeforeSwap();
+	_system->updateScreen();
+}
+
+void NextBigThingEngine::advanceScene(uint elapsed) {
+	if (_walk.active()) {
+		_walk.advance(elapsed, _state.position, _state.facing);
+		updatePlace();
+	}
+	for (_actorTime += elapsed; _actorTime >= kFrameTime; _actorTime -= kFrameTime) {
+		if (_state.room == kParkingLot)
+			advanceDan();
+	}
 }
 
 bool NextBigThingEngine::loadInterface() {
@@ -78,75 +124,36 @@ bool NextBigThingEngine::loadInterface() {
 	return archive.open("RESOURCE.IFZ", 95, true) && _font.load(archive, Font::kSize36) && _texts.load();
 }
 
-bool NextBigThingEngine::loadRoom(uint room) {
-	debugC(1, kDebugScene, "The Next BIG Thing: room %u", room);
-	// Room 101 is in RESOURCE.A01 and room 507 in RESOURCE.E07.
-	const Common::Path name(Common::String::format("RESOURCE.%c%02u", 'A' + room / 100 - 1, room % 100));
-	Common::File file;
-	if (room < 100 || !_room.load(room) || !file.open(name))
-		return false;
-	const uint chunks = file.readUint32LE() / 4;
-	file.close();
-	if (!_archive.open(name, chunks, true) || !loadBackground(0) ||
-			!_map.load(_archive, 1, _room.width, _room.height))
-		return false;
-	// Only the parking lot has its own graphics so far.
-	return room != kParkingLot || (loadGraphic(4, _foreground) && loadGraphic(8, _liz));
-}
-
 Common::U32String NextBigThingEngine::hotspotName(byte hotspot) const {
 	return _texts.get(_room.id, kHotspotNames, hotspot);
 }
 
-bool NextBigThingEngine::loadBackground(uint chunk) {
-	Common::Array<byte> data;
-	if (!_archive.readVariableChunk(chunk, data))
-		return false;
-	Common::MemoryReadStream stream(data.data(), data.size());
-	Image::JPEGDecoder decoder;
-	decoder.setOutputPixelFormat(_screen.format);
-	if (!decoder.loadStream(stream))
-		return false;
-	_background.copyFrom(*decoder.getSurface());
-	return _background.w == _room.width && _background.h == _room.height && _background.format == _screen.format;
+byte NextBigThingEngine::hotspotAt(Common::Point position) const {
+	return _map.at(RoomMap::kHotspot, position + _camera);
 }
 
-bool NextBigThingEngine::loadGraphic(uint chunk, RoomGraphic &graphic) {
-	return graphic.load(_archive, chunk, RoomGraphic::kWideAnimation);
-}
-
-void NextBigThingEngine::processEvents() {
-	Common::Event event;
-	while (_eventMan->pollEvent(event)) {
-		if (event.type == Common::EVENT_MOUSEMOVE) {
-			_mouse = event.mouse;
-			_hotspot = _map.at(RoomMap::kHotspot, _mouse);
-		} else if (event.type == Common::EVENT_LBUTTONDOWN && !_gesture) {
-			_gesture = true;
-			_gestureStart = _system->getMillis();
-		}
-	}
+void NextBigThingEngine::click() {
+	if (_state.room != kParkingLot)
+		return;
+	_busy = true;
+	Common::Point target = _mouse + _camera;
+	WalkMap::projectToFloor(_map, Common::Rect(471, 0, 2020, _room.height), target);
+	walkInView(target, 0xff);
+	_busy = false;
 }
 
 void NextBigThingEngine::draw() {
-	uint frame = _gesture ? (_system->getMillis() - _gestureStart) / kFrameTime : 0;
-	if (frame >= _liz.frameCount()) {
-		_gesture = false;
-		frame = 0;
-	}
-	_screen.simpleBlitFrom(_background, Common::Rect(kWidth, kHeight), Common::Point());
-	_liz.draw(_screen, Common::Point(), frame);
-	_foreground.draw(_screen, Common::Point());
-	drawHotspotName();
-	_system->copyRectToScreen(_screen.getPixels(), _screen.pitch, 0, 0, kWidth, kHeight);
+	drawRoom();
+	if (!_busy)
+		drawHotspotName();
 }
 
 void NextBigThingEngine::drawHotspotName() {
-	const Common::U32String name = hotspotName(_hotspot);
-	if (name.empty() || _hotspot >= RoomInfo::kHotspotCount)
+	const Common::U32String name = hotspotName(_spot);
+	if (name.empty() || _spot >= RoomInfo::kHotspotCount)
 		return;
 	// The name goes on the side of the cursor that has more room on the screen.
-	const Common::Point hotspot = _room.hotspots[_hotspot].namePoint;
+	const Common::Point hotspot = _room.hotspots[_spot].namePoint - _camera;
 	const int width = _font.getStringWidth(name), margin = kCursorSize / 2;
 	const int x = hotspot.x < kWidth / 2 ? _mouse.x + margin : _mouse.x - margin - width;
 	const int y = hotspot.y < kHeight / 2 ? _mouse.y + margin : _mouse.y - margin - _font.getFontHeight();
