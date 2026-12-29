@@ -403,7 +403,7 @@ void GameAudio::stopSpeech(bool finished) {
 }
 
 byte GameAudio::mouth(uint32 elapsed) const {
-	const uint i = elapsed / 50;
+	const uint i = elapsed / kMouthTime;
 	return i < _mouth.size() && _mouth[i] <= 16 ? _mouth[i] : 0;
 }
 

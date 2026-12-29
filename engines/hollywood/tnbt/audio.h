@@ -107,6 +107,8 @@ public:
 	// It is louder when the player is far.
 	void setEcho(const Echo *echo) { _echo = echo; }
 	void setDistant(bool distant) { _distant = distant; }
+	// While a line goes on the mouth changes every 40 milliseconds.
+	enum { kMouthTime = 40 };
 	byte mouth(uint32 elapsed) const;
 	uint32 lineDuration() const { return _lineDuration; }
 	// At the end of a line its echo goes on.
