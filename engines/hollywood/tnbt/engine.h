@@ -1010,6 +1010,13 @@ private:
 	void openGlass();
 	void listenToMonsters();
 	void cleanImmaterialMan();
+	void enterProducersOffice();
+	void updateProducersOffice();
+	void sitWithFitz();
+	void drawProducersOffice();
+	void setUpProducerDialogue();
+	void producerReply(uint option);
+	void askAboutMasseur();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

@@ -150,6 +150,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kCrocodile: enterCrocodile(); break;
 	case kJungle: enterJungle(); break;
 	case kIceCave: enterIceCave(); break;
+	case kProducersOffice: enterProducersOffice(); break;
 	default:
 		break;
 	}
@@ -210,6 +211,9 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kOtherElevatorPanel: return playOtherElevatorPanelEntrance();
 	case kArmchair:
 		talkInArmchair();
+		return true;
+	case kProducersOffice:
+		sitWithFitz();
 		return true;
 	case kDiningRoom: return playDiningRoomEntrance(way);
 	case kLaboratory: return playLaboratoryEntrance(way, atOnce);
@@ -627,6 +631,7 @@ void NextBigThingEngine::drawRoom() {
 	case kCrocodile: drawCrocodile(); break;
 	case kJungle: drawJungle(); break;
 	case kIceCave: drawIceCave(); break;
+	case kProducersOffice: drawProducersOffice(); break;
 	default:
 		drawActor(false);
 		break;
@@ -663,6 +668,7 @@ void NextBigThingEngine::advanceActors() {
 	case kCrocodile: advanceCrocodile(); break;
 	case kJungle: advanceJungle(); break;
 	case kIceCave: advanceIceCave(); break;
+	case kProducersOffice: _actors[kFitz].advance(); break;
 	default:
 		break;
 	}
@@ -722,7 +728,8 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 }
 
 void NextBigThingEngine::drawActor(uint behind) {
-	if (_playerHidden || !_room.hasPlayer)
+	// In a room without a floor there can be an animation of the player.
+	if (_playerHidden || (!_room.hasPlayer && _animation < 0))
 		return;
 	if (_animation < 0) {
 		// After a double click there are two of them, one that comes and one that goes.
