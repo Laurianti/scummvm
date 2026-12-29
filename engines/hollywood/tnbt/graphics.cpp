@@ -32,6 +32,8 @@ static const int kPlayerEdge = 1;
 static const float kFeetX = 541 + kPlayerEdge, kFeetY = 890 + kPlayerEdge;
 // A shadow of full strength is not opaque.
 static const float kShadowAlpha = 160 / 255.0f;
+// The player at rest, on its left foot, on its right foot, and with its hands in front.
+enum { kRestFrame, kLeftFrame = 41, kRightFrame = 85, kGestureFrame = 111 };
 
 bool NextBigThingEngine::openArchive(ChunkArchive &archive, const Common::Path &name) {
 	Common::File file;
@@ -99,29 +101,53 @@ uint NextBigThingEngine::mouthFrame() const {
 	return _audio.mouth(_time - _speechStart) + isBlinking();
 }
 
-void NextBigThingEngine::advancePlayerIdle() {
-	// After three seconds the player moves its weight to a side.
-	if (_walk.active() || _state.facing == 2 || _state.facing == 6) {
-		_idleTime = 0;
-	} else if (!_idleFrame) {
-		_idleTime += kFrameTime;
-		if (_idleTime > 3000)
-			_idleFrame = _random.getRandomBit() ? 37 : 79;
-	} else if (_idleFrame != 41 && _idleFrame != 85) {
-		++_idleFrame;
-		if (_idleFrame == 41 || _idleFrame == 85)
-			playFootstep(false);
+static uint nextRestFrame(uint frame, bool back) {
+	switch (frame) {
+	case kLeftFrame:
+		return back ? 76 : 59;
+	case kRightFrame:
+		return back ? 120 : 103;
+	case kGestureFrame:
+		// The next one is for the eyes.
+		return 113;
+	case 75:
+		return kLeftFrame;
+	case 119:
+		return kRightFrame;
+	case 78:
+	case 122:
+		return kRestFrame;
+	default:
+		return frame + 1;
 	}
 }
 
+void NextBigThingEngine::advancePlayerIdle() {
+	// With nothing to do the player moves its weight to a side, and much later it does something with its hands.
+	const uint kWeightDelay = 3500, kGestureDelay = 35500;
+	if (_walk.active() || _state.facing == 2 || _state.facing == 6) {
+		_idleTime = 0;
+		return;
+	}
+	if (_idleFrame == kRestFrame || _idleFrame == kLeftFrame || _idleFrame == kRightFrame) {
+		_idleTime += kFrameTime;
+		if (_idleTime < (_idleFrame == kRestFrame ? kWeightDelay : kGestureDelay))
+			return;
+		_idleTime = 0;
+	} else if (_idleFrame == kGestureFrame && _random.getRandomNumber(99)) {
+		return;
+	}
+	_idleFrame = _idleFrame != kRestFrame ? nextRestFrame(_idleFrame, false) : _random.getRandomBit() ? 37 : 79;
+}
+
 void NextBigThingEngine::restPlayer() {
-	// Each side has its own way back.
-	if (_idleFrame) {
-		const uint first = _idleFrame <= 41 ? 76 : 120;
-		for (_idleFrame = first; _idleFrame < first + 3; ++_idleFrame)
+	// Whatever it is doing has to end first.
+	while (running() && _idleFrame != kRestFrame) {
+		_idleFrame = nextRestFrame(_idleFrame, true);
+		if (_idleFrame != kRestFrame)
 			wait(kFrameTime);
 	}
-	_idleFrame = _idleTime = 0;
+	_idleTime = 0;
 }
 
 NextBigThingEngine::Figure NextBigThingEngine::playerFigure() const {
@@ -194,10 +220,11 @@ void NextBigThingEngine::drawPlayerPart(const Figure &figure, float opacity, Roo
 void NextBigThingEngine::drawPlayer(const Figure &figure, float opacity) {
 	uint frames[2] = {figure.frame, 0}, count = 1;
 	// At rest, on a side or on the other, a head goes over the body when the player talks or blinks.
-	if (!_walk.active() && (!frames[0] || frames[0] == 41 || frames[0] == 85)) {
-		const uint head = face(isPlayerTalking());
+	const uint body = frames[0];
+	if (!_walk.active() && (body == kRestFrame || body == kLeftFrame || body == kRightFrame || body == kGestureFrame)) {
+		const uint head = face(isPlayerTalking() && body != kGestureFrame);
 		if (head)
-			frames[count++] = (frames[0] ? frames[0] : 19) + head;
+			frames[count++] = (body == kRestFrame ? 19 : body) + head;
 	}
 	for (uint i = 0; i < count; ++i) {
 		if (!loadPlayerFrame(figure.facing, frames[i])) {

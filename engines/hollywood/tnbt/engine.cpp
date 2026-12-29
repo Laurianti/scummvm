@@ -259,7 +259,9 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 		_event = 0;
 	}
 	for (_actorTime += elapsed; _actorTime >= kFrameTime; _actorTime -= kFrameTime) {
-		if (!_busy)
+		if (_busy)
+			_idleTime = 0;
+		else
 			advancePlayerIdle();
 		if (_state.room == kParkingLot)
 			advanceDan();
