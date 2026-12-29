@@ -1124,7 +1124,8 @@ brackets are the functions, for `python lift.py func`.
   (0.272 r + 0.534 g + 0.131 b) / 1.2.
 - **The lines** have the font of 48 pixels, 43 from a row to the next one, 1680 at most. Behind them there is a
   box with round corners, black at one half, with 30 pixels more at the sides and 15 above and below. Its middle is
-  at 950 and its bottom at 1060. In a dialogue the line under the mouse is blue, 0, 160, 255.
+  at 960 and its bottom at 1070. The code says 950 and 1060, but the layer of the lines starts at 10, 10. In a
+  dialogue the line under the mouse is blue, 0, 160, 255.
 - **All the objects** (41E400). The room in sepia without the player, and over each object its own cursor, at the
   point of its icon. The one under the mouse moves. Any click closes it.
 - **The goals** (41A2A0). The page is chunk 6 of `RESOURCE.A00`. The pictures of the goals are chunks 7 to 11, with
