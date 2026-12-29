@@ -716,6 +716,26 @@ private:
 	void spinningTopHatAction(Verb verb, byte item);
 	void lookAtPyramid();
 	void pushPyramid();
+	void enterLounge();
+	void updateLounge();
+	bool playLoungeEntrance(uint way);
+	void drawLounge();
+	void advanceAdrian();
+	void loungeAction(byte spot, Verb verb, byte item);
+	void freezerAction(Verb verb);
+	void adrianAction(Verb verb, byte item);
+	void kitchenAction(Verb verb, byte item);
+	void lookAtPhotograph();
+	void lookAtSculpture();
+	void staircaseAction(Verb verb, byte item);
+	void goDownstairs();
+	void comeUpstairs();
+	void talkToCowboy(byte item);
+	void talkToAdrian();
+	void setUpAdrianDialogue();
+	void adrianReply(uint menu, uint option);
+	void playRobotTheme(uint channel, uint sample, uint32 start);
+	void leaveRobotTheme(uint channel);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

@@ -152,9 +152,12 @@ enum Flag {
 	kExaminedParachute400, kExaminedPenKnife400, kExaminedPistol400, kExaminedSpeech400, kExaminedStrap400, kFilledSyringe400,
 	kLoadedPistol400, kUsedDarts400, kUsedGlove400, kUsedSkiPoleWithMold400, kOpenedSafe401, kTookSpeech401, kUsedCart401,
 	kUsedDessertCartWithSafe401, kUsedParachuteWithSafe401, kUsedStrapWithSafe401, kVisitedRoom401_2,
-	kUsedSkiPoleWithCurtainRing402, kSeenShelves404, kSeenBox405, kTookDarts405, kTookPistol405, kTookSkiPole405, kTookStrap405,
-	kUsedPistolWithBox405, kUsedPulley405, kVisitedRoom405, kAsked406_92_20, kTookMold406, kTookParachute406, kTookPenKnife406,
-	kTookSyringe406, kVisitedRoom421,
+	kUsedSkiPoleWithCurtainRing402, kSeenShelves404, kVisitedRoom404, kSeenBox405, kTookDarts405, kTookPistol405,
+	kTookSkiPole405, kTookStrap405, kUsedPistolWithBox405, kUsedPulley405, kVisitedRoom405, kAsked406_92_10, kAsked406_92_20,
+	kSeenBowl406, kSeenDoor406, kSeenKitchen406, kSeenKitchenKnives406, kSeenPhotograph406, kSeenSculpture406,
+	kSeenSpiralStaircase406, kTalkedToRobot406, kTookMold406, kTookParachute406, kTookPenKnife406, kTookSyringe406,
+	kUsedBowl406, kUsedGloveWithSpiralStaircase406, kUsedSculpture406, kWentToDoor406, kWentToDoor406_2,
+	kWentToSpiralStaircase406, kVisitedRoom421,
 	// Chapter 6. The number is the one of the room.
 	kChapter6Phase600,
 	kFlagCount
