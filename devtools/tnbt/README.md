@@ -667,6 +667,17 @@ at 0.8, a movie at 1.
 - **The interface** has the volume 0.7. Its sounds are in `RESOURCE.S00`: 0 when the cursor becomes another one,
   1 for a new item and for a goal, 6 for the pause, 12 for what has no effect.
 
+### The voice of the robots
+
+Speakers 7, 9, 17, 18, 29, 30 and 31 are robots. Before their lines the scenes set `bAudioFXRobot`, and the
+library makes the voice go through two filters:
+
+- it is multiplied by 0.7 + 0.3 × sin(2π × 1500 × t), with t in seconds;
+- the tones around 1000 Hz get louder: with s the complex frequency divided by 2π × 1000, the filter is
+  (s² + 3.606 s + 1) / (s² + 2.394 s + 1).
+
+`bAudioFXOclusion` is for what is behind a wall, like Tobby in its house in room 102: only the lower tones pass.
+
 ## walks.py
 
 ```
