@@ -492,6 +492,22 @@ private:
 	void setUpBackyardDialogue();
 	void talkToKajdanovski();
 	void backyardReply(uint menu, uint option);
+	void enterMansionByDay();
+	void updateMansionByDay();
+	void drawMansionByDay();
+	void setRobot(uint number, byte state);
+	void advanceRobotByDay(uint number);
+	void advanceTobby();
+	void advanceMansionByDay();
+	void mansionByDayAction(byte spot, Verb verb, byte item);
+	void tobbyAction(Verb verb, byte item);
+	void elChupacabrasAction(Verb verb, byte item);
+	void doorAction(Verb verb, byte item);
+	void frontAction(Verb verb, byte item);
+	void lookAtClaw();
+	void callTobby();
+	void pullClaw();
+	void leaveTobby();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

@@ -85,14 +85,15 @@ enum Flag {
 	kChapter2Phase, kExaminedBaseballCard200, kExaminedBat200, kExaminedCamera200, kExaminedClaw200, kExaminedLeaf200,
 	kExaminedNoPressPass200, kExaminedRope200, kExaminedSprayCans200, kTookSaltAndLemon200, kUsedNoPressPass200, kTookBat201,
 	kTookSoulExtractor201, kUsedBatWithFalconSpirit201, kUsedBatWithFalconSpirit201_2, kUsedCameraWithFalconSpirit201,
-	kTookClaw202, kTookSaltOrLemon202, kUsedBeltWithTobby202, kTalkedToPoetOfPain203, kTookRope203, kUsedClawWithBlackboard203,
-	kUsedSaltAndLemonWithPoetOfPain203, kUsedSoulExtractorWithPoetOfPain203, kVisitedRoom203, kAsked204_92_23, kAsked204_92_5,
-	kAsked204_92_9, kFlyTests204, kTalkedToProfessorFly204, kTookCamera204, kUsedLeafWithScale204, kUsedScale204,
-	kVisitedRoom204, kSeenBelt206, kSeenNewspapers206, kSeenSofa206, kSeenTeletransporterBooth206, kSeenTrapdoor206,
-	kTookBelt206, kUsedBoiler206, kUsedRopeWithTrapdoor206, kUsedSofa206, kUsedSprayCansWithTeletransporterBooth206,
-	kUsedTeletransporterBooth206, kUsedTrapdoor206, kVisitedRoom206, kAsked208_92_0, kAsked208_92_3, kSeenGraffiti208,
-	kSeenKajdanovski208, kSeenLeaf208, kSeenSprays208, kTalkedToKajdanovski208, kTalkedToKajdanovski208_2, kUsedLeaf208,
-	kUsedSprays208, kVisitedRoom208,
+	kSeenDoor202, kSeenElChupacabras202, kSeenTobby202, kTookClaw202, kTookSaltOrLemon202, kUsedBatWithMansion202,
+	kUsedBeltWithTobby202, kUsedBeltWithTobby202_2, kUsedDoor202, kUsedDoor202_2, kUsedTobby202, kWentToMansion202,
+	kTalkedToPoetOfPain203, kTookRope203, kUsedClawWithBlackboard203, kUsedSaltAndLemonWithPoetOfPain203,
+	kUsedSoulExtractorWithPoetOfPain203, kVisitedRoom203, kAsked204_92_23, kAsked204_92_5, kAsked204_92_9, kFlyTests204,
+	kTalkedToProfessorFly204, kTookCamera204, kUsedLeafWithScale204, kUsedScale204, kVisitedRoom204, kSeenBelt206,
+	kSeenNewspapers206, kSeenSofa206, kSeenTeletransporterBooth206, kSeenTrapdoor206, kTookBelt206, kUsedBoiler206,
+	kUsedRopeWithTrapdoor206, kUsedSofa206, kUsedSprayCansWithTeletransporterBooth206, kUsedTeletransporterBooth206,
+	kUsedTrapdoor206, kVisitedRoom206, kAsked208_92_0, kAsked208_92_3, kSeenGraffiti208, kSeenKajdanovski208, kSeenLeaf208,
+	kSeenSprays208, kTalkedToKajdanovski208, kTalkedToKajdanovski208_2, kUsedLeaf208, kUsedSprays208, kVisitedRoom208,
 	kFlagCount
 };
 

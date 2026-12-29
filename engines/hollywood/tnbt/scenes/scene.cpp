@@ -104,6 +104,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kReadingRoom: enterReadingRoom(); break;
 	case kStoreroom: enterStoreroom(); break;
 	case kBackyard: enterBackyard(); break;
+	case kMansionByDay: enterMansionByDay(); break;
 	default:
 		break;
 	}
@@ -375,6 +376,7 @@ void NextBigThingEngine::runAction() {
 		case kReadingRoom: readingRoomAction(action.spot, action.verb); break;
 		case kStoreroom: storeroomAction(action.spot, action.verb, action.item); break;
 		case kBackyard: backyardAction(action.spot, action.verb, action.item); break;
+		case kMansionByDay: mansionByDayAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -422,6 +424,7 @@ void NextBigThingEngine::drawRoom() {
 	case kReadingRoom: drawReadingRoom(); break;
 	case kStoreroom: drawStoreroom(); break;
 	case kBackyard: drawBackyard(); break;
+	case kMansionByDay: drawMansionByDay(); break;
 	default:
 		drawActor(false);
 		break;
@@ -437,6 +440,7 @@ void NextBigThingEngine::advanceActors() {
 	case kCoatCheck: advanceEdgar(); break;
 	case kHallway: advanceJimmy(); break;
 	case kBackyard: advanceWorker(); break;
+	case kMansionByDay: advanceMansionByDay(); break;
 	default:
 		break;
 	}
