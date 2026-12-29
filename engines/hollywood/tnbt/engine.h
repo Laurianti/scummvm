@@ -348,6 +348,9 @@ private:
 	void startChapter2();
 	void startChapter3();
 	void startChapter4();
+	void startChapter5(bool secondPart);
+	void startChapter6();
+	bool isSecondDream() const;
 	void chapter2Goals(byte *goals) const;
 	void chapter2Hint();
 	void updateChapter2Sounds();
@@ -380,6 +383,8 @@ private:
 	ItemInfo chapter2Item(byte item) const;
 	ItemInfo chapter3Item(byte item) const;
 	ItemInfo chapter4Item(byte item) const;
+	ItemInfo chapter5Item(byte item) const;
+	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
 	void enterParkingLot();
 	void updateParkingLot();

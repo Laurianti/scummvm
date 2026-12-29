@@ -31,7 +31,10 @@ enum SceneId {
 	kParkingLot = 101, kMansion, kHall, kVestibule, kCoatCheck, kHallway, kOffice, kBeverleysOffice, kReadingRoom = 110,
 	kParkingLotByDay = 201, kMansionByDay, kPier, kFlysShip, kStoreroom = 206, kBackyard = 208,
 	kBedroom = 301, kOraclesRoom, kCourtyard, kCrypt, kTheater, kAltarRoom = 309, kTheaterBooth,
-	kDiningRoom = 401, kBalcony, kColdRoom = 404, kTrophyRoom, kLounge, kArmchair = 421
+	kDiningRoom = 401, kBalcony, kColdRoom = 404, kTrophyRoom, kLounge, kArmchair = 421,
+	kElevatorPanel = 501, kBathroom, kCrocodile, kBallroom, kQueeniesStudio, kJungle, kFilmSet, kFlowerpot,
+	kOtherElevatorPanel = 511, kTreeRings, kMachineHall = 514, kPianoRoom, kOtherJungle, kOtherFilmSet,
+	kLaboratory = 601, kIceCave, kCaveBridge, kCorridor, kProducersOffice, kStudio = 607, kLastScene
 };
 
 enum Character {
@@ -58,6 +61,21 @@ enum TempleItem {
 
 enum ZeppelinItem {
 	kGlove = 1, kSyringe, kMold, kPistol, kDarts, kSkiPole, kPenKnife, kParachute, kStrap, kDessertCart, kSpeech
+};
+
+enum DreamItem {
+	kFirstButton = 1, kSecondButton, kSewingKit, kShowerhead, kDanceCard, kThirdButton, kDreamHipFlask, kDreamNotebook, kTeddyBear,
+	kHelmet, kCactusButton, kJuicer, kPaint, kCourage
+};
+
+// The second part of the dream has other items.
+enum SecondDreamItem {
+	kDreamTickets = 1, kDreamBracelet, kClamp, kMagnet, kTomTom, kApple, kKnife, kPieceOfApron, kDoll, kSheetMusic,
+	kDreamParachute, kDreamCrank, kDreamJacket
+};
+
+enum LaboratoryItem {
+	kNoPassNoTickets = 1, kRoboticBat, kRobotHead, kBracelet, kReallyBigThing, kNote, kChipExtractor, kPipe, kTeaBag, kSteamGun
 };
 
 enum Flag {
@@ -137,6 +155,8 @@ enum Flag {
 	kUsedSkiPoleWithCurtainRing402, kSeenShelves404, kSeenBox405, kTookDarts405, kTookPistol405, kTookSkiPole405, kTookStrap405,
 	kUsedPistolWithBox405, kUsedPulley405, kVisitedRoom405, kAsked406_92_20, kTookMold406, kTookParachute406, kTookPenKnife406,
 	kTookSyringe406, kVisitedRoom421,
+	// Chapter 6. The number is the one of the room.
+	kChapter6Phase600,
 	kFlagCount
 };
 

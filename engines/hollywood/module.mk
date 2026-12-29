@@ -417,6 +417,8 @@ MODULE_OBJS = \
 	tnbt/scenes/chapter2.o \
 	tnbt/scenes/chapter3.o \
 	tnbt/scenes/chapter4.o \
+	tnbt/scenes/chapter5.o \
+	tnbt/scenes/chapter6.o \
 	tnbt/scenes/rooms.o \
 	tnbt/scenes/scene.o \
 	tnbt/scenes/scene101.o \

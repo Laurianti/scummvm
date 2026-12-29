@@ -315,7 +315,9 @@ NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
 	case 1: return chapter1Item(item);
 	case 2: return chapter2Item(item);
 	case 3: return chapter3Item(item);
-	default: return chapter4Item(item);
+	case 4: return chapter4Item(item);
+	case 5: return chapter5Item(item);
+	default: return chapter6Item(item);
 	}
 }
 
