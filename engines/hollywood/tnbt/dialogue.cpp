@@ -28,7 +28,7 @@ namespace Hollywood {
 namespace NextBigThing {
 
 static const int kMaxTextWidth = 1680, kLineHeight = 43;
-static const int kBoxMiddle = 950, kBoxBottom = 1060, kBoxRadius = 16;
+static const int kBoxMiddle = 960, kBoxBottom = 1070, kBoxRadius = 16;
 static const int kMarginX = 30, kMarginY = 15;
 
 void Dialogue::clear() {
