@@ -651,6 +651,18 @@ private:
 	void emergencyExitAction(byte item);
 	void emergencySignAction(Verb verb, byte item);
 	void statueAction(Verb verb, byte item);
+	void enterCrypt();
+	void updateCrypt();
+	bool playCryptEntrance(uint way, bool atOnce);
+	void moveCover(uint place, bool opens);
+	void showMummy();
+	void moveMummy();
+	void openSarcophagus(uint place);
+	void stopShellGame();
+	void drawCrypt();
+	void cryptAction(byte spot, Verb verb, byte item);
+	void playShellGame(byte spot);
+	void mummyAction(Verb verb, byte item);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

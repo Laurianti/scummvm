@@ -437,6 +437,7 @@ MODULE_OBJS = \
 	tnbt/scenes/scene301.o \
 	tnbt/scenes/scene302.o \
 	tnbt/scenes/scene303.o \
+	tnbt/scenes/scene304.o \
 	tnbt/scenes/scene310.o \
 	tnbt/scenes/sound.o
 
