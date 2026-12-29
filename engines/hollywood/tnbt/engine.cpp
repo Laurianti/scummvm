@@ -260,8 +260,7 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 		updatePlace();
 	}
 	if (_event && gameTime() >= _eventTime) {
-		// Only Dan has something to do during a dialogue so far: he turns to the player, or he drinks.
-		setDan(_event == 1 ? kDanTurns : kDanDrinks);
+		runDialogueEvent(_event);
 		_event = 0;
 	}
 	for (_actorTime += elapsed; _actorTime >= kFrameTime; _actorTime -= kFrameTime) {
@@ -269,8 +268,7 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 			_idleTime = 0;
 		else
 			advancePlayerIdle();
-		if (_state.room == kParkingLot)
-			advanceDan();
+		advanceActors();
 	}
 }
 

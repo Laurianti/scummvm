@@ -77,15 +77,22 @@ bool NextBigThingEngine::openRoom(uint id) {
 	}
 	_state.room = id;
 	_zone = 0;
-	_npcFrame = _actorTime = 0;
+	for (Actor &actor : _actors)
+		actor = Actor();
+	_actorTime = 0;
 	_animation = _companion = -1;
 	_inConversation = _fading = false;
 	_action = Action();
 	_spot = _exitSpot = 0;
 	_inventory = false;
 	updateSounds();
-	if (id == kParkingLot)
+	switch (id) {
+	case kParkingLot:
 		enterParkingLot();
+		break;
+	default:
+		break;
+	}
 	return true;
 }
 
@@ -282,12 +289,19 @@ void NextBigThingEngine::runAction() {
 	_busy = true;
 	_spot = 0;
 	const RoomInfo::Hotspot &hotspot = _room.hotspots[action.spot];
-	if (action.item && !hotspot.itemApproaches.contains(action.item))
+	if (action.item && !hotspot.itemApproaches.contains(action.item)) {
 		refuse();
-	else if (!action.item && action.verb == kGo && hotspot.exit)
+	} else if (!action.item && action.verb == kGo && hotspot.exit) {
 		enter(hotspot.exit / 10, hotspot.exit % 10, action.atOnce);
-	else if (_state.room == kParkingLot)
-		parkingLotAction(action.spot, action.verb, action.item);
+	} else {
+		switch (_state.room) {
+		case kParkingLot:
+			parkingLotAction(action.spot, action.verb, action.item);
+			break;
+		default:
+			break;
+		}
+	}
 	_busy = false;
 }
 
@@ -312,10 +326,58 @@ bool NextBigThingEngine::isBehind(byte zone) const {
 
 void NextBigThingEngine::drawRoom() {
 	_screen.simpleBlitFrom(_background, Common::Rect(_camera.x, _camera.y, _camera.x + kWidth, _camera.y + kHeight), Common::Point());
-	if (_state.room == kParkingLot)
+	switch (_state.room) {
+	case kParkingLot:
 		drawParkingLot();
-	else
+		break;
+	default:
 		drawActor(false);
+		break;
+	}
+}
+
+void NextBigThingEngine::advanceActors() {
+	switch (_state.room) {
+	case kParkingLot:
+		advanceDan();
+		break;
+	default:
+		break;
+	}
+}
+
+void NextBigThingEngine::waitForActor(uint actor, byte state) {
+	while (running() && _actors[actor].state() != state) {
+		if (poll(false))
+			_actors[actor].set(state);
+		tick();
+	}
+}
+
+bool NextBigThingEngine::areActorsStill() const {
+	switch (_state.room) {
+	case kParkingLot:
+		return isDanStill();
+	default:
+		return true;
+	}
+}
+
+void NextBigThingEngine::waitForActors() {
+	while (running() && (_event || !areActorsStill())) {
+		poll(false);
+		tick();
+	}
+}
+
+void NextBigThingEngine::runDialogueEvent(byte event) {
+	switch (_state.room) {
+	case kParkingLot:
+		_actors[kDanActor].set(event == 1 ? kDanTurns : kDanDrinks);
+		break;
+	default:
+		break;
+	}
 }
 
 void NextBigThingEngine::drawActor(bool behind) {

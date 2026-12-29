@@ -28,13 +28,19 @@ enum { kGrassChunk = 4, kCarChunk, kDanChunk, kHeadlightChunk, kTakeChunk, kTick
 enum { kMansionSpot = 1, kDanSpot, kTrunkSpot, kHipFlaskSpot, kHoodSpot, kHeadlightSpot };
 
 void NextBigThingEngine::enterParkingLot() {
+	static const AnimationState danStates[] = {
+		{0, 0, kDanAway}, {24, 24, kDanWaits}, {1, 24, kDanWaits}, {43, 69, kDanWaits}, {71, 99, kDanWaits},
+		{101, 104, kDanListens}, {105, 105, kDanListens}, {104, 101, kDanWaits}
+	};
+	Actor &dan = _actors[kDanActor];
+	dan.setStates(danStates);
 	updateParkingLot();
 	if (_state.flags[kChapter1Phase]) {
-		setDan(kDanAway);
+		dan.set(kDanAway);
 	} else {
 		static const DanState states[] = {kDanGestures, kDanLooksUp, kDanDrinks};
-		setDan(states[_random.getRandomNumber(2)]);
-		_npcFrame += _random.getRandomNumber(23);
+		dan.set(states[_random.getRandomNumber(2)]);
+		dan.setFrame(dan.frame() + _random.getRandomNumber(23));
 	}
 }
 
@@ -49,51 +55,24 @@ void NextBigThingEngine::updateParkingLot() {
 	_room.hotspots[kTrunkSpot].approaches[kUse] = away ? RoomInfo::kWalk : RoomInfo::kTurn;
 }
 
-struct DanAnimation {
-	byte first, last;
-	int8 step;
-	byte next;
-};
-
-static const DanAnimation kDanAnimations[] = {
-	{0, 0, 0, 0}, {24, 24, 0, 1}, {1, 24, 1, 1}, {43, 69, 1, 1}, {71, 99, 1, 1}, {101, 104, 1, 6}, {105, 105, 0, 6}, {104, 101, -1, 1}
-};
-
-void NextBigThingEngine::setDan(DanState state) {
-	_dan = state;
-	_npcFrame = kDanAnimations[state].first;
-}
-
-void NextBigThingEngine::waitForDan(DanState state) {
-	while (running() && _dan != state) {
-		if (poll(false))
-			setDan(state);
-		tick();
-	}
-}
-
-void NextBigThingEngine::waitForDan() {
-	while (running() && (_event || (_dan != kDanWaits && _dan != kDanListens))) {
-		poll(false);
-		tick();
-	}
+bool NextBigThingEngine::isDanStill() const {
+	const byte state = _actors[kDanActor].state();
+	return state == kDanWaits || state == kDanListens;
 }
 
 void NextBigThingEngine::advanceDan() {
-	const DanAnimation &animation = kDanAnimations[_dan];
-	if (_dan == kDanWaits) {
-		const uint roll = _inConversation ? 0 : _random.getRandomNumber(99);
-		if (roll == 1 || roll == 2)
-			setDan(kDanDrinks);
-		else if (roll >= 3 && roll <= 5)
-			setDan(kDanGestures);
-		else if (roll == 6)
-			setDan(kDanLooksUp);
-	} else if (_npcFrame != animation.last) {
-		_npcFrame += animation.step;
-	} else {
-		setDan((DanState)animation.next);
+	Actor &dan = _actors[kDanActor];
+	if (dan.state() != kDanWaits) {
+		dan.advance();
+		return;
 	}
+	const uint roll = _inConversation ? 0 : _random.getRandomNumber(99);
+	if (roll == 1 || roll == 2)
+		dan.set(kDanDrinks);
+	else if (roll >= 3 && roll <= 5)
+		dan.set(kDanGestures);
+	else if (roll == 6)
+		dan.set(kDanLooksUp);
 }
 
 void NextBigThingEngine::drawParkingLot() {
@@ -102,8 +81,7 @@ void NextBigThingEngine::drawParkingLot() {
 	// Behind the car the player is also behind Dan.
 	drawActor(true);
 	if (!_state.flags[kChapter1Phase]) {
-		const bool still = _dan == kDanWaits || _dan == kDanListens;
-		drawAnimation(kDanChunk, _npcFrame + (still ? face(_speaking && _speaker == TextStore::kDanSpeaker) : 0));
+		drawAnimation(kDanChunk, _actors[kDanActor].frame() + (isDanStill() ? face(_speaking && _speaker == TextStore::kDanSpeaker) : 0));
 	}
 	drawActor(false);
 	drawAnimation(kGrassChunk, 0);
@@ -165,9 +143,9 @@ void NextBigThingEngine::giveTicketsToDan() {
 	walkInView(hotspot.walkPoint, hotspot.facing);
 	_inConversation = true;
 	say(7, 1);
-	waitForDan(kDanWaits);
-	setDan(kDanTurns);
-	waitForDan(kDanListens);
+	waitForActor(kDanActor, kDanWaits);
+	_actors[kDanActor].set(kDanTurns);
+	waitForActor(kDanActor, kDanListens);
 	say(7, 2);
 	say(7, 3);
 	_inConversation = false;
@@ -184,7 +162,7 @@ void NextBigThingEngine::giveTicketsToDan() {
 	music.pause(false);
 	music.fade(0, kMusicVolume, kFade);
 	_state.flags[kChapter1Phase] = 1;
-	setDan(kDanAway);
+	_actors[kDanActor].set(kDanAway);
 	updateParkingLot();
 	showGoal(2, TextStore::textId(_room.id, 7, 40));
 }
@@ -194,12 +172,12 @@ void NextBigThingEngine::quarrelWithDan() {
 	const RoomInfo::Hotspot &hotspot = _room.hotspots[kDanSpot];
 	placePlayer(hotspot.walkPoint, hotspot.facing);
 	hold(kTalkChunk, 34, -1, true);
-	setDan(kDanListens);
+	_actors[kDanActor].set(kDanListens);
 	_inConversation = true;
 	for (uint i = 80; i <= 90; ++i)
 		say(0, i);
 	_inConversation = false;
-	setDan(kDanTurnsBack);
+	_actors[kDanActor].set(kDanTurnsBack);
 	_state.flags[kQuarrelled] = 1;
 	showGoal(2, TextStore::textId(_room.id, 0, 91));
 	_animation = -1;
@@ -223,12 +201,12 @@ void NextBigThingEngine::talkToDan() {
 	hold(kTalkChunk, 8, -1, true);
 	_inConversation = true;
 	say(90, 0);
-	waitForDan(kDanWaits);
-	setDan(kDanTurns);
-	waitForDan();
+	waitForActor(kDanActor, kDanWaits);
+	_actors[kDanActor].set(kDanTurns);
+	waitForActors();
 	say(91, 0);
-	setDan(kDanTurnsBack);
-	waitForDan();
+	_actors[kDanActor].set(kDanTurnsBack);
+	waitForActors();
 
 	setUpDanDialogue();
 	while (running()) {
@@ -315,12 +293,12 @@ void NextBigThingEngine::danReply(uint menu, uint option) {
 	byte *flags = _state.flags;
 	switch (menu * 100 + option) {
 	case 0:
-		setDan(kDanTurns);
+		_actors[kDanActor].set(kDanTurns);
 		say(92, 1);
 		say(93, 1);
 		say(92, 2);
-		setDan(kDanTurnsBack);
-		waitForDan();
+		_actors[kDanActor].set(kDanTurnsBack);
+		waitForActors();
 		_dialogue.showOption(0, 1);
 		flags[kThreatenedDan] = 1;
 		break;
@@ -339,22 +317,22 @@ void NextBigThingEngine::danReply(uint menu, uint option) {
 		if (needlepoint) {
 			say(93, 12);
 		} else {
-			setDan(kDanTurns);
-			waitForDan();
+			_actors[kDanActor].set(kDanTurns);
+			waitForActors();
 			say(93, 10);
 			if (!flags[kAskedOffice])
 				say(93, 11);
-			setDan(kDanTurnsBack);
-			waitForDan();
+			_actors[kDanActor].set(kDanTurnsBack);
+			waitForActors();
 		}
 		if (flags[kAskedOffice] < 2)
 			++flags[kAskedOffice];
 		break;
 	}
 	case 3:
-		setDan(kDanTurnsBack);
+		_actors[kDanActor].set(kDanTurnsBack);
 		leanOnCar(true);
-		waitForDan();
+		waitForActors();
 		flags[kAccusedDan] = 1;
 		break;
 	case 4:
@@ -369,41 +347,41 @@ void NextBigThingEngine::danReply(uint menu, uint option) {
 		flags[kAskedForHelp] = 1;
 		break;
 	case 101:
-		setDan(kDanLooksUp);
-		waitForDan();
-		setDan(kDanTurns);
-		waitForDan();
+		_actors[kDanActor].set(kDanLooksUp);
+		waitForActors();
+		_actors[kDanActor].set(kDanTurns);
+		waitForActors();
 		say(95, 2);
-		setDan(kDanTurnsBack);
-		waitForDan();
+		_actors[kDanActor].set(kDanTurnsBack);
+		waitForActors();
 		break;
 	case 105:
 	case 402:
-		setDan(kDanTurnsBack);
-		waitForDan();
+		_actors[kDanActor].set(kDanTurnsBack);
+		waitForActors();
 		if (menu == 4)
 			say(97, 13);
 		break;
 	case 107:
 		leanOnCar(true);
 		say(94, 15);
-		setDan(kDanTurns);
-		waitForDan();
+		_actors[kDanActor].set(kDanTurns);
+		waitForActors();
 		say(95, 15);
 		say(95, 16);
-		setDan(kDanTurnsBack);
+		_actors[kDanActor].set(kDanTurnsBack);
 		leanOnCar(false);
-		waitForDan();
+		waitForActors();
 		break;
 	case 108:
 		say(94, 5);
-		setDan(kDanTurns);
-		waitForDan();
+		_actors[kDanActor].set(kDanTurns);
+		waitForActors();
 		say(95, 5);
 		say(94, 6);
 		say(95, 6);
-		setDan(kDanTurnsBack);
-		waitForDan();
+		_actors[kDanActor].set(kDanTurnsBack);
+		waitForActors();
 		break;
 	case 119:
 		if (flags[kStoppedGuessing] == 1 || (flags[kStoppedGuessing] == 2 && _random.getRandomNumber(99) < 25))
@@ -443,11 +421,11 @@ void NextBigThingEngine::danReply(uint menu, uint option) {
 			say(97, 20);
 			say(96, 21);
 		} else {
-			setDan(kDanTurns);
-			waitForDan();
+			_actors[kDanActor].set(kDanTurns);
+			waitForActors();
 			say(97, 21);
-			setDan(kDanTurnsBack);
-			waitForDan();
+			_actors[kDanActor].set(kDanTurnsBack);
+			waitForActors();
 		}
 		break;
 	default:
@@ -489,12 +467,12 @@ void NextBigThingEngine::trunkAction(Verb verb) {
 		walkInView(_room.hotspots[kDanSpot].walkPoint, _room.hotspots[kDanSpot].facing);
 		_inConversation = true;
 		say(9, 0);
-		waitForDan(kDanWaits);
-		setDan(kDanTurns);
-		waitForDan(kDanListens);
+		waitForActor(kDanActor, kDanWaits);
+		_actors[kDanActor].set(kDanTurns);
+		waitForActor(kDanActor, kDanListens);
 		for (uint i = 1; i < 8; ++i)
 			say(9, i);
-		setDan(kDanTurnsBack);
+		_actors[kDanActor].set(kDanTurnsBack);
 		_inConversation = false;
 		_state.flags[kTriedTrunk] = 1;
 	}

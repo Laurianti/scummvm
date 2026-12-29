@@ -28,6 +28,7 @@
 #include "graphics/framelimiter.h"
 #include "hollywood/runaway/graphics.h"
 #include "hollywood/runaway/menu.h"
+#include "hollywood/tnbt/actor.h"
 #include "hollywood/tnbt/audio.h"
 #include "hollywood/tnbt/dialogue.h"
 #include "hollywood/tnbt/font.h"
@@ -77,6 +78,8 @@ private:
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
+	// The characters of each scene.
+	enum { kDanActor, kActorCount = 4 };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 
 	struct State {
@@ -152,6 +155,12 @@ private:
 	bool isBehind(byte zone) const;
 	void drawRoom();
 	void drawActor(bool behind);
+	void advanceActors();
+	void waitForActor(uint actor, byte state);
+	// A dialogue goes on when everybody is in a place where one can talk.
+	bool areActorsStill() const;
+	void waitForActors();
+	void runDialogueEvent(byte event);
 	void startAction(byte spot, Verb verb);
 	void runAction();
 	bool hasItem(byte item) const;
@@ -258,9 +267,7 @@ private:
 	void combineChapter1(byte item);
 	void enterParkingLot();
 	void updateParkingLot();
-	void setDan(DanState state);
-	void waitForDan(DanState state);
-	void waitForDan();
+	bool isDanStill() const;
 	void advanceDan();
 	void drawParkingLot();
 	void parkingLotAction(byte spot, Verb verb, byte item);
@@ -320,8 +327,8 @@ private:
 	byte _speaker = 0, _lastStep = 0;
 	NarratorState _narrator = kNarratorWaits;
 	uint _helpGesture = 0, _helpFrame = 0, _helpTime = 0;
-	DanState _dan = kDanAway;
-	uint _npcFrame = 0, _actorTime = 0;
+	Actor _actors[kActorCount];
+	uint _actorTime = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
 	byte _event = 0;
 	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false, _choosing = false;
