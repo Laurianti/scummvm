@@ -1106,7 +1106,8 @@ original, in `cache/code.asm`.
   is named after the id of its text (`10102000.mp3`). The voices of chapter N are in `DATAAN.000`
   and its sounds in `RESOURCE.S0N`.
 - **Mouths** (`RESOURCE.004`): a table of (offset, size) pairs, one for each record of
-  `RESOURCE.003`, then one byte for each step of the mouth while the line is said.
+  `RESOURCE.003`, then one byte for each step of the mouth while the line is said: a
+  step lasts 40 milliseconds.
 - **Subtitles** (`Datav/*.001`, next to the video of the same name): text. For each line a
   comment with the Spanish words, `B` and the frame where it starts, `F` and the room, the group
   and the index of the text.
