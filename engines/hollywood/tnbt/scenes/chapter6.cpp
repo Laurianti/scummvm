@@ -249,5 +249,58 @@ void NextBigThingEngine::combineChapter6(byte item) {
 	}
 }
 
+void NextBigThingEngine::playEnding() {
+	// After each part of the movie some names go up over its last picture.
+	static const uint16 parts[] = {1, 4968, 5210, 5316, 0};
+	const uint kNamesChunk = 89, kStepTime = 40;
+	stopSounds();
+	_room = RoomInfo();
+	for (uint i = 0; i < ARRAYSIZE(parts) - 1; ++i) {
+		playMovie("VF90", true, parts[i], parts[i + 1]);
+		showNames(kNamesChunk + i);
+	}
+	_musics[kLaboratoryMusic].fadeOut(4500);
+	wait(4000);
+	while (running() && _light > 0) {
+		wait(kStepTime);
+		_light = MAX(_light - 0.05f, 0.0f);
+	}
+
+	// The game starts again from its first page.
+	stopSounds();
+	_closeup.free();
+	_light = 1;
+	_state = State();
+	if (chooseDifficulty())
+		startChapter1(0);
+}
+
+void NextBigThingEngine::showNames(uint chunk) {
+	const uint kStepTime = 40, kFirstPiece = 66, kPieceCount = 3;
+	const int kStep = 3, kFadeStep = 4;
+	const Common::Rect area(kWidth, kHeight);
+	ChunkArchive archive;
+	Graphics::ManagedSurface names, picture;
+	if (!openArchive(archive, "RESOURCE.IFZ") || !loadPicture(archive, chunk, names)) {
+		fail("Cannot read the names of the credits");
+		return;
+	}
+	picture.copyFrom(_closeup);
+	Music &music = _musics[kLaboratoryMusic];
+	const uint32 start = gameTime();
+	for (int top = 0; running() && top + kHeight + kStep < names.h && !poll(false); ) {
+		if (!music.isPlaying()) {
+			// There are three pieces, one after the other.
+			const uint piece = music.sample() ? (music.sample() - kFirstPiece + 1) % kPieceCount : 0;
+			_audio.play("RESOURCE.S00", kFirstPiece + piece, Audio::Mixer::kMusicSoundType, music);
+			music.setPiece(kFirstPiece + piece, 0, 0);
+		}
+		top = (gameTime() - start) / kStepTime * kStep;
+		_closeup.simpleBlitFrom(picture);
+		drawNames(_closeup, names, area, MIN(top, names.h - kHeight), kFadeStep);
+		tick();
+	}
+}
+
 } // End of namespace NextBigThing
 } // End of namespace Hollywood

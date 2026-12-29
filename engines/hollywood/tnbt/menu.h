@@ -34,6 +34,10 @@ namespace NextBigThing {
 // The bar at the top has no help from the second level on, and no hotspots in the third one.
 enum Difficulty { kEasy = 1, kMedium, kHard };
 
+// The credits are a long picture with the names, that goes up. Each row of its borders is less transparent than the last one.
+void drawNames(Graphics::ManagedSurface &screen, const Graphics::ManagedSurface &names, const Common::Rect &area, int top,
+	int fadeStep);
+
 // A round button of the menus. It lights up little by little under the mouse.
 class MenuButton {
 public:
@@ -130,7 +134,6 @@ private:
 	void setPicture(Graphics::ManagedSurface &picture, const Graphics::Surface &source) const;
 	void drawSavedGames(Graphics::ManagedSurface &screen) const;
 	void drawWindscreen(Graphics::ManagedSurface &screen);
-	void drawCredits(Graphics::ManagedSurface &screen) const;
 	int drawText(Graphics::ManagedSurface &screen, const Common::Array<Common::U32String> &texts, int y, int width,
 		bool middle) const;
 

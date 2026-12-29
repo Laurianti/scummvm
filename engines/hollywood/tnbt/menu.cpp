@@ -241,6 +241,22 @@ static Common::Rect rollArea() {
 	return Common::Rect(627, 300, 1293, 702);
 }
 
+void drawNames(Graphics::ManagedSurface &screen, const Graphics::ManagedSurface &names, const Common::Rect &area, int top,
+		int fadeStep) {
+	Graphics::ManagedSurface part(area.width(), area.height(), names.format);
+	part.simpleBlitFrom(names, Common::Rect(0, top, area.width(), top + area.height()), Common::Point());
+	for (int y = 0; y < part.h; ++y) {
+		const int visible = MIN(MIN(y, part.h - 1 - y) * fadeStep, 255);
+		uint32 *pixel = (uint32 *)part.getBasePtr(0, y);
+		for (int x = 0; x < part.w && visible < 255; ++x, ++pixel) {
+			byte a, r, g, b;
+			part.format.colorToARGB(*pixel, a, r, g, b);
+			*pixel = part.format.ARGBToColor(a * visible / 255, r, g, b);
+		}
+	}
+	screen.transBlitFrom(part, Common::Point(area.left, area.top));
+}
+
 static Graphics::Surface *scalePicture(const Graphics::Surface &source, int width, int height) {
 	// The picture of a saved game has the shape of an old screen, with black bars.
 	const int inside = MIN(source.w * 9 / 16, (int)source.h), top = (source.h - inside) / 2;
@@ -561,25 +577,8 @@ void BigMenu::drawSavedGames(Graphics::ManagedSurface &screen) const {
 	}
 }
 
-void BigMenu::drawCredits(Graphics::ManagedSurface &screen) const {
-	// The first and the last rows fade.
-	const int kFadeStep = 11;
-	const Common::Rect area = rollArea();
-	Graphics::ManagedSurface part(area.width(), area.height(), _roll.format);
-	part.simpleBlitFrom(_roll, Common::Rect(0, _rollTop, area.width(), _rollTop + area.height()), Common::Point());
-	for (int y = 0; y < part.h; ++y) {
-		const int visible = MIN(MIN(y, part.h - 1 - y) * kFadeStep, 255);
-		uint32 *pixel = (uint32 *)part.getBasePtr(0, y);
-		for (int x = 0; x < part.w && visible < 255; ++x, ++pixel) {
-			byte a, r, g, b;
-			part.format.colorToARGB(*pixel, a, r, g, b);
-			*pixel = part.format.ARGBToColor(a * visible / 255, r, g, b);
-		}
-	}
-	screen.transBlitFrom(part, Common::Point(area.left, area.top));
-}
-
 void BigMenu::drawWindscreen(Graphics::ManagedSurface &screen) {
+	const int kFadeStep = 11;
 	const Common::Point up(0, -lift());
 	Common::Rect rect = windscreen();
 	rect.translate(up.x, up.y);
@@ -591,7 +590,7 @@ void BigMenu::drawWindscreen(Graphics::ManagedSurface &screen) {
 	} else if (_page == kCredits || _page == kStatistics) {
 		screen.transBlitFrom(_board, Common::Point(rect.left, rect.top));
 		if (_page == kCredits)
-			drawCredits(screen);
+			drawNames(screen, _roll, rollArea(), _rollTop, kFadeStep);
 	} else {
 		// The scene, or the one of the saved game under the mouse.
 		const bool chosen = _page == kSaves && _focusedSave >= 0 && _focusedSave < (int)_saves.size();

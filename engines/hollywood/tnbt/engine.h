@@ -441,6 +441,8 @@ private:
 	void chapter6MovieCue(const Common::String &name, uint frame);
 	void examineChapter6(byte item);
 	void combineChapter6(byte item);
+	void playEnding();
+	void showNames(uint chunk);
 	void addToKit(Flag part);
 	bool isKitComplete() const;
 	ItemInfo chapter1Item(byte item) const;
