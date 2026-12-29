@@ -141,6 +141,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kOtherElevatorPanel: enterOtherElevatorPanel(); break;
 	case kDiningRoom: enterDiningRoom(); break;
 	case kArmchair: enterArmchair(); break;
+	case kLaboratory: enterLaboratory(); break;
 	default:
 		break;
 	}
@@ -203,6 +204,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 		talkInArmchair();
 		return true;
 	case kDiningRoom: return playDiningRoomEntrance(way);
+	case kLaboratory: return playLaboratoryEntrance(way, atOnce);
 	default:
 		return false;
 	}
@@ -454,6 +456,9 @@ void NextBigThingEngine::startAction(byte spot, Verb verb) {
 	_action.spot = spot;
 	_action.verb = verb;
 	_action.item = _held;
+	// Where the player cannot walk the action comes at once.
+	if (!_room.hasPlayer)
+		return;
 	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
 	switch (_held ? hotspot.itemApproaches.getValOrDefault(_held, RoomInfo::kStay) : hotspot.approaches[verb]) {
 	case RoomInfo::kWalk:
@@ -512,6 +517,7 @@ void NextBigThingEngine::runAction() {
 		case kElevatorPanel: elevatorPanelAction(action.spot, action.item); break;
 		case kOtherElevatorPanel: otherElevatorPanelAction(action.spot); break;
 		case kDiningRoom: diningRoomAction(action.spot, action.verb, action.item); break;
+		case kLaboratory: laboratoryAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -583,6 +589,7 @@ void NextBigThingEngine::drawRoom() {
 	case kOtherElevatorPanel: drawOtherElevatorPanel(); break;
 	case kDiningRoom: drawDiningRoom(); break;
 	case kArmchair: drawArmchair(); break;
+	case kLaboratory: drawLaboratory(); break;
 	default:
 		drawActor(false);
 		break;
@@ -610,6 +617,7 @@ void NextBigThingEngine::advanceActors() {
 	case kTrophyRoom: advanceTrophyRoom(); break;
 	case kDiningRoom: advanceDiningRoom(); break;
 	case kArmchair: advanceArmchair(); break;
+	case kLaboratory: advanceLaboratory(); break;
 	default:
 		break;
 	}
@@ -637,6 +645,7 @@ bool NextBigThingEngine::areActorsStill() const {
 	case kBedroom: return areTheyStill();
 	case kTheater: return isPazzoStill();
 	case kArmchair: return isFitzStill() && isLizStill();
+	case kLaboratory: return isLaboratoryStill();
 	default:
 		return true;
 	}

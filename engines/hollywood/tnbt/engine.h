@@ -350,8 +350,8 @@ private:
 	void movieCue(const Common::String &name, uint frame);
 	Effect &playEffect(uint sample, float side = 0.5f, float volume = 1, GameAudio::Mode mode = GameAudio::kOnce);
 	void playEffect(Effect &effect, uint sample, float side, float volume, GameAudio::Mode mode = GameAudio::kOnce);
-	// On the floor where the player is, or on another one.
-	void playStep(float side, int surface = -1, bool stop = false);
+	// On the floor where the player is, or on another one. Without a volume it is as loud as the player is near.
+	void playStep(float side, int surface = -1, bool stop = false, float volume = 0);
 	bool isPlayerDistant() const { return _room.hasPlayer && _room.playerHeight(_map, _state.position) < 240; }
 	void say(uint row, uint variant);
 	// Somebody interrupts who is speaking, before the last word.
@@ -876,6 +876,34 @@ private:
 	void useSafe(byte item);
 	void tryCombinations();
 	void turnDial(float volume, float step);
+	void enterLaboratory();
+	void updateLaboratory();
+	bool playLaboratoryEntrance(uint way, bool atOnce);
+	void drawLaboratory();
+	void drawCaptives();
+	// Whoever has been called stays there until the end of the action.
+	bool isCalled(uint who) const { return _busy && _sceneValues[who]; }
+	bool isLaboratoryStill() const;
+	void restInLaboratory(uint who);
+	void advanceCagedFly();
+	void advanceTiedDan();
+	void advanceZelssius();
+	void advanceSleepingLiz();
+	void advanceLaboratory();
+	void laboratoryAction(byte spot, Verb verb, byte item);
+	void climbStairs();
+	void comeDownStairs();
+	void cageAction(Verb verb, byte item);
+	void leverAction(Verb verb);
+	void switchAction(Verb verb);
+	void sleepingLizAction(Verb verb, byte item);
+	void setUpCagedFlyDialogue();
+	void talkToCagedFly();
+	void cagedFlyReply(uint menu, uint option);
+	void lookForZelssius();
+	void setUpZelssiusDialogue();
+	void talkToZelssius();
+	void escapeFromLaboratory();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

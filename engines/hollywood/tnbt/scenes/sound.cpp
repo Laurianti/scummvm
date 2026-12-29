@@ -141,7 +141,7 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 	}
 }
 
-void NextBigThingEngine::playStep(float side, int surface, bool stop) {
+void NextBigThingEngine::playStep(float side, int surface, bool stop, float volume) {
 	// Each kind of floor has three sounds for the steps, and one for the last step. The player has other shoes in chapter 3
 	// and at the end of chapter 5, and chapter 6 has other floors.
 	static const byte usual[] = {20, 24, 28, 32, 36, 40, 44, 48}, chapter3[] = {52, 32, 28, 32, 36, 40, 44, 48},
@@ -157,10 +157,11 @@ void NextBigThingEngine::playStep(float side, int surface, bool stop) {
 	}
 	_lastStep = step;
 	// The smaller the player is, the farther it is.
-	const float volume = kStepVolume * kQuiet * (0.5f + _room.playerHeight(_map, _state.position) / 2000.0f);
+	if (!volume)
+		volume = 0.5f + _room.playerHeight(_map, _state.position) / 2000.0f;
 	_audio.setDistant(isPlayerDistant());
 	_audio.play("RESOURCE.S00", first[surface < (int)ARRAYSIZE(usual) ? surface : 0] + step, Audio::Mixer::kSFXSoundType,
-		_footstep, volume, side, GameAudio::kStep);
+		_footstep, kStepVolume * kQuiet * volume, side, GameAudio::kStep);
 }
 
 void NextBigThingEngine::say(uint row, uint variant) {

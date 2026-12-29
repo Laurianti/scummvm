@@ -169,8 +169,13 @@ enum Flag {
 	// Chapter 6. The number is the one of the room.
 	kChapter6Phase600, kExaminedBigThing600, kExaminedBracelet600, kExaminedChipExtractor600, kExaminedNote600,
 	kExaminedPipe600, kExaminedRoboticBat600, kUsedBigThing600, kUsedNoPass600, kUsedPipe600, kUsedRoboticBat600,
-	kAsked601_82_5, kLoweredCage601, kVisitedRoom601, kTookTeaBag602, kUsedBraceletWithProfessorFly602,
-	kUsedSteamGunWithImmaterialMan602, kVisitedRoom602, kFilledTeaBag603, kTookRobotHead603, kConvincedFitz604,
+	kAsked601_82_0, kAsked601_82_1, kAsked601_82_12, kAsked601_82_20, kAsked601_82_22, kAsked601_82_30, kAsked601_82_31,
+	kAsked601_82_4, kAsked601_82_5, kAsked601_84_50, kAsked601_84_51, kAsked601_84_52, kAsked601_84_53, kAsked601_92_0,
+	kAsked601_92_1, kAsked601_92_3, kAsked601_92_4, kAsked601_92_5, kFlyIsDry601, kLoweredCage601, kSeenElevator601,
+	kSeenLeg601, kSeenLever601, kSeenLiz601, kSeenProfessorFly601, kSeenSwitch601, kSeenZelssiusPlace601, kTalkedToLiz601,
+	kTalkedToProfessorFly601, kTalkedToZelssius601, kUsedLeg601, kUsedLever601, kUsedSwitch601, kVisitedRoom601,
+	kWentToElevator601, kZelssiusAnswers601, kTookTeaBag602, kUsedBraceletWithProfessorFly602,
+	kUsedSteamGunWithImmaterialMan602, kVisitedRoom602, kFilledTeaBag603, kTookRobotHead603, kVisitedRoom603, kConvincedFitz604,
 	kTookSteamGun604, kUsedNoteWithHiddenElevator604, kUsedTeaBagWithDoor604, kVisitedRoom604, kTookPipe605, kVisitedRoom605,
 	kTookBigThing607, kTookNote607, kVisitedRoom608,
 	// Chapter 5. The number is the one of the room.
