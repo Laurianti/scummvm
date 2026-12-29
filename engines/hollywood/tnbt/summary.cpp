@@ -127,7 +127,10 @@ bool NextBigThingEngine::openSummary(uint chapter) {
 		if (!_pageArrows[i].load(archive, kArrowChunk + i, RoomGraphic::kWideAnimation))
 			return false;
 	}
-	drawRoom();
+	if (_closeup.w)
+		_screen.copyFrom(_closeup);
+	else
+		drawRoom();
 	turnToSepia();
 	_screen.transBlitFrom(frame);
 	_pageFrame.copyFrom(_screen);

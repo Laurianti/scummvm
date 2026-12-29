@@ -57,6 +57,8 @@ public:
 	void setOption(uint menu, uint option, bool visible, byte nextMenu, byte row, byte variant, byte answerRow = 0,
 		byte answerVariant = 0, bool once = true, bool silent = false, byte delay = 0, byte event = 0);
 	void showOption(uint menu, uint option) { _menus[menu][option].visible = true; }
+	void hideOption(uint menu, uint option) { _menus[menu][option].visible = false; }
+	bool isVisible(uint menu, uint option) const { return _menus[menu][option].visible; }
 	// Show some options, by chance, among the first ones of a menu.
 	template<class Random>
 	void showOptions(uint menu, uint count, uint among, Random &random) {
