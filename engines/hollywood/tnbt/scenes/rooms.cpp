@@ -52,9 +52,22 @@ static const struct {
 	{604, 0, {314, 0, 2272, 0}, {4}}, {607, 0, {0, 0, 1733, 0}, {4, 5}}
 };
 
+static const struct {
+	uint16 room;
+	RoomInfo::Turn turn;
+} roomTurns[] = {
+	{101, {1, 1, 3, 7}}, {101, {2, 2, 1, 5}}, {101, {3, 3, 3, 7}}, {101, {4, 4, 3, 7}}, {101, {5, 5, 3, 7}},
+	{101, {6, 6, 1, 5}}, {101, {1, 2, 7, 7}}, {101, {2, 1, 1, 1}}, {101, {2, 3, 5, 5}}, {101, {3, 4, 7, 7}},
+	{101, {4, 3, 3, 3}}, {101, {4, 5, 7, 7}}, {101, {5, 4, 3, 3}}, {101, {5, 6, 7, 7}}, {101, {6, 5, 5, 5}},
+	{201, {1, 1, 3, 7}}, {201, {2, 2, 1, 5}}, {201, {1, 2, 7, 7}}, {201, {2, 1, 1, 1}},
+	{603, {1, 1, 0, 0}}, {603, {1, 2, 4, 4}}, {603, {2, 1, 0, 0}}, {603, {2, 3, 4, 4}}, {603, {3, 2, 0, 0}},
+	{603, {3, 4, 4, 4}}
+};
+
 void RoomInfo::loadScene() {
 	hasPlayer = false;
 	covers.clear();
+	turns.clear();
 	for (const auto &one : rooms) {
 		if (one.room != id)
 			continue;
@@ -67,6 +80,11 @@ void RoomInfo::loadScene() {
 				covers.push_back(cover);
 		}
 	}
+	for (const auto &one : roomTurns) {
+		if (one.room == id)
+			turns.push_back(one.turn);
+	}
+	followsZones = id == 101 || id == 201 || id == 203;
 }
 
 bool RoomInfo::isCovered(byte cover, Common::Point position, byte zone) const {

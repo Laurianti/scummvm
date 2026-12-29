@@ -98,6 +98,11 @@ struct RoomInfo {
 		Common::HashMap<byte, byte> itemApproaches;
 	};
 
+	// Where the player faces when it goes from a zone to the next one, or inside a zone, to the right and to the left.
+	struct Turn {
+		byte from, to, right, left;
+	};
+
 	bool load(uint room);
 	// Whether something in front of the player hides it: some things only do it when the player is behind them.
 	bool isCovered(byte cover, Common::Point position, byte zone) const;
@@ -122,6 +127,9 @@ struct RoomInfo {
 	Common::Rect floor;
 	// The chunks with what hides the player.
 	Common::Array<byte> covers;
+	// In some rooms the player never goes straight to a point, it follows the zones.
+	bool followsZones = false;
+	Common::Array<Turn> turns;
 
 private:
 	void loadScene();

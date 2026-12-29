@@ -24,6 +24,7 @@
 #include "common/file.h"
 #include "hollywood/resource.h"
 #include "hollywood/tnbt/room.h"
+#include "hollywood/tnbt/scenes/scene.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -187,9 +188,11 @@ Common::Point RoomInfo::camera(Common::Point position) const {
 }
 
 uint RoomInfo::playerHeight(const RoomMap &map, Common::Point position) const {
+	// In front of the mansion the road goes up and then down.
+	const byte plane = id == kMansion ? position.x > 1900 : map.at(RoomMap::kHeight, position);
 	// Like the original, where a plane goes below zero the player has the full height.
-	const uint16 thousandths = (int)heights.getValOrDefault(map.at(RoomMap::kHeight, position)).at(position);
-	return MIN<uint>(thousandths, 1000);
+	const uint16 thousandths = (int)heights.getValOrDefault(plane).at(position);
+	return id == 304 || id == 309 ? thousandths : MIN<uint>(thousandths, 1000);
 }
 
 float RoomInfo::playerSlope(const RoomMap &map, Common::Point position) const {

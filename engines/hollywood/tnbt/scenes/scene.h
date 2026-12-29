@@ -28,7 +28,7 @@ namespace Hollywood {
 namespace NextBigThing {
 
 enum SceneId {
-	kParkingLot = 101, kMansion = 102
+	kParkingLot = 101, kMansion, kHall, kVestibule, kCoatCheck, kHallway, kOffice, kBeverleysOffice, kReadingRoom = 110
 };
 
 enum Character {

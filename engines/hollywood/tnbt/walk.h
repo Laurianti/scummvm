@@ -38,22 +38,17 @@ struct WalkWaypoint {
 	Common::Point position;
 	// The scene can fix the direction of a leg.
 	byte facing;
+	// There are twice as many steps when the height of the player changes by this much.
+	uint climb;
 
-	explicit WalkWaypoint(Common::Point p, byte direction = 0xff) : position(p), facing(direction) {}
-};
-
-// Where the player faces when it goes from a zone to the next one. Inside a zone this is for going right, and it faces
-// the other way when it goes left.
-struct WalkTurn {
-	byte from, to, facing;
+	WalkWaypoint(Common::Point p, byte direction, uint change) : position(p), facing(direction), climb(change) {}
 };
 
 // Chunk 3 of a room gives the points to cross from a zone to the next one, and the zones on the way to any other.
 class WalkMap {
 public:
 	bool load(ChunkArchive &archive, uint chunk);
-	void setTurns(const WalkTurn *turns, uint count) { _turns = turns; _turnCount = count; }
-	void findPath(const RoomMap &map, Common::Point start, byte startZone, Common::Point target,
+	void findPath(const RoomInfo &room, const RoomMap &map, Common::Point start, byte startZone, Common::Point target,
 			Common::Array<WalkWaypoint> &path) const;
 	// Move a target to the nearest floor, up or down.
 	static void projectToFloor(const RoomMap &map, const Common::Rect &limits, Common::Point &target);
@@ -64,12 +59,9 @@ private:
 	// The point to cross that is the nearest to the start, and also to the target when there is one.
 	Common::Point crossing(byte from, byte to, Common::Point start, const Common::Point *target = nullptr) const;
 	byte route(byte from, byte to, uint step) const;
-	byte turn(byte from, byte to, bool right) const;
 	bool isStraight(const RoomMap &map, Common::Point start, Common::Point target) const;
 
 	Common::Array<byte> _data;
-	const WalkTurn *_turns = nullptr;
-	uint _turnCount = 0;
 };
 
 class WalkPath {
@@ -102,7 +94,7 @@ private:
 	void appendTurn(Step &step, byte facing);
 	void appendLeg(Step &step, Common::Point target, const Common::Array<float> &strides);
 	// The length of each stride of a leg: they get shorter as the player goes away.
-	static Common::Array<float> findStrides(byte frame, float distance, float stride, int height, int targetHeight);
+	static Common::Array<float> findStrides(byte frame, float distance, float stride, int height, int targetHeight, uint climb);
 
 	Common::Point _position;
 	Common::Array<WalkWaypoint> _waypoints;

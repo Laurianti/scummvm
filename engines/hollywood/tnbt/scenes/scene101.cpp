@@ -28,11 +28,6 @@ enum { kGrassChunk = 4, kCarChunk, kDanChunk, kHeadlightChunk, kTakeChunk, kTick
 enum { kMansionSpot = 1, kDanSpot, kTrunkSpot, kHipFlaskSpot, kHoodSpot, kHeadlightSpot };
 
 void NextBigThingEngine::enterParkingLot() {
-	static const WalkTurn turns[] = {
-		{1, 1, 3}, {2, 2, 1}, {3, 3, 3}, {4, 4, 3}, {5, 5, 3}, {6, 6, 1},
-		{1, 2, 7}, {2, 1, 1}, {2, 3, 5}, {3, 4, 7}, {4, 3, 3}, {4, 5, 7}, {5, 4, 3}, {5, 6, 7}, {6, 5, 5}
-	};
-	_walkMap.setTurns(turns, ARRAYSIZE(turns));
 	updateParkingLot();
 	if (_state.flags[kChapter1Phase]) {
 		setDan(kDanAway);

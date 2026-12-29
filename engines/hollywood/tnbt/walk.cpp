@@ -29,8 +29,6 @@ namespace Hollywood {
 namespace NextBigThing {
 
 bool WalkMap::load(ChunkArchive &archive, uint chunk) {
-	_turns = nullptr;
-	_turnCount = 0;
 	return archive.readVariableChunk(chunk, _data) && _data.size() == kZoneCount * kZoneCount * (kPointCount * 8 + kRouteLength);
 }
 
@@ -56,10 +54,10 @@ byte WalkMap::route(byte from, byte to, uint step) const {
 	return _data[kZoneCount * kZoneCount * kPointCount * 8 + (from * kZoneCount + to) * kRouteLength + step];
 }
 
-byte WalkMap::turn(byte from, byte to, bool right) const {
-	for (uint i = 0; i < _turnCount; ++i) {
-		if (_turns[i].from == from && _turns[i].to == to)
-			return from != to || right ? _turns[i].facing : (_turns[i].facing + 4) % 8;
+static byte turn(const RoomInfo &room, byte from, byte to, bool right) {
+	for (const RoomInfo::Turn &one : room.turns) {
+		if (one.from == from && one.to == to)
+			return right ? one.right : one.left;
 	}
 	return 0xff;
 }
@@ -100,7 +98,16 @@ bool WalkMap::isStraight(const RoomMap &map, Common::Point start, Common::Point 
 	return true;
 }
 
-void WalkMap::findPath(const RoomMap &map, Common::Point start, byte startZone, Common::Point target,
+static uint climb(const RoomInfo &room, byte zone, bool last) {
+	// The stairs of the pier.
+	if (room.id == 203 && zone == 4)
+		return last ? 500 : 300;
+	if (room.id == 203 && zone == 5)
+		return last ? 250 : 150;
+	return 850;
+}
+
+void WalkMap::findPath(const RoomInfo &room, const RoomMap &map, Common::Point start, byte startZone, Common::Point target,
 		Common::Array<WalkWaypoint> &path) const {
 	path.clear();
 	const byte first = map.firstZone(start) ? map.firstZone(start) : startZone;
@@ -108,8 +115,7 @@ void WalkMap::findPath(const RoomMap &map, Common::Point start, byte startZone, 
 	byte zone = first;
 	Common::Point position = start;
 	for (uint step = 0; zone != last && step < kRouteLength; ++step) {
-		// The scenes that choose the directions follow their zones.
-		if (!_turnCount && isStraight(map, position, target))
+		if (!room.followsZones && isStraight(map, position, target))
 			break;
 		const byte next = route(first, last, step);
 		if (!next || next >= kZoneCount)
@@ -122,11 +128,11 @@ void WalkMap::findPath(const RoomMap &map, Common::Point start, byte startZone, 
 			if (point.sqrDist(crossing(next, following, point)) > nearest.sqrDist(crossing(next, following, nearest)))
 				point = nearest;
 		}
-		path.push_back(WalkWaypoint(point, turn(zone, next, false)));
+		path.push_back(WalkWaypoint(point, turn(room, zone, next, false), climb(room, zone, false)));
 		position = point;
 		zone = next;
 	}
-	path.push_back(WalkWaypoint(target, turn(zone, zone, position.x < target.x)));
+	path.push_back(WalkWaypoint(target, turn(room, zone, zone, position.x < target.x), climb(room, zone, true)));
 }
 
 void WalkMap::projectToFloor(const RoomMap &map, const Common::Rect &limits, Common::Point &target) {
@@ -168,11 +174,11 @@ void WalkPath::appendTurn(Step &step, byte facing) {
 	}
 }
 
-Common::Array<float> WalkPath::findStrides(byte frame, float distance, float stride, int height, int targetHeight) {
+Common::Array<float> WalkPath::findStrides(byte frame, float distance, float stride, int height, int targetHeight, uint climb) {
 	const int difference = ABS(targetHeight - height);
 	// Like the original, only half of the height at the target counts.
 	const float length = stride * (height + targetHeight / 2.0f) / 1000;
-	int count = ceilf(distance / length * (difference / 850.0f + 1) - 0.5f);
+	int count = ceilf(distance / length * ((float)difference / climb + 1) - 0.5f);
 	// The player can only stop on one foot or on the other: frames 3 and 9.
 	for (int i = 1; i < count; ++i)
 		frame = nextFrame(frame);
@@ -276,7 +282,7 @@ void WalkPath::start(const RoomInfo &room, const RoomMap &map, const byte *strid
 		step.frame = nextFrame(step.frame);
 		const float distance = step.facing % 4 ? ABS(target.x - step.position.x) : ABS(target.y - step.position.y);
 		appendLeg(step, target, findStrides(step.frame, distance, strides[step.facing], room.playerHeight(map, step.position),
-			room.playerHeight(map, target)));
+			room.playerHeight(map, target), _waypoints[i].climb));
 		if (!last)
 			continue;
 		if (arrivalFacing != 0xff)

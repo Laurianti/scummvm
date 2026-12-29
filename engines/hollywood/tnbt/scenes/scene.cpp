@@ -110,7 +110,7 @@ void NextBigThingEngine::updatePlace() {
 void NextBigThingEngine::startWalk(Common::Point target, byte facing, bool stop) {
 	// How long the steps of each player are, clockwise from north.
 	static const byte strides[][8] = {{11, 28, 48, 28, 11, 28, 48, 28}, {8, 19, 33, 19, 8, 19, 33, 19}};
-	_walkMap.findPath(_map, _state.position, _zone, target, _walk.waypoints());
+	_walkMap.findPath(_room, _map, _state.position, _zone, target, _walk.waypoints());
 	_walk.start(_room, _map, strides[_character], _state.facing, facing, stop);
 }
 
