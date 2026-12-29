@@ -77,8 +77,10 @@ bool NextBigThingEngine::loadInterface() {
 Common::U32String NextBigThingEngine::hotspotName(byte spot) const {
 	if (spot >= kHelpButton)
 		return _texts.get(0, kButtonNames, spot - kHelpButton);
-	if (_summary)
-		return spot == kPageEdge ? Common::U32String() : _texts.get(0, kHotspotNames, spot);
+	if (_summary) {
+		const Goal *goal = goalAt(spot);
+		return goal ? _texts.get(0, kHotspotNames, goal->number) : Common::U32String();
+	}
 	if (_inventory)
 		return _texts.get(chapter() * 100, kHotspotNames, spot);
 	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
@@ -110,8 +112,6 @@ bool NextBigThingEngine::isButtonEnabled(byte button) const {
 		return _state.difficulty < kMedium && chapter() == 1;
 	case kHotspotsButton:
 		return _state.difficulty < kHard;
-	case kSummaryButton:
-		return chapter() == 1;
 	default:
 		return true;
 	}
@@ -201,13 +201,7 @@ void NextBigThingEngine::advanceInterface(uint elapsed) {
 	const uint kStep = 40;
 	for (_interfaceTime += elapsed; _interfaceTime >= kStep; _interfaceTime -= kStep) {
 		advanceToolbar();
-		// The border of the goal under the mouse shines too.
-		for (Goal &goal : _goals) {
-			if (goal.number == _spot)
-				goal.frame = MIN<uint>(goal.frame + 1, goal.border.frameCount() - 1);
-			else if (goal.frame)
-				--goal.frame;
-		}
+		advancePage();
 	}
 }
 
@@ -324,7 +318,7 @@ void NextBigThingEngine::updatePointer() {
 	CursorMan.showMouse(enabled);
 	if (!enabled)
 		return;
-	const byte spot = _busy ? 0 : _summary ? goalAt(_mouse) : _inventory ? inventoryAt(_mouse) : hotspotAt(_mouse);
+	const byte spot = _busy ? 0 : _summary ? pageSpotAt(_mouse) : _inventory ? inventoryAt(_mouse) : hotspotAt(_mouse);
 	if (!_busy && spot != _spot) {
 		const Verb verb = defaultVerb(spot);
 		const bool silent = _held || _inventory || spot >= kHelpButton || (_summary && spot != kPageEdge);
@@ -486,8 +480,8 @@ void NextBigThingEngine::draw() {
 		drawInventory();
 	else
 		drawRoom();
-	for (const Goal &goal : _goals)
-		goal.border.draw(_screen, goal.position, goal.frame);
+	if (_pageFrame.w)
+		drawPage();
 	drawToolbar();
 	if (!_choices.empty())
 		_choices.draw(_screen, _lineFont, _mouse, speakerColor(playerSpeaker()), _screen.format.RGBToColor(255, 160, 0));

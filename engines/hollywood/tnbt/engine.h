@@ -67,8 +67,8 @@ private:
 	enum { kCursorSize = 96, kCursorColumns = 16 };
 	enum { kPlayerSize = 1080, kPlayerFrames = 123, kFadeSteps = 10 };
 	enum { kHotspotNames = 99, kButtonNames = 94 };
-	// What is around the page of the goals has a number like theirs.
-	enum { kGoalCount = 5, kPageEdge = 13 };
+	// Each chapter has a page for its goals. What is around them has a number like theirs.
+	enum { kGoalCount = 35, kPageWidth = 1586, kPreviousPage = 11, kNextPage, kPageEdge };
 	// The noises and the music go on from a room to another one, on channels of their own.
 	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8, kOwnEffectCount = 4 };
 	enum { kNightNoise, kPartyNoise };
@@ -127,7 +127,7 @@ private:
 	};
 	// The picture of a goal has a border, that shines under the mouse.
 	struct Goal {
-		byte number = 0, frame = 0;
+		byte number = 0, spot = 0, frame = 0;
 		bool done = false;
 		Common::Point position;
 		RoomGraphic border;
@@ -234,12 +234,20 @@ private:
 	void toggleMenuInventory() override { pressButton(kInventoryButton); }
 	void drawInventory();
 	void turnToSepia();
-	bool loadSummary();
-	void showGoal(uint goal, uint32 id);
+	bool openSummary(uint chapter);
+	bool loadGoalPage(uint chapter);
+	// While a page comes the last one goes away.
+	void framePage(int offset);
+	bool canTurnPage(bool next) const;
+	void turnPage(bool next);
+	void showGoal(uint number, uint32 id);
 	void showSummary();
 	void closeSummary();
 	void clickSummary(bool right);
-	byte goalAt(Common::Point position) const;
+	const Goal *goalAt(byte spot) const;
+	byte pageSpotAt(Common::Point position) const;
+	void advancePage();
+	void drawPage();
 	bool openHelpMovie(const char *name);
 	void showHelpFrame(uint frame);
 	void advanceHelp(uint elapsed);
@@ -267,6 +275,7 @@ private:
 	uint32 speakerColor(byte speaker) const;
 
 	uint chapter() const { return _state.room / 100; }
+	static Common::Path itemArchive(uint chapter) { return Common::Path(Common::String::format("RESOURCE.%c00", 'A' + chapter - 1)); }
 	Common::Path soundBank() const { return Common::Path(Common::String::format("RESOURCE.S%02u", chapter())); }
 	void playInterfaceSound(uint sample);
 	void playNoise(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0);
@@ -441,6 +450,8 @@ private:
 	SoundChannel _footstep, _interface;
 	ChunkArchive _archive, _sprites;
 	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture, _toolbarLayer;
+	// The page of the goals, the last one, and the room in sepia with the frame around them.
+	Graphics::ManagedSurface _page, _lastPage, _pageFrame;
 	Common::SharedPtr<Video::BinkDecoder> _helpMovie;
 	Video::VideoDecoder *_movie = nullptr;
 	Font _font, _lineFont;
@@ -448,7 +459,7 @@ private:
 	DialogueChoices _choices;
 	TextStore _texts;
 	RoomInfo _room;
-	RoomMap _map, _page;
+	RoomMap _map, _pageMap;
 	WalkMap _walkMap;
 	WalkPath _walk, _ghostWalk;
 	Figure _ghost = {};
@@ -460,7 +471,7 @@ private:
 	Common::Array<byte> _descriptors;
 	Common::HashMap<uint, RoomGraphic> _frames;
 	Common::HashMap<uint, RoomGraphic> _graphics;
-	RoomGraphic _itemIcons, _toolbar[kButtonCount];
+	RoomGraphic _itemIcons, _toolbar[kButtonCount], _pageArrows[2];
 	Common::Array<Goal> _goals;
 	State _state;
 	RunawayStrings _strings;
@@ -472,7 +483,7 @@ private:
 	Verb _verb = kLook;
 	int _cursor = -1, _animation = -1, _companion = -1;
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
-	uint _chapter = 0, _partyPiece = 0, _interfaceTime = 0;
+	uint _chapter = 0, _partyPiece = 0, _interfaceTime = 0, _goalPage = 0, _arrowFrame = 0;
 	ToolbarState _toolbarState = kToolbarHidden;
 	byte _toolbarFrames[kButtonCount] = {}, _toolbarAlpha = 0;
 	byte _speaker = 0, _lastStep = 0;
@@ -489,7 +500,7 @@ private:
 	uint _growlNumber = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
 	byte _event = 0;
-	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false, _choosing = false;
+	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false, _choosing = false, _turning = false;
 	bool _toolbarCalled = false, _toolbarEntered = false;
 	// The music of the place does not start now.
 	bool _quiet = false;

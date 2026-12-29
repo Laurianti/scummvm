@@ -49,7 +49,7 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 	_chapter = chapter;
 	stopSounds();
 	ChunkArchive archive;
-	const Common::Path name(Common::String::format("RESOURCE.%c00", 'A' + chapter - 1));
+	const Common::Path name = itemArchive(chapter);
 	return _audio.loadVoices(chapter) && (!Common::File::exists(name) || (openArchive(archive, name) &&
 		loadPicture(archive, kCursorChunk, _itemCursors) && _itemIcons.load(archive, kIconChunk, RoomGraphic::kWideAnimation)));
 }

@@ -24,13 +24,39 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-// In the archive of the interface: the frame around the page, what is transparent in it, and two sizes of borders
-// for the pictures of the goals, twice.
-enum { kMaskChunk = 47, kFrameChunk, kBorderChunk = 51 };
-// In the archive of the items of the chapter: the page, then the picture of each goal, before and after. The last one
-// tells where they are.
-enum { kPageChunk = 6, kGoalChunk, kLinkChunk = 12, kPageMapChunk };
-enum { kGoalLines = 90 };
+// In the archive of the interface: what is transparent in the frame around the page, the frame, the arrows that turn the page, and
+// two sizes of borders for the pictures of the goals, twice.
+enum { kMaskChunk = 47, kFrameChunk, kArrowChunk, kBorderChunk = 51 };
+// In the archive of the items of each chapter: the page, the picture of each goal, before and after, the links between them, and
+// where they are.
+enum { kPageChunk = 6, kGoalChunk };
+enum { kGoalLines = 90, kPageCount = 6, kPageGoals = 7 };
+
+// The goals have a number for the whole game. A link is there when the player has reached all its goals.
+static const struct GoalPage {
+	struct Place {
+		byte goal;
+		bool small;
+		int16 x, y;
+	} places[kPageGoals];
+	byte links[kPageGoals][4];
+} goalPages[kPageCount] = {
+	{{{1, false, 534, 310}, {2, true, 199, 169}, {3, true, 199, 401}, {4, true, 199, 632}, {5, false, 1095, 441}},
+		{{2, 3}, {3, 4}, {4, 1}, {1, 5}, {5, 6}}},
+	{{{6, false, 228, 179}, {7, true, 813, 150}, {8, true, 813, 380}, {9, true, 479, 659}, {10, true, 813, 659},
+		{11, true, 1147, 659}, {12, false, 1178, 179}},
+		{{5, 6}, {6, 8}, {7, 8}, {8, 9, 10, 11}, {7, 12}, {12, 22}}},
+	{{{18, false, 1051, 470}, {19, false, 389, 470}, {20, true, 731, 170}, {21, true, 1091, 170}, {22, true, 384, 170}},
+		{{12, 22}, {22, 20}, {20, 21}, {21, 19}, {19, 18}, {18, 16}}},
+	{{{13, false, 629, 192}, {14, false, 1178, 336}, {15, true, 270, 169}, {16, true, 199, 433}, {17, true, 534, 659}},
+		{{18, 16}, {15, 16}, {16, 17}, {13, 15}, {13, 14}, {14, 17}, {14, 31}}},
+	{{{23, false, 1129, 434}, {24, true, 764, 407}, {25, true, 764, 639}, {26, true, 764, 169}, {27, true, 445, 169},
+		{31, true, 230, 407}},
+		{{14, 31}, {31, 27}, {27, 26}, {31, 25}, {26, 24}, {24, 25, 23}, {23, 33}}},
+	{{{28, false, 594, 161}, {29, true, 512, 560}, {30, true, 899, 560}, {32, true, 217, 416}, {33, true, 217, 157},
+		{34, true, 1329, 214}, {35, false, 1217, 469}},
+		{{23, 33}, {33, 32}, {32, 29, 30}, {29, 30, 28}, {28, 34}, {34, 35}}}
+};
 
 void NextBigThingEngine::turnToSepia() {
 	for (int y = 0; y < kHeight; ++y) {
@@ -44,79 +70,150 @@ void NextBigThingEngine::turnToSepia() {
 	}
 }
 
-bool NextBigThingEngine::loadSummary() {
-	static const struct {
-		int16 x, y;
-		bool small;
-	} borders[kGoalCount] = {{534, 310, false}, {199, 169, true}, {199, 401, true}, {199, 632, true}, {1095, 441, false}};
-	static const byte links[kGoalCount][2] = {{1, 2}, {2, 3}, {3, 0}, {0, 4}, {4, 4}};
+bool NextBigThingEngine::loadGoalPage(uint chapter) {
 	ChunkArchive interface, items;
-	Graphics::ManagedSurface frame;
-	Common::Array<byte> mask;
-	const uint kMaskHeader = 18;
-	const Common::Path name(Common::String::format("RESOURCE.%c00", 'A' + chapter() - 1));
-	if (!openArchive(interface, "RESOURCE.IFZ") || !openArchive(items, name) || !loadPicture(items, kPageChunk, _closeup) ||
-			!loadPicture(interface, kFrameChunk, frame) || !_page.load(items, kPageMapChunk, kWidth, kHeight) ||
-			!interface.readChunkRange(kMaskChunk, kMaskHeader, kWidth * kHeight, mask))
+	if (!openArchive(interface, "RESOURCE.IFZ") || !openArchive(items, itemArchive(chapter)) || !loadPicture(items, kPageChunk, _page))
 		return false;
-	byte goals[kGoalCount] = {};
+	// Each goal is unknown, to do or done.
+	byte goals[kGoalCount + 1] = {};
 	chapter1Goals(goals);
-	// The pictures of two goals that have been reached are linked.
-	for (uint i = 0; i < kGoalCount - 1; ++i) {
-		RoomGraphic link;
-		if (goals[links[i][0]] == 2 && goals[links[i][1]] == 2 && link.load(items, kLinkChunk, RoomGraphic::kWideAnimation))
-			link.draw(_closeup, Common::Point(), i);
+	const GoalPage &page = goalPages[chapter - 1];
+	uint count = 0;
+	while (count < kPageGoals && page.places[count].goal)
+		++count;
+	RoomGraphic links;
+	if (!links.load(items, kGoalChunk + count, RoomGraphic::kWideAnimation) ||
+			!_pageMap.load(items, kGoalChunk + count + 1, kWidth, kHeight))
+		return false;
+	for (uint i = 0; i < kPageGoals && page.links[i][0]; ++i) {
+		bool done = true;
+		for (byte goal : page.links[i])
+			done &= !goal || goals[goal] == 2;
+		if (done)
+			links.draw(_page, Common::Point(), i);
 	}
 	_goals.clear();
-	for (uint i = 0; i < kGoalCount; ++i) {
+	for (uint i = 0; i < count; ++i) {
+		const GoalPage::Place &place = page.places[i];
 		RoomGraphic picture;
-		if (!goals[i])
+		if (!goals[place.goal])
 			continue;
 		_goals.push_back(Goal());
 		Goal &goal = _goals.back();
-		goal.number = i + 1;
-		goal.done = goals[i] == 2;
-		goal.position = Common::Point(borders[i].x, borders[i].y);
+		goal.number = place.goal;
+		goal.spot = i + 1;
+		goal.done = goals[place.goal] == 2;
+		goal.position = Common::Point(place.x, place.y);
 		if (!picture.load(items, kGoalChunk + i, RoomGraphic::kWideAnimation) ||
-				!goal.border.load(interface, kBorderChunk + goal.done * 2 + borders[i].small, RoomGraphic::kWideAnimation))
+				!goal.border.load(interface, kBorderChunk + goal.done * 2 + place.small, RoomGraphic::kWideAnimation))
 			return false;
-		picture.draw(_closeup, Common::Point(), goal.done);
+		picture.draw(_page, Common::Point(), goal.done);
 	}
-
-	// The page is seen through the frame, over the room in sepia. The mask starts from the bottom.
-	drawRoom();
-	turnToSepia();
-	_screen.transBlitFrom(frame);
-	for (int y = 0; y < kHeight; ++y) {
-		const byte *alpha = &mask[(kHeight - 1 - y) * kWidth];
-		const uint32 *over = (const uint32 *)_screen.getBasePtr(0, y);
-		uint32 *pixel = (uint32 *)_closeup.getBasePtr(0, y);
-		for (int x = 0; x < kWidth; ++x, ++over, ++pixel, ++alpha) {
-			byte r, g, b, r2, g2, b2;
-			_screen.format.colorToRGB(*over, r, g, b);
-			_screen.format.colorToRGB(*pixel, r2, g2, b2);
-			*pixel = _screen.format.RGBToColor((r * *alpha + r2 * (255 - *alpha)) / 255, (g * *alpha + g2 * (255 - *alpha)) / 255,
-				(b * *alpha + b2 * (255 - *alpha)) / 255);
-		}
-	}
+	_goalPage = chapter;
 	return true;
 }
 
-void NextBigThingEngine::showGoal(uint goal, uint32 id) {
-	if (!running())
+bool NextBigThingEngine::openSummary(uint chapter) {
+	// The page is seen through a frame, over the room in sepia. The mask starts from the bottom.
+	ChunkArchive archive;
+	Graphics::ManagedSurface frame;
+	Common::Array<byte> mask;
+	const uint kMaskHeader = 18;
+	if (!openArchive(archive, "RESOURCE.IFZ") || !loadPicture(archive, kFrameChunk, frame) ||
+			!archive.readChunkRange(kMaskChunk, kMaskHeader, kWidth * kHeight, mask))
+		return false;
+	for (uint i = 0; i < ARRAYSIZE(_pageArrows); ++i) {
+		if (!_pageArrows[i].load(archive, kArrowChunk + i, RoomGraphic::kWideAnimation))
+			return false;
+	}
+	drawRoom();
+	turnToSepia();
+	_screen.transBlitFrom(frame);
+	_pageFrame.copyFrom(_screen);
+	for (int y = 0; y < kHeight; ++y) {
+		const byte *alpha = &mask[(kHeight - 1 - y) * kWidth];
+		uint32 *pixel = (uint32 *)_pageFrame.getBasePtr(0, y);
+		for (int x = 0; x < kWidth; ++x, ++pixel, ++alpha) {
+			byte r, g, b;
+			_pageFrame.format.colorToRGB(*pixel, r, g, b);
+			*pixel = _pageFrame.format.ARGBToColor(*alpha, r, g, b);
+		}
+	}
+	if (!loadGoalPage(chapter))
+		return false;
+	framePage(0);
+	return true;
+}
+
+void NextBigThingEngine::framePage(int offset) {
+	_closeup.copyFrom(_page);
+	if (offset) {
+		// The last page goes away on the other side.
+		const Common::Rect area((kWidth - kPageWidth) / 2, 0, (kWidth + kPageWidth) / 2, kHeight);
+		_closeup.simpleBlitFrom(_page, area, Common::Point(area.left + offset, 0));
+		for (const Goal &goal : _goals)
+			goal.border.draw(_closeup, goal.position + Common::Point(offset, 0), 0);
+		_closeup.simpleBlitFrom(_lastPage, area, Common::Point(area.left + offset + (offset > 0 ? -kPageWidth : kPageWidth), 0));
+	}
+	_closeup.transBlitFrom(_pageFrame);
+}
+
+bool NextBigThingEngine::canTurnPage(bool next) const {
+	return next ? _goalPage < kPageCount : _goalPage > 1;
+}
+
+void NextBigThingEngine::turnPage(bool next) {
+	// It goes faster and faster, and then it slows down.
+	static const byte steps[] = {45, 74, 100, 164, 164, 164, 164, 164, 164, 164, 100, 74, 45};
+	const uint kStepTime = 40;
+	if (!canTurnPage(next))
 		return;
-	if (!loadSummary()) {
+	_lastPage.copyFrom(_page);
+	for (const Goal &goal : _goals)
+		goal.border.draw(_lastPage, goal.position, 0);
+	if (!loadGoalPage(next ? _goalPage + 1 : _goalPage - 1)) {
 		fail("Cannot load the summary");
 		return;
 	}
-	_spot = goal;
+	_busy = _pointing = _turning = true;
+	int left = kPageWidth;
+	const uint32 start = gameTime();
+	for (uint i = 0; running() && left;) {
+		for (; left && i < (gameTime() - start) / kStepTime; ++i)
+			left -= steps[i];
+		framePage(next ? left : -left);
+		tick();
+		poll(false);
+	}
+	_busy = _pointing = _turning = false;
+	_lastPage.free();
+}
+
+void NextBigThingEngine::showGoal(uint number, uint32 id) {
+	if (!running())
+		return;
+	uint chapter = 1;
+	for (uint i = 0; i < kPageCount; ++i) {
+		for (const GoalPage::Place &place : goalPages[i].places) {
+			if (place.goal == number)
+				chapter = i + 1;
+		}
+	}
+	if (!openSummary(chapter)) {
+		fail("Cannot load the summary");
+		return;
+	}
+	for (const Goal &goal : _goals) {
+		if (goal.number == number)
+			_spot = goal.spot;
+	}
 	playInterfaceSound(1);
 	speak(id);
 	closeSummary();
 }
 
 void NextBigThingEngine::showSummary() {
-	if (loadSummary())
+	if (openSummary(chapter()))
 		_summary = true;
 	else
 		fail("Cannot load the summary");
@@ -127,31 +224,54 @@ void NextBigThingEngine::closeSummary() {
 	_spot = 0;
 	_goals.clear();
 	_closeup.free();
+	_page.free();
+	_pageFrame.free();
 }
 
 void NextBigThingEngine::clickSummary(bool right) {
 	if (right || _spot == kPageEdge) {
 		closeSummary();
-		return;
-	}
-	for (const Goal &goal : _goals) {
-		if (goal.number == _spot && goal.done) {
+	} else if (_spot == kPreviousPage || _spot == kNextPage) {
+		turnPage(_spot == kNextPage);
+	} else if (const Goal *goal = goalAt(_spot)) {
+		if (goal->done) {
 			// The narrator tells how the player did it.
 			_busy = true;
-			speak(TextStore::textId(0, kGoalLines, goal.number));
+			speak(TextStore::textId(0, kGoalLines, goal->number));
 			_busy = false;
-			break;
 		}
 	}
 }
 
-byte NextBigThingEngine::goalAt(Common::Point position) const {
-	const byte spot = _page.at(RoomMap::kHotspot, position);
+const NextBigThingEngine::Goal *NextBigThingEngine::goalAt(byte spot) const {
 	for (const Goal &goal : _goals) {
-		if (goal.number == spot)
-			return spot;
+		if (goal.spot == spot)
+			return &goal;
 	}
-	return spot == kPageEdge ? spot : 0;
+	return nullptr;
+}
+
+byte NextBigThingEngine::pageSpotAt(Common::Point position) const {
+	const byte spot = _pageMap.at(RoomMap::kHotspot, position);
+	return spot == kPageEdge || spot == kPreviousPage || spot == kNextPage || goalAt(spot) ? spot : 0;
+}
+
+void NextBigThingEngine::advancePage() {
+	// What is under the mouse shines little by little: the border of a goal, or an arrow.
+	const uint kBrightest = 7;
+	for (Goal &goal : _goals)
+		goal.frame = goal.spot == _spot ? MIN<uint>(goal.frame + 1, kBrightest) : 0;
+	_arrowFrame = _spot == kPreviousPage || _spot == kNextPage ? MIN<uint>(_arrowFrame + 1, kBrightest) : 0;
+}
+
+void NextBigThingEngine::drawPage() {
+	const uint kDisabled = 8;
+	if (!_turning) {
+		for (const Goal &goal : _goals)
+			goal.border.draw(_screen, goal.position, goal.frame);
+	}
+	for (uint i = 0; i < ARRAYSIZE(_pageArrows); ++i)
+		_pageArrows[i].draw(_screen, Common::Point(), !canTurnPage(i) ? kDisabled : _spot == kPreviousPage + i ? _arrowFrame : 0);
 }
 
 } // End of namespace NextBigThing

@@ -151,15 +151,15 @@ void NextBigThingEngine::playPartyMusic(float volume, float side) {
 void NextBigThingEngine::chapter1Goals(byte *goals) const {
 	// Each goal is unknown, to do or done.
 	const byte *flags = _state.flags;
-	goals[0] = flags[kVisitedOffice] ? 2 : 1;
+	goals[1] = flags[kVisitedOffice] ? 2 : 1;
 	if (flags[kQuarrelled])
-		goals[1] = flags[kChapter1Phase] ? 2 : 1;
+		goals[2] = flags[kChapter1Phase] ? 2 : 1;
 	if (flags[kTakenKit])
-		goals[2] = flags[kTakenJacket] ? 2 : 1;
+		goals[3] = flags[kTakenJacket] ? 2 : 1;
 	if (flags[kTalkedToRobot])
-		goals[3] = flags[kChapter1Phase] == 2 ? 2 : 1;
+		goals[4] = flags[kChapter1Phase] == 2 ? 2 : 1;
 	if (flags[kVisitedOffice])
-		goals[4] = flags[kReadNotebook] ? 2 : 1;
+		goals[5] = flags[kReadNotebook] ? 2 : 1;
 }
 
 void NextBigThingEngine::chapter1Hint() {
