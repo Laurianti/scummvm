@@ -64,11 +64,37 @@ byte WalkMap::turn(byte from, byte to, bool right) const {
 	return 0xff;
 }
 
+static bool isNearFloor(const RoomMap &map, Common::Point point) {
+	for (int y = -1; y <= 1; ++y) {
+		for (int x = -1; x <= 1; ++x) {
+			if (map.firstZone(point + Common::Point(x, y)))
+				return true;
+		}
+	}
+	return false;
+}
+
 bool WalkMap::isStraight(const RoomMap &map, Common::Point start, Common::Point target) const {
-	const int count = MAX(ABS(target.x - start.x), ABS(target.y - start.y));
+	// The original looks at each column, and at each row only when the way goes down more than to the right.
+	const int kLongest = 1997;
+	const int dx = target.x - start.x, dy = target.y - start.y;
+	const float slope = dx ? (float)dy / dx : 0;
+	const float offset = dx ? (float)(start.y * target.x - target.y * start.x) / dx : 0;
+	const bool rows = !dx || slope > 1;
+	const int count = rows ? ABS(dy) : ABS(dx);
+	if (count > kLongest)
+		return false;
 	for (int i = 0; i < count; ++i) {
-		const Common::Point point(start.x + (target.x - start.x) * i / count, start.y + (target.y - start.y) * i / count);
-		if (!map.firstZone(point))
+		Common::Point point = start;
+		if (rows) {
+			point.y += dy > 0 ? i : -i;
+			if (dx)
+				point.x = (int)((point.y - offset) / slope);
+		} else {
+			point.x = MIN(start.x, target.x) + i;
+			point.y = (int)(point.x * slope + offset);
+		}
+		if (!isNearFloor(map, point))
 			return false;
 	}
 	return true;
