@@ -47,6 +47,7 @@ public:
 
 private:
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80 };
+	enum { kCursorSize = 96, kCursorColumns = 16 };
 	enum { kPlayerSize = 1080, kPlayerFrames = 123 };
 	enum { kHotspotNames = 99, kButtonNames = 94 };
 	enum { kGoalCount = 5 };
@@ -138,8 +139,11 @@ private:
 	Verb defaultVerb(byte spot) const;
 	Verb nextVerb(byte spot, Verb verb) const;
 	int cursorTile() const;
+	int hotspotTile(byte spot, Verb verb, uint frame) const;
+	static Common::Rect cursorRect(int tile, int columns = kCursorColumns);
 	void setCursorTile(int tile);
 	void updatePointer();
+	void showHotspots();
 	void click(bool right);
 	int choose();
 	void draw();
@@ -222,7 +226,8 @@ private:
 	uint _npcFrame = 0, _actorTime = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0;
 	byte _event = 0;
-	bool _busy = false, _inventory = false, _toolbarOpen = false, _refusing = false, _speaking = false, _animationTalks = false, _inConversation = false;
+	bool _busy = false, _inventory = false, _toolbarOpen = false, _refusing = false, _pointing = false;
+	bool _playerHidden = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };
 
 } // End of namespace NextBigThing

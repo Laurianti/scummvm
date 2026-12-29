@@ -32,8 +32,7 @@ namespace NextBigThing {
 
 // The largest of the five sheets of cursors, that the original uses on a screen as large as this one.
 static const uint kCursorChunk = 4;
-static const int kCursorSize = 96;
-static const int kCursorColumns = 16, kItemCursorColumns = 15;
+static const int kItemCursorColumns = 15;
 static const int kRefusingTile = 47, kFirstItemTile = 256;
 
 static const uint kBagChunk = 17, kToolbarChunk = 42;
@@ -151,31 +150,45 @@ Verb NextBigThingEngine::nextVerb(byte spot, Verb verb) const {
 	return pair && pair <= ARRAYSIZE(verbs) ? verbs[pair - 1][verb == verbs[pair - 1][0]] : verb;
 }
 
-int NextBigThingEngine::cursorTile() const {
-	const uint frame = (_time - _cursorStart) / kFrameTime;
-	const uint cross = frame % 14, icon = frame % 21, highlight = frame % 12;
-	const uint pulse = cross < 8 ? cross : 14 - cross;
-	const uint slowPulse = icon < 8 ? icon : icon < 15 ? 7 : 21 - icon;
-	if (_refusing)
-		return kRefusingTile;
-	if (_held)
-		return kFirstItemTile + itemInfo(_held).picture * kItemCursorColumns +
-			(_spot ? 8 + (highlight < 7 ? highlight : 12 - highlight) : pulse);
-	if (!_spot || _spot >= kHelpButton)
-		return pulse;
-	const bool exit = !_inventory && _verb == kGo;
-	if (!exit)
-		return (_verb == kLook ? 8 : _verb == kUse ? (!_inventory && _room.hotspots[_spot].arrow ? 24 : 16) : 32) + slowPulse;
+static uint pulse(uint frame) {
+	return frame % 14 < 8 ? frame % 14 : 14 - frame % 14;
+}
+
+static int arrowTile(byte arrow, byte direction, uint frame) {
 	// Through a door or up the stairs an arrow opens, then goes on moving.
 	static const byte arrows[][16] = {
 		{4, 6, 7, 16, 17, 18, 19, 20, 21, 22, 23, 22, 21, 20, 19, 18},
 		{4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 14, 13, 12, 11, 10}
 	};
-	const RoomInfo::Hotspot &hotspot = _room.hotspots[_spot];
-	const uint first = 48 + hotspot.arrowDirection * 24;
-	if (!hotspot.arrow || hotspot.arrow > ARRAYSIZE(arrows))
-		return first + pulse;
-	return first + arrows[hotspot.arrow - 1][frame < 16 ? frame : 6 + (frame - 6) % 10];
+	const uint first = 48 + direction * 24;
+	if (!arrow || arrow > ARRAYSIZE(arrows))
+		return first + pulse(frame);
+	return first + arrows[arrow - 1][frame < 16 ? frame : 6 + (frame - 6) % 10];
+}
+
+int NextBigThingEngine::cursorTile() const {
+	const uint frame = (_time - _cursorStart) / kFrameTime, highlight = frame % 12;
+	if (_refusing)
+		return kRefusingTile;
+	if (_pointing)
+		return pulse(frame);
+	if (_held)
+		return kFirstItemTile + itemInfo(_held).picture * kItemCursorColumns +
+			(_spot ? 8 + (highlight < 7 ? highlight : 12 - highlight) : pulse(frame));
+	return _spot && _spot < kHelpButton ? hotspotTile(_spot, _verb, frame) : pulse(frame);
+}
+
+int NextBigThingEngine::hotspotTile(byte spot, Verb verb, uint frame) const {
+	const uint icon = frame % 21, slowPulse = icon < 8 ? icon : icon < 15 ? 7 : 21 - icon;
+	if (_inventory || verb != kGo)
+		return (verb == kLook ? 8 : verb == kUse ? (!_inventory && _room.hotspots[spot].arrow ? 24 : 16) : 32) + slowPulse;
+	return arrowTile(_room.hotspots[spot].arrow, _room.hotspots[spot].arrowDirection, frame);
+}
+
+Common::Rect NextBigThingEngine::cursorRect(int tile, int columns) {
+	Common::Rect rect(kCursorSize, kCursorSize);
+	rect.moveTo(tile % columns * kCursorSize, tile / columns * kCursorSize);
+	return rect;
 }
 
 void NextBigThingEngine::setCursorTile(int tile) {
@@ -183,15 +196,14 @@ void NextBigThingEngine::setCursorTile(int tile) {
 		return;
 	const bool item = tile >= kFirstItemTile;
 	Graphics::ManagedSurface &sheet = item ? _itemCursors : _cursors;
-	const int index = item ? tile - kFirstItemTile : tile, columns = item ? kItemCursorColumns : kCursorColumns;
-	const int x = index % columns * kCursorSize, y = index / columns * kCursorSize;
-	assert(y + kCursorSize <= sheet.h);
-	CursorMan.replaceCursor(sheet.getSubArea(Common::Rect(x, y, x + kCursorSize, y + kCursorSize)), kCursorSize / 2, kCursorSize / 2, 0);
+	const Common::Rect rect = item ? cursorRect(tile - kFirstItemTile, kItemCursorColumns) : cursorRect(tile);
+	assert(rect.bottom <= sheet.h);
+	CursorMan.replaceCursor(sheet.getSubArea(rect), kCursorSize / 2, kCursorSize / 2, 0);
 	_cursor = tile;
 }
 
 void NextBigThingEngine::updatePointer() {
-	const bool enabled = !_busy || _refusing || !_choices.empty();
+	const bool enabled = !_busy || _refusing || _pointing || !_choices.empty();
 	CursorMan.showMouse(enabled);
 	if (!enabled)
 		return;
@@ -229,12 +241,16 @@ void NextBigThingEngine::click(bool right) {
 		return;
 	}
 	const byte spot = _spot;
+	if (spot >= kHelpButton)
+		Common::fill(_toolbarFrames, _toolbarFrames + kButtonCount, 0);
 	if (spot == kInventoryButton) {
 		toggleInventory();
 		return;
 	}
 	_busy = true;
-	if (spot == kSummaryButton) {
+	if (spot == kHotspotsButton) {
+		showHotspots();
+	} else if (spot == kSummaryButton) {
 		showSummary();
 	} else if (spot >= kHelpButton) {
 		// The other buttons are still to do.

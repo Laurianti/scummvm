@@ -42,6 +42,7 @@ public:
 	// A scene can close a zone, or give the areas of a hotspot to another one. The routes only know the first zones.
 	void change(Map map, byte from, byte to);
 	byte firstZone(Common::Point position) const;
+	bool contains(Map map, byte value) const;
 
 private:
 	enum { kMapSize = 0x10000 };
@@ -85,6 +86,8 @@ struct RoomInfo {
 		byte arrow = 0, arrowDirection = 0;
 		byte facing = 0xff;
 		Common::Point walkPoint, turnPoint;
+		// Where its cursor goes when all the hotspots are shown.
+		Common::Point markerPoint;
 		// Where the hotspot is, to choose on which side of the cursor its name goes.
 		Common::Point namePoint;
 		// For each verb. The other actions on the hotspot are for the items.

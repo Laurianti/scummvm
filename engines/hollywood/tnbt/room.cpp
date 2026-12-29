@@ -69,6 +69,11 @@ void RoomMap::change(Map map, byte from, byte to) {
 	}
 }
 
+bool RoomMap::contains(Map map, byte value) const {
+	const auto first = _maps.begin() + map * kMapSize, last = first + kMapSize;
+	return Common::find(first, last, value) != last;
+}
+
 static Common::Point readPoint(Common::File &file) {
 	const uint16 x = file.readUint16LE(), y = file.readUint16LE();
 	return Common::Point(x, y);
@@ -146,7 +151,7 @@ bool RoomInfo::load(uint room) {
 		hotspot.arrowDirection = file.readByte();
 		hotspot.walkPoint = readPoint(file);
 		hotspot.turnPoint = readPoint(file);
-		file.skip(4); // Marker
+		hotspot.markerPoint = readPoint(file);
 		hotspot.namePoint = readPoint(file);
 		file.skip(3);
 		hotspot.facing = file.readByte();

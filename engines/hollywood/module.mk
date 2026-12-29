@@ -401,6 +401,7 @@ MODULE_OBJS = \
 	tnbt/engine.o \
 	tnbt/font.o \
 	tnbt/graphics.o \
+	tnbt/hotspots.o \
 	tnbt/room.o \
 	tnbt/summary.o \
 	tnbt/text.o \

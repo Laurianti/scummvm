@@ -122,7 +122,7 @@ void NextBigThingEngine::present() {
 void NextBigThingEngine::advanceScene(uint elapsed) {
 	updateMusic(elapsed);
 	advanceToolbar();
-	if (_inventory)
+	if (_inventory || _closeup.w)
 		return;
 	if (_walk.active()) {
 		if (_walk.advance(elapsed, _state.position, _state.facing))

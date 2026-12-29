@@ -254,6 +254,8 @@ void NextBigThingEngine::drawRoom() {
 }
 
 void NextBigThingEngine::drawActor() {
+	if (_playerHidden)
+		return;
 	if (_animation < 0) {
 		drawPlayer();
 		return;
