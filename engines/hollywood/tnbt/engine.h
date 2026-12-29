@@ -684,6 +684,17 @@ private:
 	void pazzoReply(uint menu, uint option);
 	void callDucky();
 	void sendDucky();
+	void enterAltarRoom();
+	void updateAltarRoom();
+	byte altarThing() const;
+	uint spinFrame() const;
+	bool isOverPyramid() const;
+	void drawAltarRoom();
+	void altarRoomAction(byte spot, Verb verb, byte item);
+	void pyramidAction(Verb verb, byte item);
+	void spinningTopHatAction(Verb verb, byte item);
+	void lookAtPyramid();
+	void pushPyramid();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

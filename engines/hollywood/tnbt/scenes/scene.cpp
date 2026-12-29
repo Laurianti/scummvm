@@ -119,6 +119,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kOraclesRoom: enterOraclesRoom(); break;
 	case kCrypt: enterCrypt(); break;
 	case kTheater: enterTheater(); break;
+	case kAltarRoom: enterAltarRoom(); break;
 	default:
 		break;
 	}
@@ -429,6 +430,7 @@ void NextBigThingEngine::runAction() {
 		case kOraclesRoom: oraclesRoomAction(action.spot, action.verb, action.item); break;
 		case kCrypt: cryptAction(action.spot, action.verb, action.item); break;
 		case kTheater: theaterAction(action.spot, action.verb, action.item); break;
+		case kAltarRoom: altarRoomAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -458,6 +460,7 @@ bool NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	case kHallway: return position.y < 826;
 	case kStoreroom: return zone == 7;
 	case kTheater: return position.y >= kHeight || (position.x >= 1400 && position.y < 793);
+	case kAltarRoom: return !isOverPyramid();
 	default:
 		return false;
 	}
@@ -487,6 +490,7 @@ void NextBigThingEngine::drawRoom() {
 	case kOraclesRoom: drawOraclesRoom(); break;
 	case kCrypt: drawCrypt(); break;
 	case kTheater: drawTheater(); break;
+	case kAltarRoom: drawAltarRoom(); break;
 	default:
 		drawActor(false);
 		break;
