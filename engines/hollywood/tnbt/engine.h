@@ -132,7 +132,7 @@ private:
 	bool loadChapter(uint chapter);
 	bool loadRoom(uint id);
 	bool loadBackground(uint chunk);
-	bool loadCover(uint chunk);
+	bool loadCovers();
 	void enter(uint id, Common::Point position, byte facing);
 	void placePlayer(Common::Point position, byte facing);
 	void updatePlace();
@@ -156,7 +156,7 @@ private:
 	void examine(byte item);
 	void combine(byte item);
 
-	bool loadPlayer(uint chapter, Character character, uint costume);
+	bool loadPlayer(uint chapter, uint sprites);
 	bool loadPlayerFrame(uint facing, uint frame);
 	Common::Rect playerBounds(byte facing, uint frame, RoomGraphic::Part part) const;
 	bool loadGraphic(uint chunk);
@@ -283,8 +283,8 @@ private:
 	Action _action;
 	Character _character = kLiz;
 	uint _spriteBank = 0;
-	// Something of the background that hides the player.
-	Common::Array<byte> _cover;
+	// What hides the player in the room, a byte for each pixel.
+	Common::Array<Common::Array<byte>> _covers;
 	Common::Array<byte> _descriptors;
 	Common::HashMap<uint, RoomGraphic> _frames;
 	Common::HashMap<uint, RoomGraphic> _graphics;

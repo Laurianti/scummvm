@@ -33,10 +33,15 @@ bool NextBigThingEngine::loadBackground(uint chunk) {
 	return loadPicture(_archive, chunk, _background) && _background.w == _room.width && _background.h == _room.height;
 }
 
-bool NextBigThingEngine::loadCover(uint chunk) {
-	// A DDS picture with only the alpha.
+bool NextBigThingEngine::loadCovers() {
+	// They are DDS pictures with only the alpha.
 	const uint kHeaderSize = 128;
-	return _archive.readChunkRange(chunk, kHeaderSize, _room.width * _room.height, _cover);
+	_covers.resize(_room.covers.size());
+	for (uint i = 0; i < _covers.size(); ++i) {
+		if (!_archive.readChunkRange(_room.covers[i], kHeaderSize, _room.width * _room.height, _covers[i]))
+			return false;
+	}
+	return true;
 }
 
 bool NextBigThingEngine::loadChapter(uint chapter) {
@@ -53,13 +58,12 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 
 bool NextBigThingEngine::loadRoom(uint id) {
 	_graphics.clear();
-	_cover.clear();
 	_archive.close();
 	// Room 101 is in RESOURCE.A01 and room 507 in RESOURCE.E07.
 	return id >= 100 && _room.load(id) &&
 		openArchive(_archive, Common::Path(Common::String::format("RESOURCE.%c%02u", 'A' + id / 100 - 1, id % 100))) &&
 		loadBackground(kBackgroundChunk) && _map.load(_archive, kMapChunk, _room.width, _room.height) &&
-		_walkMap.load(_archive, kRouteChunk);
+		_walkMap.load(_archive, kRouteChunk) && loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
 }
 
 void NextBigThingEngine::enter(uint id, Common::Point position, byte facing) {
@@ -225,9 +229,13 @@ void NextBigThingEngine::startAction(byte spot, Verb verb) {
 	restPlayer();
 	_busy = false;
 	if (!spot) {
+		if (!_room.hasPlayer)
+			return;
 		Common::Point target = _mouse + _camera;
-		if (_state.room == kParkingLot)
-			WalkMap::projectToFloor(_map, Common::Rect(471, 0, 2020, _room.height), target);
+		// The player does not stop in front of Dan.
+		if (_state.room == kParkingLot && target.x > 739 && target.x < 808)
+			target.x = target.x > 773 ? 808 : 739;
+		WalkMap::projectToFloor(_map, _room.floor, target);
 		if (!wandering || !_walk.goesTo(target))
 			startWalk(target, 0xff);
 		return;
@@ -287,10 +295,12 @@ void NextBigThingEngine::drawRoom() {
 	_screen.simpleBlitFrom(_background, Common::Rect(_camera.x, _camera.y, _camera.x + kWidth, _camera.y + kHeight), Common::Point());
 	if (_state.room == kParkingLot)
 		drawParkingLot();
+	else
+		drawActor(false);
 }
 
 void NextBigThingEngine::drawActor(bool behind) {
-	if (_playerHidden)
+	if (_playerHidden || !_room.hasPlayer)
 		return;
 	if (_animation < 0) {
 		// After a double click there are two of them, one that comes and one that goes.

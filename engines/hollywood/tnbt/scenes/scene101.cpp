@@ -33,10 +33,6 @@ void NextBigThingEngine::enterParkingLot() {
 		{1, 2, 7}, {2, 1, 1}, {2, 3, 5}, {3, 4, 7}, {4, 3, 3}, {4, 5, 7}, {5, 4, 3}, {5, 6, 7}, {6, 5, 5}
 	};
 	_walkMap.setTurns(turns, ARRAYSIZE(turns));
-	if (!loadPlayer(1, kLiz, 1) || !loadCover(kCarChunk)) {
-		fail("Cannot load the parking lot");
-		return;
-	}
 	updateParkingLot();
 	if (_state.flags[kChapter1Phase]) {
 		setDan(kDanAway);

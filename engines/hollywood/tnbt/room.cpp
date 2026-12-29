@@ -172,6 +172,7 @@ bool RoomInfo::load(uint room) {
 				hotspots[spot].approaches[action] = approach;
 		}
 	}
+	loadScene();
 	return !file.err() && !file.eos();
 }
 

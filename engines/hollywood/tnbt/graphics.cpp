@@ -40,12 +40,20 @@ bool NextBigThingEngine::openArchive(ChunkArchive &archive, const Common::Path &
 	return file.open(name) && archive.open(name, file.readUint32LE() / 4, true);
 }
 
-bool NextBigThingEngine::loadPlayer(uint chapter, Character character, uint costume) {
+bool NextBigThingEngine::loadPlayer(uint chapter, uint sprites) {
+	_character = chapter == 1 || chapter == 4 || chapter == 5 ? kLiz : kDan;
+	if (!openArchive(_sprites, Common::Path(Common::String::format("RESOURCE.SP%u", chapter))))
+		return false;
+	uint bank = sprites * 9;
+	if (!_sprites.chunkSize(bank)) {
+		// Room 108 asks for pictures that are not there: the player keeps the ones of the room before.
+		if (!_descriptors.empty())
+			return true;
+		bank += 9;
+	}
 	_frames.clear();
-	_character = character;
-	_spriteBank = (character * 2 + costume) * 9;
-	return openArchive(_sprites, Common::Path(Common::String::format("RESOURCE.SP%u", chapter))) &&
-		_sprites.readVariableChunk(_spriteBank, _descriptors) &&
+	_spriteBank = bank;
+	return _sprites.readVariableChunk(_spriteBank, _descriptors) &&
 		_descriptors.size() == 8 * kPlayerFrames * kDescriptorSize;
 }
 
@@ -159,8 +167,12 @@ void NextBigThingEngine::drawPlayerPart(const Figure &figure, float opacity, Roo
 	const float scale = _room.playerHeight(_map, figure.position) / 1000.0f;
 	const float lean = tanf(_room.playerSlope(_map, figure.position));
 	const RoomInfo::PlayerLight light = _room.playerLight(_map, figure.position);
-	const bool covered = isBehind(figure.zone);
 	const Common::Point feet = figure.position - _camera;
+	Common::Array<const byte *> covers;
+	for (uint i = 0; i < _covers.size(); ++i) {
+		if (_room.isCovered(_room.covers[i], figure.position, figure.zone))
+			covers.push_back(_covers[i].data());
+	}
 
 	const int first = MAX<int>(0, feet.y + (bounds.top - kFeetY) * scale);
 	const int last = MIN<int>(kHeight, feet.y + (bounds.bottom - kFeetY) * scale);
@@ -194,8 +206,8 @@ void NextBigThingEngine::drawPlayerPart(const Figure &figure, float opacity, Roo
 					color[j] += rgb[j] * weight;
 			}
 			float visible = opacity;
-			if (covered)
-				visible *= 1 - _cover[(y + _camera.y) * _room.width + x + _camera.x] / 255.0f;
+			for (const byte *cover : covers)
+				visible *= 1 - cover[(y + _camera.y) * _room.width + x + _camera.x] / 255.0f;
 			if (part == RoomGraphic::kShadow) {
 				alpha *= light.shadow[3] / 100 * kShadowAlpha;
 				for (uint i = 0; i < 3; ++i)

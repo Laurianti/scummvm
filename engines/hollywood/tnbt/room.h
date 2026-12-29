@@ -54,7 +54,8 @@ private:
 	Common::Array<byte> _maps, _firstMaps;
 };
 
-// RESOURCE.TAB describes every room: its size, scrolling, perspective, lighting and hotspots.
+// RESOURCE.TAB describes every room: its size, scrolling, perspective, lighting and hotspots. The program of the original
+// knows the rest, that is in scenes/rooms.cpp.
 struct RoomInfo {
 	enum { kHotspotCount = 32, kLightGroups = 4 };
 
@@ -98,6 +99,8 @@ struct RoomInfo {
 	};
 
 	bool load(uint room);
+	// Whether something in front of the player hides it: some things only do it when the player is behind them.
+	bool isCovered(byte cover, Common::Point position, byte zone) const;
 	// The corner of the screen when the player is at a point.
 	Common::Point camera(Common::Point position) const;
 	// The size of the player at a point, in thousandths, and how much it leans, in radians.
@@ -112,6 +115,16 @@ struct RoomInfo {
 	Common::HashMap<byte, Plane> heights, slopes;
 	Common::HashMap<byte, Light> lights[kLightGroups];
 	Hotspot hotspots[kHotspotCount];
+	// In some rooms there is no player. Each chapter has up to four sets of pictures, for more or less light.
+	bool hasPlayer = false;
+	byte sprites = 0;
+	// Where a click can take the player.
+	Common::Rect floor;
+	// The chunks with what hides the player.
+	Common::Array<byte> covers;
+
+private:
+	void loadScene();
 };
 
 } // End of namespace NextBigThing
