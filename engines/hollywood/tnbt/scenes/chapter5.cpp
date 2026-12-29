@@ -689,6 +689,10 @@ void NextBigThingEngine::combineSecondDream(byte item) {
 	}
 }
 
+void NextBigThingEngine::refuseAloud() {
+	speak(TextStore::textId(0, 3 + 2 * _random.getRandomNumber(2), 0));
+}
+
 void NextBigThingEngine::endDream() {
 	// Liz is herself again, and wakes up.
 	if (_inventory)

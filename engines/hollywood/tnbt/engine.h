@@ -432,6 +432,8 @@ private:
 	void combineChapter5(byte item);
 	void combineSecondDream(byte item);
 	void endDream();
+	// The player says that an item does nothing here.
+	void refuseAloud();
 	void chapter6Goals(byte *goals) const;
 	void chapter6Hint();
 	void updateChapter6Sounds();
@@ -904,6 +906,15 @@ private:
 	void setUpZelssiusDialogue();
 	void talkToZelssius();
 	void escapeFromLaboratory();
+	void enterFilmSet();
+	bool playFilmSetEntrance(bool atOnce);
+	void drawFilmSet();
+	void advanceFilmSet();
+	void filmSetAction(byte spot, Verb verb, byte item);
+	void cactusAction(Verb verb, byte item);
+	void filmSetTableAction(Verb verb, byte item);
+	void boxAction(byte spot, Verb verb);
+	void nameBox(byte spot);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
