@@ -70,8 +70,10 @@ class Walker:
         routes = files.read_chunk(folder, files.room_archive(room), files.ROUTES_CHUNK)
         for name, part in ("crossings", routes[:CROSSINGS]), ("paths", routes[CROSSINGS:]):
             game.memory[names[name] - game.BASE:names[name] - game.BASE + len(part)] = part
-        character = game.character[1] if game.character else 1
-        self.strides = [game.read(names["strides"] + character * 8 + direction, 1) for direction in range(8)]
+        archive, game.heap = game.heap, game.heap + 4
+        game.call(names["openPlayerSprites"], room // 100, archive, this=names["player"])
+        strides = names["strides"] + 8 * game.get("playerIsLiz", 1)
+        self.strides = [game.read(strides + direction, 1) for direction in range(8)]
         for direction, stride in enumerate(self.strides):
             game.write(names["playerStrides"] + direction, stride, 1)
 

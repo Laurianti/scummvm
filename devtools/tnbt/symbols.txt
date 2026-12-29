@@ -371,6 +371,7 @@ F01_incid[50-54]
 405D10 redrawPlayer          # draws the player again, or the animation that takes its place
 4122F0 drawPlayerSprite
 413090 setPlayerMouth(frame)
+414260 openPlayerSprites  # (chapter, archive): the sprites of a chapter; it also says who the player is
 413E80 loadPlayerGestures    # ? (which, buffer): 17 more frames of the sprites, from a list of the program
 
 # --- videos
@@ -471,6 +472,7 @@ F01_incid[50-54]
 408EB0 addSteps(x, y, toX, toY, direction, pose, facing)    # the steps to a point; 255 for the direction it comes from
 50FA00 strides[2*8]            # how long the steps of Dan and of Liz are at full height, for each direction
 1FDD539 playerStrides[1*8]     # the ones of the player, that loadPlayerSprites copies
+1FDD4F1 playerIsLiz           # 1 in chapters 1, 4 and 5, 0 when the player is Dan
 1FE9798 strideChange           # a float, 850: how many more steps there are when the height changes. Only room 203 changes it
 
 # --- talking, dialogues, inventory
@@ -545,8 +547,8 @@ F01_incid[50-54]
 428D90 handleInterface    # ? the inventory and the other parts of the interface
 
 # --- the player, the close-ups and the help
-40CE80 loadPlayerSprites(chapter, character, variant)    # a bank of RESOURCE.SP<chapter>
-411EB0 loadSpriteBank     # (chapter, character, variant, buffer, ...)
+40CE80 loadPlayerSprites(chapter, shade, clothes)    # a bank of RESOURCE.SP<chapter>; shade is 1 for a dark place
+411EB0 loadSpriteBank     # (chapter, shade, clothes, buffer, ...)
 40D550 directionBetween(x, y, toX, toY, direction, onlyDiagonals)    # one of the 8 directions of the player
 40F330 scrollTo(x, y)
 40F440 waitAndClear       # (milliseconds, function, flag): waits, then clears the flag

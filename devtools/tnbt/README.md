@@ -699,8 +699,8 @@ matter: every program rounds in its own way.
 ### How the player walks
 
 These are the rules of `findRoute` (40BA10) and `addSteps` (408EB0). Code written from them takes the same
-steps as the original in all the 1,110 walks of 37 rooms. Rooms 102, 203 and 304 also need what is at the
-end. In the other eight the player does not walk.
+steps as the original in all the 1,200 walks of 40 rooms, with what is at the end for some of them. In the
+other rooms the player does not walk.
 
 - **The floor** is map 0 as it comes from the archive: what the scene has changed in it does not count. A
   player that is outside the floor is still in the last zone where it was.
@@ -713,10 +713,11 @@ end. In the other eight the player does not walk.
 - **Where it faces.** On each leg: up or down if it goes further that way than to a side; right or left if it
   goes up or down less than 0.176 of what it goes to the side, ten degrees; a diagonal otherwise.
 - **How many steps.** The table `strides` says how long a step is at full height, from up, clockwise: 11, 28,
-  48, 28, 11, 28, 48, 28 pixels for Dan, 8, 19, 33, 19, 8, 19, 33, 19 for Liz. The length of a leg is how far it
-  goes to the side or, when the player faces up or down, how far it goes that way. With h1 and h2 the heights
-  at the two ends, the steps are length / (stride × (h1 + h2 / 2) / 1000) × (|h2 - h1| / 850 + 1), rounded; a
-  half goes down. The original does add half of h2 to all of h1.
+  48, 28, 11, 28, 48, 28 pixels for Dan, 8, 19, 33, 19, 8, 19, 33, 19 for Liz. The player is Liz in chapters
+  1, 4 and 5, Dan in the others. The length of a leg is how far it goes to the side or, when the player faces up
+  or down, how far it goes that way. With h1 and h2 the heights at the two ends, the steps are
+  length / (stride × (h1 + h2 / 2) / 1000) × (|h2 - h1| / 850 + 1), rounded; a half goes down. The original
+  does add half of h2 to all of h1.
 - **Where it stops.** Only at frame 3 or 9, when a foot is on the ground. If the last step would be one or two
   frames after them, there are one or two steps less; if not, there are more. When it is already there, with
   less than half a step to go, it does not take any.
@@ -739,7 +740,8 @@ end. In the other eight the player does not walk.
 Some scenes have something of their own:
 
 - rooms 101, 201 and 603 say where the player faces when it goes from a zone to another one, and in some of
-  the zones: see `findRouteInRoom101`. In 101 and 201 it never goes straight to the end;
+  the zones: see `findRouteInRoom101`;
+- in rooms 101, 201 and 203 it never goes straight to the end;
 - room 203 has other numbers in the place of 850 in two of its zones;
 - in room 102 the height comes from where the player is, not from map 7, and in rooms 304 and 309 it can be
   more than 1000: see `heightInRoom102`.
@@ -1047,9 +1049,11 @@ original, in `cache/code.asm`.
   BGR, 7 is BGR with alpha. The sprites of the player also have 8, the inside of the shadow, that has
   no pixels, and 4, its edge, with one byte of alpha.
 - **Sprites of the player** (`RESOURCE.SP1`..., one for each chapter): four banks of nine
-  chunks. A bank is a table of 8 directions by 123 frames, with 44 bytes for each frame (offset,
-  spans of the body, spans of the shadow, the rectangle of the body and the one of the shadow),
-  and one chunk of spans for each direction.
+  chunks, some of them empty. The last two numbers of `loadPlayerSprites(1, 0, 1)` choose one, bank
+  0 × 2 + 1: the first is 1 for the pictures in the shade, that go in the darker rooms, the second one is for
+  the clothes, and only chapter 5 has two of them. A bank is a table of 8 directions by 123 frames, with 44
+  bytes for each frame (offset, spans of the body, spans of the shadow, the rectangle of the body and the one
+  of the shadow), and one chunk of spans for each direction.
 - **Rooms** (`RESOURCE.TAB`): a count, the ids, the offsets, and for each room:
   - its size, the limits of the scrolling and the ones of the player;
   - the planes for the height and the ones for the tilt of the player: a number and three points
