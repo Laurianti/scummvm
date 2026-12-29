@@ -1115,6 +1115,26 @@ brackets are the functions, for `python lift.py func`.
 - **The buttons of these pages** are circles, with nine frames: 0, then 1 to 7 under the mouse, one every 40 ms, and 8
   when they do nothing. Back is chunk 26, at 146, 977, and play is chunk 81, at 1777, 977, with a radius of 75; the
   arrows are chunks 79 and 80, at 683, 800 and at 1237, 800, with a radius of 82.
+- **The menu** (423AE0) is a dashboard, chunk 20, with the flag. The scene is in the windscreen, 724 by 408 at 598, 297:
+  chunk 39 is the mask for its corners, from the bottom, and chunk 23 goes over it. The buttons have the nine frames
+  of the first pages, and are in the map of chunks 21 and 22. From 1 to 13 they are chunks 25 leave, 26 back, 27 and
+  28 the volume, 30 the sound, or 29 when it is off, 31 the credits, 32 save, 33 load, 34 delete, 35 and 36 the next and
+  the previous rows, 37 the subtitles, 84 the statistics. Their texts are in group 93 of room 0.
+- **The volume** is chunk 24, a frame for each hundredth: it changes by one every 40 ms while the button is held, by
+  four when the sound goes off or comes back. Chunk 38 tells whether there are the subtitles, from frame 0 to 7.
+- **The saved games** (426090). The windscreen goes up by 29 pixels every 40 ms, eight times. The pictures are 214 by
+  121, three in a row, 224 pixels from one to the next. One can choose from the row at 629, 535; the ones 131 pixels
+  above and below it are in the shade, chunk 55. Under the mouse a picture has a border, and is in the windscreen too.
+  A game never takes the place of another one, and its name starts with a number.
+- **To leave and to delete** the menu asks first: the windscreen is black, with chunk 41, no, and chunk 40, yes. Frame
+  1 is for the mouse. There are 15 reasons to leave, from text 50 on, and 11 to stay, from text 30.
+- **The credits** are chunk 56, 12742 pixels long, that goes up over chunk 86 between 627, 300 and 1293, 702: three
+  pixels every 40 ms. The first and the last 24 rows fade.
+- **The statistics** (4271B0) are over chunk 87, 36 pages with the texts of group 94. Only the time, the clicks, the
+  items and the way are true, with 2000 steps to a mile: the other numbers start by chance and get larger every time.
+- **The panel of the player** (426C60) has its bars at 1414, 303 and at 1414, 351, the picture at 1422, 295 and the
+  difficulty at 1669, 390. The first bar tells how many of the 145 hints are left, the second one in how many of the
+  43 rooms the player has never asked for the objects.
 - **The cursor** (40E750). Chunk 4 of `RESOURCE.IFZ`, cells of 96 pixels, and the point of the cursor is the
   middle. Its cells: 0 to 7 the cross, 8 to 15 look, 16 to 23 use, 24 to 31 use when the object has the arrow
   1, 32 to 39 talk, 47 for what has no effect. The arrows of the exits start from 48, 24 cells for each
