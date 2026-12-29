@@ -79,6 +79,10 @@ Common::Error NextBigThingEngine::run() {
 			tick();
 		if (_inventory || _summary)
 			continue;
+		if (_exitSpot && _system->getMillis() - _clickTime >= kDoubleClickTime) {
+			startAction(_exitSpot, kGo);
+			_exitSpot = 0;
+		}
 		if (_action.spot && !_walk.active())
 			runAction();
 	}
@@ -138,8 +142,16 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 	if (_inventory || _closeup.w)
 		return;
 	if (_walk.active()) {
-		if (_walk.advance(elapsed, _state.position, _state.facing))
+		const uint steps = _walk.advance(elapsed, _state.position, _state.facing);
+		if (_fading) {
+			_ghostWalk.advance(elapsed, _ghost.position, _ghost.facing);
+			_ghost.frame = _ghostWalk.frame();
+			if (const byte zone = _map.firstZone(_ghost.position))
+				_ghost.zone = zone;
+			_fading = _walk.active();
+		} else if (steps) {
 			playFootstep(!_walk.frame());
+		}
 		updatePlace();
 	}
 	if (_event && _system->getMillis() >= _eventTime) {

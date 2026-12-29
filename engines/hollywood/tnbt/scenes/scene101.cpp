@@ -106,19 +106,15 @@ void NextBigThingEngine::advanceDan() {
 }
 
 void NextBigThingEngine::drawParkingLot() {
-	if (_state.flags[kChapter1Phase]) {
+	if (_state.flags[kChapter1Phase])
 		drawAnimation(kHeadlightChunk, _state.flags[kTakenHipFlask] ? 0 : 1);
-		drawActor();
-	} else {
-		// Behind the car the player is also behind Dan.
-		const bool behind = _zone == 6;
-		if (behind)
-			drawActor();
+	// Behind the car the player is also behind Dan.
+	drawActor(true);
+	if (!_state.flags[kChapter1Phase]) {
 		const bool still = _dan == kDanWaits || _dan == kDanListens;
 		drawAnimation(kDanChunk, _npcFrame + (still ? face(_speaking && _speaker == TextStore::kDanSpeaker) : 0));
-		if (!behind)
-			drawActor();
 	}
+	drawActor(false);
 	drawAnimation(kGrassChunk, 0);
 }
 

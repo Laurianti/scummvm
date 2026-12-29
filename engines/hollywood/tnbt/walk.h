@@ -80,10 +80,13 @@ public:
 	Common::Array<WalkWaypoint> &waypoints() { return _waypoints; }
 	// The strides are for a player of full height, clockwise from north.
 	void start(const RoomInfo &room, const RoomMap &map, const byte *strides, byte facing, byte arrivalFacing, bool stop = true);
-	void finish(Common::Point &position, byte &facing);
+	// Go on at once to the last steps, or to the end.
+	void skipTo(uint left, Common::Point &position, byte &facing);
+	void finish(Common::Point &position, byte &facing) { skipTo(0, position, facing); }
 	// Advance the walk and return the number of foot contacts.
 	uint advance(uint elapsed, Common::Point &position, byte &facing);
 	bool active() const { return _index < _steps.size(); }
+	uint stepsLeft() const { return _steps.size() - _index; }
 	bool goesTo(Common::Point target) const { return active() && _steps.back().position == target; }
 	byte frame() const { return _frame; }
 	// The sides are only for walking.

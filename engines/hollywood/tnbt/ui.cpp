@@ -319,7 +319,15 @@ void NextBigThingEngine::updatePointer() {
 }
 
 void NextBigThingEngine::click(bool right) {
+	const uint kDoubleClickArea = 100;
+	const uint32 now = _system->getMillis();
+	const bool twice = !right && now - _clickTime < kDoubleClickTime && _mouse.sqrDist(_clickPlace) < kDoubleClickArea;
+	_clickTime = right || twice ? now - kDoubleClickTime : now;
+	_clickPlace = _mouse;
+	_exitSpot = 0;
 	updatePointer();
+	if (_fading)
+		return;
 	if (_summary) {
 		clickSummary(right);
 		return;
@@ -356,7 +364,15 @@ void NextBigThingEngine::click(bool right) {
 		_busy = false;
 		return;
 	}
-	startAction(spot, spot ? _verb : kGo);
+	const bool leaves = spot && !_held && _verb == kGo && _room.hotspots[spot].leavesAtOnce;
+	if (leaves && !twice && !_walk.active()) {
+		// Before the player goes to an exit there is some time for a second click.
+		_exitSpot = spot;
+	} else if (spot || !twice || !_walk.active() || _action.spot || !jump()) {
+		startAction(spot, spot ? _verb : kGo);
+		if (leaves && twice)
+			_walk.reset(_state.position);
+	}
 }
 
 void NextBigThingEngine::pressButton(byte button) {

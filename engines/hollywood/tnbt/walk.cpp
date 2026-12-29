@@ -294,9 +294,9 @@ void WalkPath::start(const RoomInfo &room, const RoomMap &map, const byte *strid
 	}
 }
 
-void WalkPath::finish(Common::Point &position, byte &facing) {
-	if (active()) {
-		_index = _steps.size() - 1;
+void WalkPath::skipTo(uint left, Common::Point &position, byte &facing) {
+	if (left < stepsLeft()) {
+		_index = _steps.size() - left - 1;
 		_elapsed = 0;
 		advance(kFrameDuration, position, facing);
 	}

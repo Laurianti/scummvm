@@ -56,9 +56,9 @@ public:
 	bool copySaveThumbnail(Graphics::Surface &thumbnail);
 
 private:
-	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80 };
+	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
-	enum { kPlayerSize = 1080, kPlayerFrames = 123 };
+	enum { kPlayerSize = 1080, kPlayerFrames = 123, kFadeSteps = 10 };
 	enum { kHotspotNames = 99, kButtonNames = 94 };
 	// What is around the page of the goals has a number like theirs.
 	enum { kGoalCount = 5, kPageEdge = 13 };
@@ -94,6 +94,12 @@ private:
 		byte spot = 0, item = 0;
 		Verb verb = kLook;
 	};
+	// Where the player is, and which of its pictures it shows.
+	struct Figure {
+		Common::Point position;
+		byte facing, zone;
+		uint frame;
+	};
 	struct MovieLine {
 		int frame = 0;
 		int text = -1;
@@ -117,11 +123,12 @@ private:
 	void walkTo(int x, int y, byte facing = 0xff);
 	void startWalk(Common::Point target, byte facing, bool stop = true);
 	void walkInView(Common::Point target, byte facing, bool stop = true);
+	bool jump();
 	void animate(uint chunk, uint first = 0, int last = -1, int companion = -1);
 	void hold(uint chunk, uint frame, int companion = -1, bool talks = false);
-	bool isPlayerCovered() const;
+	bool isBehind(byte zone) const;
 	void drawRoom();
-	void drawActor();
+	void drawActor(bool behind);
 	void startAction(byte spot, Verb verb);
 	void runAction();
 	bool hasItem(byte item) const;
@@ -136,7 +143,7 @@ private:
 	static bool openArchive(ChunkArchive &archive, const Common::Path &name);
 	bool loadPlayer(uint chapter, Character character, uint costume);
 	bool loadPlayerFrame(uint facing, uint frame);
-	Common::Rect playerBounds(uint frame, RoomGraphic::Part part) const;
+	Common::Rect playerBounds(byte facing, uint frame, RoomGraphic::Part part) const;
 	bool loadGraphic(uint chunk);
 	bool isBlinking() const { return _time % 3100 >= 2950; }
 	byte playerSpeaker() const { return _character == kLiz ? TextStore::kLizSpeaker : TextStore::kDanSpeaker; }
@@ -146,8 +153,9 @@ private:
 	void advancePlayerIdle();
 	void restPlayer();
 	void drawAnimation(uint chunk, uint frame);
-	void drawPlayer();
-	void drawPlayerPart(RoomGraphic::Part part, const Common::Rect &bounds);
+	Figure playerFigure() const;
+	void drawPlayer(const Figure &figure, float opacity);
+	void drawPlayerPart(const Figure &figure, float opacity, RoomGraphic::Part part, const Common::Rect &bounds);
 
 	bool loadInterface();
 	bool loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) const;
@@ -247,7 +255,8 @@ private:
 	RoomInfo _room;
 	RoomMap _map, _page;
 	WalkMap _walkMap;
-	WalkPath _walk;
+	WalkPath _walk, _ghostWalk;
+	Figure _ghost = {};
 	Action _action;
 	Character _character = kLiz;
 	uint _spriteBank = 0;
@@ -259,10 +268,10 @@ private:
 	RoomGraphic _itemIcons, _toolbar[kButtonCount];
 	Common::Array<Goal> _goals;
 	State _state;
-	Common::Point _camera, _mouse;
+	Common::Point _camera, _fadeCamera, _mouse, _clickPlace;
 	Common::U32String _subtitle;
 	Common::Error _error = Common::kNoError;
-	byte _zone = 0, _spot = 0, _held = 0;
+	byte _zone = 0, _spot = 0, _held = 0, _exitSpot = 0;
 	Verb _verb = kLook;
 	int _cursor = -1, _animation = -1, _companion = -1;
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
@@ -274,11 +283,11 @@ private:
 	uint _helpGesture = 0, _helpFrame = 0, _helpTime = 0;
 	DanState _dan = kDanAway;
 	uint _npcFrame = 0, _actorTime = 0;
-	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0;
+	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0;
 	byte _event = 0;
 	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false;
 	bool _toolbarEntered = false;
-	bool _playerHidden = false, _animationTalks = false, _speaking = false, _inConversation = false;
+	bool _playerHidden = false, _fading = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };
 
 } // End of namespace NextBigThing

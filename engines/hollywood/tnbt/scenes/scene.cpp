@@ -73,9 +73,9 @@ void NextBigThingEngine::enter(uint id, Common::Point position, byte facing) {
 	_state.room = id;
 	_npcFrame = _actorTime = 0;
 	_animation = _companion = -1;
-	_inConversation = false;
+	_inConversation = _fading = false;
 	_action = Action();
-	_spot = 0;
+	_spot = _exitSpot = 0;
 	_inventory = false;
 	placePlayer(position, facing);
 	updateAmbience();
@@ -96,6 +96,11 @@ void NextBigThingEngine::updatePlace() {
 	if (const byte zone = _map.firstZone(_state.position))
 		_zone = zone;
 	_camera = _room.camera(_state.position);
+	// The screen goes there little by little after a double click.
+	if (_fading) {
+		const float left = 1 - MIN<uint32>(_time - _fadeTime, kFadeSteps * kFrameTime) / (float)(kFadeSteps * kFrameTime);
+		_camera += Common::Point((_fadeCamera.x - _camera.x) * left, (_fadeCamera.y - _camera.y) * left);
+	}
 }
 
 void NextBigThingEngine::startWalk(Common::Point target, byte facing, bool stop) {
@@ -258,8 +263,22 @@ void NextBigThingEngine::runAction() {
 	_busy = false;
 }
 
-bool NextBigThingEngine::isPlayerCovered() const {
-	return _state.room == kParkingLot && _zone == 6;
+bool NextBigThingEngine::jump() {
+	// The player fades away while it goes on, and comes back at the end of its way.
+	if (_walk.stepsLeft() < kFadeSteps + 4)
+		return false;
+	_ghostWalk = _walk;
+	_ghost = playerFigure();
+	_fading = true;
+	_fadeTime = _time;
+	_fadeCamera = _camera;
+	_walk.skipTo(kFadeSteps, _state.position, _state.facing);
+	updatePlace();
+	return true;
+}
+
+bool NextBigThingEngine::isBehind(byte zone) const {
+	return _state.room == kParkingLot && zone == 6;
 }
 
 void NextBigThingEngine::drawRoom() {
@@ -268,13 +287,24 @@ void NextBigThingEngine::drawRoom() {
 		drawParkingLot();
 }
 
-void NextBigThingEngine::drawActor() {
+void NextBigThingEngine::drawActor(bool behind) {
 	if (_playerHidden)
 		return;
 	if (_animation < 0) {
-		drawPlayer();
+		// After a double click there are two of them, one that comes and one that goes.
+		const float leaving = _fading ? (float)_walk.stepsLeft() / kFadeSteps : 0;
+		const bool ghostInFront = _ghost.position.y > _state.position.y;
+		const bool ghost = leaving > 0 && isBehind(_ghost.zone) == behind;
+		if (ghost && !ghostInFront)
+			drawPlayer(_ghost, leaving);
+		if (leaving < 1 && isBehind(_zone) == behind)
+			drawPlayer(playerFigure(), 1 - leaving);
+		if (ghost && ghostInFront)
+			drawPlayer(_ghost, leaving);
 		return;
 	}
+	if (isBehind(_zone) != behind)
+		return;
 	if (_companion >= 0)
 		drawAnimation(_companion, _frame);
 	drawAnimation(_animation, _frame + (_animationTalks ? face(isPlayerTalking()) : 0));

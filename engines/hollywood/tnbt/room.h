@@ -85,6 +85,8 @@ struct RoomInfo {
 		// The cursor of an exit is an arrow, that can go through a door or up some stairs.
 		byte arrow = 0, arrowDirection = 0;
 		byte facing = 0xff;
+		// With a double click the player goes out without walking there.
+		bool leavesAtOnce = false;
 		Common::Point walkPoint, turnPoint;
 		// Where its cursor goes when all the hotspots are shown.
 		Common::Point markerPoint;

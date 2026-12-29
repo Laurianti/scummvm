@@ -82,10 +82,10 @@ void NextBigThingEngine::drawAnimation(uint chunk, uint frame) {
 	_graphics[chunk].draw(_screen, Common::Point(-_camera.x, -_camera.y), frame);
 }
 
-Common::Rect NextBigThingEngine::playerBounds(uint frame, RoomGraphic::Part part) const {
+Common::Rect NextBigThingEngine::playerBounds(byte facing, uint frame, RoomGraphic::Part part) const {
 	// The body and shadow descriptors give separate inclusive bounds.
 	const uint index = part == RoomGraphic::kShadow;
-	const byte *entry = _descriptors.data() + (_state.facing * kPlayerFrames + frame) * kDescriptorSize;
+	const byte *entry = _descriptors.data() + (facing * kPlayerFrames + frame) * kDescriptorSize;
 	const byte *rect = entry + 12 + index * 16;
 	const uint32 x = READ_LE_UINT32(rect), y = READ_LE_UINT32(rect + 4);
 	const uint32 right = READ_LE_UINT32(rect + 8), bottom = READ_LE_UINT32(rect + 12);
@@ -124,12 +124,17 @@ void NextBigThingEngine::restPlayer() {
 	_idleFrame = _idleTime = 0;
 }
 
-void NextBigThingEngine::drawPlayerPart(RoomGraphic::Part part, const Common::Rect &bounds) {
-	const float scale = _room.playerHeight(_map, _state.position) / 1000.0f;
-	const float lean = tanf(_room.playerSlope(_map, _state.position));
-	const RoomInfo::PlayerLight light = _room.playerLight(_map, _state.position);
-	const bool covered = isPlayerCovered();
-	const Common::Point feet = _state.position - _camera;
+NextBigThingEngine::Figure NextBigThingEngine::playerFigure() const {
+	Figure figure = {_state.position, _state.facing, _zone, _walk.active() ? _walk.frame() : _idleFrame};
+	return figure;
+}
+
+void NextBigThingEngine::drawPlayerPart(const Figure &figure, float opacity, RoomGraphic::Part part, const Common::Rect &bounds) {
+	const float scale = _room.playerHeight(_map, figure.position) / 1000.0f;
+	const float lean = tanf(_room.playerSlope(_map, figure.position));
+	const RoomInfo::PlayerLight light = _room.playerLight(_map, figure.position);
+	const bool covered = isBehind(figure.zone);
+	const Common::Point feet = figure.position - _camera;
 
 	const int first = MAX<int>(0, feet.y + (bounds.top - kFeetY) * scale);
 	const int last = MIN<int>(kHeight, feet.y + (bounds.bottom - kFeetY) * scale);
@@ -162,9 +167,9 @@ void NextBigThingEngine::drawPlayerPart(RoomGraphic::Part part, const Common::Re
 				for (uint j = 0; j < 3; ++j)
 					color[j] += rgb[j] * weight;
 			}
-			float visible = 1;
+			float visible = opacity;
 			if (covered)
-				visible -= _cover[(y + _camera.y) * _room.width + x + _camera.x] / 255.0f;
+				visible *= 1 - _cover[(y + _camera.y) * _room.width + x + _camera.x] / 255.0f;
 			if (part == RoomGraphic::kShadow) {
 				alpha *= light.shadow[3] / 100 * kShadowAlpha;
 				for (uint i = 0; i < 3; ++i)
@@ -186,8 +191,8 @@ void NextBigThingEngine::drawPlayerPart(RoomGraphic::Part part, const Common::Re
 	}
 }
 
-void NextBigThingEngine::drawPlayer() {
-	uint frames[2] = {_walk.active() ? _walk.frame() : _idleFrame, 0}, count = 1;
+void NextBigThingEngine::drawPlayer(const Figure &figure, float opacity) {
+	uint frames[2] = {figure.frame, 0}, count = 1;
 	// At rest, on a side or on the other, a head goes over the body when the player talks or blinks.
 	if (!_walk.active() && (!frames[0] || frames[0] == 41 || frames[0] == 85)) {
 		const uint head = face(isPlayerTalking());
@@ -195,7 +200,7 @@ void NextBigThingEngine::drawPlayer() {
 			frames[count++] = (frames[0] ? frames[0] : 19) + head;
 	}
 	for (uint i = 0; i < count; ++i) {
-		if (!loadPlayerFrame(_state.facing, frames[i])) {
+		if (!loadPlayerFrame(figure.facing, frames[i])) {
 			fail("Cannot load a sprite of the player");
 			return;
 		}
@@ -205,7 +210,7 @@ void NextBigThingEngine::drawPlayer() {
 	for (RoomGraphic::Part part : parts) {
 		Common::Rect bounds;
 		for (uint i = 0; i < count; ++i) {
-			const Common::Rect more = playerBounds(frames[i], part);
+			const Common::Rect more = playerBounds(figure.facing, frames[i], part);
 			if (bounds.isEmpty())
 				bounds = more;
 			else if (!more.isEmpty())
@@ -217,8 +222,8 @@ void NextBigThingEngine::drawPlayer() {
 		bounds.grow(1);
 		_actor.fillRect(bounds, 0);
 		for (uint i = 0; i < count; ++i)
-			_frames[_state.facing * kPlayerFrames + frames[i]].draw(_actor, Common::Point(kPlayerEdge, kPlayerEdge), 0, nullptr, part);
-		drawPlayerPart(part, bounds);
+			_frames[figure.facing * kPlayerFrames + frames[i]].draw(_actor, Common::Point(kPlayerEdge, kPlayerEdge), 0, nullptr, part);
+		drawPlayerPart(figure, opacity, part, bounds);
 	}
 }
 

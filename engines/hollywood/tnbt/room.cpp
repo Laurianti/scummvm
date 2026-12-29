@@ -155,7 +155,8 @@ bool RoomInfo::load(uint room) {
 		hotspot.namePoint = readPoint(file);
 		file.skip(3);
 		hotspot.facing = file.readByte();
-		file.skip(2);
+		hotspot.leavesAtOnce = file.readByte();
+		file.skip(1);
 	}
 	// The scenes know what each action does. The number of its function in the original is not needed.
 	for (uint items = 0; items < 2; ++items) {
