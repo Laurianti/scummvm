@@ -881,6 +881,7 @@ private:
 	void tryCombinations();
 	void turnDial(uint sample, float volume, float step);
 	void enterLaboratory();
+	void setUpSleepers();
 	void updateLaboratory();
 	bool playLaboratoryEntrance(uint way, bool atOnce);
 	void drawLaboratory();
@@ -1017,6 +1018,13 @@ private:
 	void setUpProducerDialogue();
 	void producerReply(uint option);
 	void askAboutMasseur();
+	void enterCaveBridge();
+	void updateCaveBridge();
+	void drawCaveBridge();
+	void advanceCaveBridge();
+	void caveBridgeAction(byte spot, Verb verb, byte item);
+	void barrelAction(Verb verb, byte item);
+	void lookAtBarrel();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

@@ -151,6 +151,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kJungle: enterJungle(); break;
 	case kIceCave: enterIceCave(); break;
 	case kProducersOffice: enterProducersOffice(); break;
+	case kCaveBridge: enterCaveBridge(); break;
 	default:
 		break;
 	}
@@ -394,7 +395,8 @@ NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
 void NextBigThingEngine::showItem(byte item, uint row, uint variant, int second, int third, int room) {
 	// The line starts with the movie, that stays on the last picture until the player has said everything.
 	const ItemInfo &info = itemInfo(item);
-	const uint32 id = TextStore::textId(room < 0 ? chapter() * 100 : room, row, variant);
+	const uint texts = room < 0 ? chapter() * 100 : room;
+	const uint32 id = TextStore::textId(texts, row, variant);
 	int line = _texts.find(id);
 	startLine(line);
 	const Common::String movie = Common::String::format("V%c%u0", 'A' + chapter() - 1, isSecondDream() ? 5 : 0);
@@ -403,9 +405,9 @@ void NextBigThingEngine::showItem(byte item, uint row, uint variant, int second,
 	while (_texts.id(++line) / 10 == id / 10 && startLine(line))
 		finishSpeech();
 	if (second >= 0)
-		inventoryLine(row, second);
+		speak(TextStore::textId(texts, row, second));
 	if (third >= 0)
-		inventoryLine(row, third);
+		speak(TextStore::textId(texts, row, third));
 	_closeup.free();
 }
 
@@ -545,6 +547,7 @@ void NextBigThingEngine::runAction() {
 		case kFlowerpot: flowerpotAction(action.spot); break;
 		case kCrocodile: crocodileAction(action.spot, action.verb, action.item); break;
 		case kIceCave: iceCaveAction(action.spot, action.verb, action.item); break;
+		case kCaveBridge: caveBridgeAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -632,6 +635,7 @@ void NextBigThingEngine::drawRoom() {
 	case kJungle: drawJungle(); break;
 	case kIceCave: drawIceCave(); break;
 	case kProducersOffice: drawProducersOffice(); break;
+	case kCaveBridge: drawCaveBridge(); break;
 	default:
 		drawActor(false);
 		break;
@@ -669,6 +673,7 @@ void NextBigThingEngine::advanceActors() {
 	case kJungle: advanceJungle(); break;
 	case kIceCave: advanceIceCave(); break;
 	case kProducersOffice: _actors[kFitz].advance(); break;
+	case kCaveBridge: advanceCaveBridge(); break;
 	default:
 		break;
 	}

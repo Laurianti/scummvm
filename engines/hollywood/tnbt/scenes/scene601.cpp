@@ -75,21 +75,16 @@ void NextBigThingEngine::enterLaboratory() {
 		{0, 0, 0}, {49, 58, 0}, {22, 22, 2}, {23, 31, 2}, {33, 44, 2}, {19, 21, 2}, {21, 19, 0},
 		{73, 73, 7}, {122, 131, 7}, {95, 95, 9}, {96, 104, 9}, {106, 117, 9}, {92, 94, 9}, {94, 92, 7}, {61, 70, 9}, {70, 61, 2}
 	};
-	static const AnimationState zelssiusStates[] = {
-		{0, 0, 0}, {18, 40, 2}, {41, 41, 2}, {60, 85, 0}, {101, 132, 0}, {136, 136, 5}, {137, 142, 5}, {145, 168, 5}
-	};
-	static const AnimationState lizStates[] = {{0, 0, 0}, {5, 5, 1}, {1, 4, 1}, {11, 14, 0}, {16, 43, 0}};
 	static const AnimationState doorStates[] = {{3, 3, 0}, {4, 25, 2}, {25, 25, 2}, {24, 3, 0}};
 	static const AnimationState elevatorStates[] = {{0, 0, 0}, {1, 25, 2}, {25, 25, 2}, {24, 0, 0}};
 	_actors[kTiedDan].setStates(danStates);
 	_actors[kCagedFly].setStates(flyStates);
-	_actors[kZelssius].setStates(zelssiusStates);
-	_actors[kSleepingLiz].setStates(lizStates);
 	_actors[kLaboratoryDoor].setStates(doorStates);
 	_actors[kLaboratoryDoor].set(kDoorIsClosed);
 	_actors[kElevatorDoor].setStates(elevatorStates);
-	for (uint who = kTiedDan; who <= kSleepingLiz; ++who)
-		restInLaboratory(who);
+	restInLaboratory(kTiedDan);
+	restInLaboratory(kCagedFly);
+	setUpSleepers();
 
 	const byte *flags = _state.flags;
 	const byte part = flags[kChapter6Phase600];
@@ -111,13 +106,26 @@ void NextBigThingEngine::enterLaboratory() {
 		}
 		hotspots[kDoorSpot].nameVariant = flags[kVisitedRoom603];
 		hotspots[kCageSpot].nameVariant = 1;
-		_actors[kZelssius].set(kZelssiusSits);
 		_map.change(RoomMap::kHotspot, kLegSpot, part == 1 ? kLizSpot : 0);
 	}
 	// In the second part Liz is on the chair, with her feet in front of the lever.
 	_map.change(RoomMap::kHotspot, kLizSpot, part == 1 ? kLizSpot : 0);
 	_map.change(RoomMap::kHotspot, kFeetSpot, part == 1 ? kLizSpot : kLeverSpot);
 	updateLaboratory();
+}
+
+void NextBigThingEngine::setUpSleepers() {
+	// From the bridge in the cave one sees them too.
+	static const AnimationState zelssiusStates[] = {
+		{0, 0, 0}, {18, 40, 2}, {41, 41, 2}, {60, 85, 0}, {101, 132, 0}, {136, 136, 5}, {137, 142, 5}, {145, 168, 5}
+	};
+	static const AnimationState lizStates[] = {{0, 0, 0}, {5, 5, 1}, {1, 4, 1}, {11, 14, 0}, {16, 43, 0}};
+	_actors[kZelssius].setStates(zelssiusStates);
+	_actors[kSleepingLiz].setStates(lizStates);
+	if (_state.flags[kChapter6Phase600])
+		_actors[kZelssius].set(kZelssiusSits);
+	restInLaboratory(kZelssius);
+	restInLaboratory(kSleepingLiz);
 }
 
 void NextBigThingEngine::updateLaboratory() {
