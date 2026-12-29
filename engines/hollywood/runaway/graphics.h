@@ -33,6 +33,7 @@ namespace Hollywood {
 class RoomGraphic {
 public:
 	enum Format { kAnimation, kPatch, kMask, kPackedAnimation, kGlass, kWideAnimation, kWidePatch };
+	enum Part { kWhole, kBody, kShadow };
 	bool load(ChunkArchive &archive, uint chunk, Format format);
 	bool loadInterface(Common::File &file, uint chunk);
 	bool loadPatch(Common::Array<byte> data, Format format = kPatch);
@@ -42,8 +43,9 @@ public:
 	Common::Rect bounds(uint frame) const;
 	bool covers(uint frame, int x, int y) const;
 	uint frameCount() const { return _offsets.size(); }
+	// The parts are for 32-bit surfaces, where the shadow can need a color of its own.
 	void draw(Graphics::ManagedSurface &surface, Common::Point origin, uint frame = 0,
-			const Graphics::ManagedSurface *background = nullptr) const;
+			const Graphics::ManagedSurface *background = nullptr, Part part = kWhole) const;
 
 private:
 	bool readFrames(const byte *descriptors, uint frames, uint start);
