@@ -185,7 +185,9 @@ Common::Point RoomInfo::camera(Common::Point position) const {
 }
 
 uint RoomInfo::playerHeight(const RoomMap &map, Common::Point position) const {
-	return CLIP<int>((int)heights.getValOrDefault(map.at(RoomMap::kHeight, position)).at(position), 0, 1000);
+	// Like the original, where a plane goes below zero the player has the full height.
+	const uint16 thousandths = (int)heights.getValOrDefault(map.at(RoomMap::kHeight, position)).at(position);
+	return MIN<uint>(thousandths, 1000);
 }
 
 float RoomInfo::playerSlope(const RoomMap &map, Common::Point position) const {
