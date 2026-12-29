@@ -16,7 +16,7 @@ function that you have changed still does what the original does.
 | `animations.py` | the scene files and the program | where the animations of each room are drawn, how they move and what each action shows, for the classes of the engine |
 | `audio.py`  | the scene files and the program | the music, the noises and the sounds of the steps of each room |
 | `walks.py`  | the program and the data files | every step of some walks in each room, to compare them with the ones of the engine |
-| `picture.py` | the program and the data files | a picture of each room as the original draws it, with the player, and a film of any action |
+| `picture.py` | the program and the data files | a picture of each room as the original draws it, with the player, a film of any action, what is different in a screenshot |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
 They only work with The Next BIG Thing.
@@ -56,7 +56,8 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 |------------------------------------------------|---------------------------------------------------|
 | write the code of a room                       | `tables/scenes/scene_A01.cpp`: every function of the room, with a name and with the calls already translated; `scene_A00.cpp` for what the rooms of chapter 1 share |
 | change a function, and be sure that it still works | `python compare.py useLamp101`: runs it and the original, and tells the first thing that is different |
-| see how a room has to look                     | `played/pictures/room104.png`, or `python picture.py 104 --at 560 800 2` with the player at a point: put it next to yours |
+| see how a room has to look                     | `played/pictures/room104.png`, or `python picture.py 104 --at 560 800 2` with the player at a point |
+| find what is different in a room of your engine | `python picture.py 104 --at 560 800 2 --with mine.png`: where your screenshot is not like the original |
 | draw the animations of a room                  | `played/animations/scene_A01.cpp`: which ones are behind the player, in front or in the place of the player, and what fades |
 | make the characters move                       | the same file: for each state of a character its frames, its sounds and the state that comes after |
 | play the animations of an action               | the end of the same file: the frames, the layers and the sounds of each one, ready for `runActorReplacement()` |
@@ -751,13 +752,27 @@ python picture.py 1043 kTookKey104=1    by the way in 3, with this value in the 
 python picture.py 104 --after 2         with the story as it is after goal 2: see play.py
 python picture.py 104 --at 560 800 2    with the player at this point, facing right
 python picture.py 102 --screen          only what is on the screen, 1920 by 1080
+python picture.py 104 --with mine.png   where a screenshot of your engine is different
 python picture.py useLampWithDoor101    a film of an action
 ```
 
 It goes into the room as `play.py` does and stops when the player can act there. The code of the
 original says which frame is on each layer and where the player is; the pixels come from the
-archives. Compare these pictures with the ones of your engine: something that is on the wrong
-layer, or a player of the wrong size, is seen at once.
+archives.
+
+With `--with` it also looks for what is different in a screenshot of your engine, that must be as large as the
+picture: for a room that scrolls, add `--screen`. Put the player at the same point with `--at`. An invented
+example:
+
+```
+room104_with.png: 5120 of 2073600 pixels are different
+    3040 pixels between 400, 320 and 600, 760
+    2080 pixels between 1200, 80 and 1280, 160
+```
+
+The first place here is somebody who was at another frame, the second one is the cursor. The picture has
+only what is different, over black: something on the wrong layer, or a player of the wrong size, is seen at
+once. Differences of eight levels or less, out of 255, do not count.
 
 There are no words, no icons and no inventory in them. The player stands still, and the other
 characters are at the frame where they happen to be.

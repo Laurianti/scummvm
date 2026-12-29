@@ -25,6 +25,7 @@ picture.py 104                      one room, by the way in 1: played/pictures/r
 picture.py 1043 kTookKey104=1       by the way in 3, with this value in the story
 picture.py 104 --after 2            with the story as it is after goal 2
 picture.py 104 --at 600 800 2       with the player at this point, facing right
+picture.py 104 --with mine.png      where a screenshot of the engine is different
 picture.py useLampWithDoor101       a film of an action: played/pictures/useLampWithDoor101.png
 
 The original says what is on each layer and where the player is, with its size, its light and what hides it. The pixels
@@ -63,8 +64,11 @@ SCREEN = 1920, 1080
 FEET = 541, 890             # the point of the pictures of the player that goes where the player is
 TALL = 1080                 # how tall they are
 SHADOW = 160                # how dark the shadow of the player can be, out of 255
-# Windows reads the backgrounds, that are JPEG pictures.
-READ_JPEG = """Add-Type -AssemblyName System.Drawing
+# Each program rounds the colours in its own way: smaller differences do not count.
+SAME = 8
+CELL = 40                   # the differences are put together in squares of these pixels
+# Windows reads the backgrounds, that are JPEG pictures, and the screenshots.
+READ_PICTURE = """Add-Type -AssemblyName System.Drawing
 $picture = [System.Drawing.Bitmap]::new('%s')
 $area = [System.Drawing.Rectangle]::new(0, 0, $picture.Width, $picture.Height)
 $bits = $picture.LockBits($area, 'ReadOnly', 'Format32bppArgb')
@@ -225,29 +229,42 @@ class Canvas:
         self.pixels[:] = self.pixels.translate(bytes(min(255, int(value * light)) for value in range(256)))
         self.pixels[3::4] = b"\xff" * (self.width * self.height)
 
-    def write(self, path, left=0, top=0, width=None, height=None):
-        width, height = min(width or self.width, self.width), min(height or self.height, self.height)
-        files.write_png(path, width, height, [
-            bytes(self.pixels[at:at + width * 4])
-            for at in range((top * self.width + left) * 4, ((top + height) * self.width + left) * 4, self.width * 4)])
+    def part(self, left, top, width, height):
+        width, height = min(width, self.width), min(height, self.height)
+        return Canvas(width, height, bytearray(b"".join(
+            self.pixels[at:at + width * 4]
+            for at in range((top * self.width + left) * 4, ((top + height) * self.width + left) * 4, self.width * 4))))
+
+    def write(self, path):
+        size = self.width * 4
+        files.write_png(path, self.width, self.height,
+                        [bytes(self.pixels[at:at + size]) for at in range(0, len(self.pixels), size)])
+
+
+def read_file(path):
+    """A picture of any kind that Windows knows, as a Canvas."""
+    with tempfile.TemporaryDirectory() as work:
+        target = os.path.join(work, "pixels")
+        paths = tuple(os.path.abspath(one).replace("'", "''") for one in (path, target))
+        done = subprocess.run(["powershell", "-NoProfile", "-Command", READ_PICTURE % paths],
+                              capture_output=True, text=True)
+        if done.returncode or not os.path.exists(target):
+            sys.exit("Windows could not read a picture:\n" + done.stderr)
+        width, height = map(int, done.stdout.split())
+        with open(target, "rb") as pixels:
+            pixels = bytearray(pixels.read())
+    pixels[0::4], pixels[2::4] = pixels[2::4], pixels[0::4]         # it was blue, green, red
+    return Canvas(width, height, pixels)
 
 
 @functools.lru_cache(4)
 def read_picture(folder, archive, chunk):
     """A JPEG picture of an archive, that fills a layer, as a Canvas."""
     with tempfile.TemporaryDirectory() as work:
-        source, target = os.path.join(work, "picture.jpg"), os.path.join(work, "pixels")
+        source = os.path.join(work, "picture.jpg")
         with open(source, "wb") as out:
             out.write(files.read_chunk(folder, archive, chunk))
-        paths = tuple(path.replace("'", "''") for path in (source, target))
-        done = subprocess.run(["powershell", "-NoProfile", "-Command", READ_JPEG % paths],
-                              capture_output=True, text=True)
-        if done.returncode or not os.path.exists(target):
-            sys.exit("Windows could not read a picture:\n" + done.stderr)
-        width, height = map(int, done.stdout.split())
-        pixels = bytearray(open(target, "rb").read())
-    pixels[0::4], pixels[2::4] = pixels[2::4], pixels[0::4]         # it was blue, green, red
-    return Canvas(width, height, pixels)
+        return read_file(source)
 
 
 @functools.lru_cache(64)
@@ -463,7 +480,7 @@ def enter_room(folder, code, story=(), goal=None):
 
 def draw_room(task):
     """Draw a room in a file. Return what to say about it."""
-    folder, code, story, goal, place, screen, output = task
+    folder, code, story, goal, place, screen, mine, output = task
     game, way, reason = enter_room(folder, code, story, goal)
     if not game:
         return "room %d: nobody gets there. %s" % (way // 10, reason)
@@ -472,8 +489,45 @@ def draw_room(task):
         room.place_player(*place)
     else:
         place = room.place_player_again()
-    draw(folder, room.look()).write(output, *((*room.corner, *SCREEN) if screen else ()))
-    return "%s: by the way in %d, the player is at %d, %d" % (output, way % 10, *place[:2])
+    canvas = draw(folder, room.look())
+    if screen:
+        canvas = canvas.part(*room.corner, *SCREEN)
+    canvas.write(output)
+    text = "%s: by the way in %d, the player is at %d, %d" % (output, way % 10, *place[:2])
+    return text + "\n" + find_differences(canvas, read_file(mine), output[:-4] + "_with.png") if mine else text
+
+
+def find_differences(canvas, other, output):
+    """Write a picture of what is not the same in two pictures, black where they are. Return what to say about it."""
+    if (canvas.width, canvas.height) != (other.width, other.height):
+        return "the other picture is %d x %d, this one %d x %d: see --screen" % (
+            other.width, other.height, canvas.width, canvas.height)
+    result = Canvas(canvas.width, canvas.height, bytearray(b"\0\0\0\xff" * (canvas.width * canvas.height)))
+    size, cells = canvas.width * 4, collections.Counter()
+    for y in range(canvas.height):
+        row = y * size
+        gaps = [abs(one - two) for one, two in zip(canvas.pixels[row:row + size], other.pixels[row:row + size])]
+        for x in range(canvas.width):
+            gap = gaps[x * 4:x * 4 + 3]
+            if max(gap) > SAME:
+                result.pixels[row + x * 4:row + x * 4 + 3] = bytes(min(255, 64 + 2 * value) for value in gap)
+                cells[x // CELL, y // CELL] += 1
+    result.write(output)
+    lines = ["%s: %d of %d pixels are different" % (output, sum(cells.values()), canvas.width * canvas.height)]
+    # The squares that touch each other are one place.
+    places = []
+    while cells:
+        todo, group = [next(iter(cells))], {}
+        while todo:
+            x, y = todo.pop()
+            if (x, y) in cells:
+                group[x, y] = cells.pop((x, y))
+                todo += [(x + across, y + down) for across in (-1, 0, 1) for down in (-1, 0, 1)]
+        columns, rows = zip(*group)
+        places.append((sum(group.values()), min(columns), min(rows), max(columns) + 1, max(rows) + 1))
+    for count, *box in sorted(places, reverse=True)[:8]:
+        lines.append("    %d pixels between %d, %d and %d, %d" % (count, *(value * CELL for value in box)))
+    return "\n".join(lines)
 
 
 # ----- the films
@@ -585,6 +639,7 @@ def main():
     parser.add_argument("--after", type=int, metavar="GOAL", help="the story as play.py game has left it after a goal")
     parser.add_argument("--at", type=int, nargs=3, metavar=("X", "Y", "FACING"), help="where to put the player")
     parser.add_argument("--screen", action="store_true", help="only the part of the room that is on the screen")
+    parser.add_argument("--with", dest="mine", metavar="FILE", help="a screenshot of your engine, to find the differences")
     parser.add_argument("--game", default=files.GAME, help="folder of the game")
     parser.add_argument("-o", "--output", default=PICTURES, help="folder for the pictures (played/pictures)")
     args = parser.parse_intermixed_args()
@@ -605,8 +660,10 @@ def main():
     for code in codes:
         if (code if code < 1000 else code // 10) not in rooms:
             parser.error("%d: there is no such room" % code)
+    if args.mine and len(codes) != 1:
+        parser.error("say which room is in the screenshot")
     tasks = [(args.game, code, [(one.group(1), int(one.group(2))) for one in story], args.after, args.at, args.screen,
-              os.path.join(args.output, "room%d.png" % code)) for code in codes or rooms]
+              args.mine, os.path.join(args.output, "room%d.png" % code)) for code in codes or rooms]
     with concurrent.futures.ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
         for text in pool.map(draw_room, tasks):
             print(text)
