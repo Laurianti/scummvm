@@ -987,6 +987,13 @@ private:
 	void cardTreeAction(Verb verb, byte item);
 	void extinguisherAction(Verb verb, byte item);
 	void parakeetsAction(Verb verb, byte item);
+	void enterJungle();
+	bool playJungleEntrance();
+	void drawJungle();
+	void advanceJungle();
+	void setUpJungleTobby();
+	void advanceJungleTobby();
+	void talkToWish();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
