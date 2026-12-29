@@ -27,7 +27,14 @@ namespace NextBigThing {
 void NextBigThingEngine::startChapter1(uint boot) {
 	_state.items = {kTapeRecorder, kPressPass};
 	if (boot) {
-		enter(boot, Common::Point(1267, 957), 7);
+		// The number of a room can have the one of a way in after it.
+		const uint kBackFromHall = 1012;
+		enter(boot > 999 ? boot / 10 : boot, Common::Point(1267, 957), 7);
+		if (boot == kBackFromHall) {
+			_busy = true;
+			quarrelWithDan();
+			_busy = false;
+		}
 		return;
 	}
 	if (!loadChapter(1)) {
@@ -54,7 +61,7 @@ void NextBigThingEngine::chapter1Goals(byte *goals) const {
 	// Each goal is unknown, to do or done.
 	const byte *flags = _state.flags;
 	goals[0] = flags[kVisitedOffice] ? 2 : 1;
-	if (flags[kVisitedHall])
+	if (flags[kQuarrelled])
 		goals[1] = flags[kChapter1Phase] ? 2 : 1;
 	if (flags[kTakenKit])
 		goals[2] = flags[kTakenJacket] ? 2 : 1;

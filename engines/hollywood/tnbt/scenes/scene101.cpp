@@ -203,6 +203,22 @@ void NextBigThingEngine::giveTicketsToDan() {
 	showGoal(2, TextStore::textId(_room.id, 7, 40));
 }
 
+void NextBigThingEngine::quarrelWithDan() {
+	// The player has seen the hall, and cannot get to the office without some help.
+	const RoomInfo::Hotspot &hotspot = _room.hotspots[kDanSpot];
+	placePlayer(hotspot.walkPoint, hotspot.facing);
+	hold(kTalkChunk, 34, -1, true);
+	setDan(kDanListens);
+	_inConversation = true;
+	for (uint i = 80; i <= 90; ++i)
+		say(0, i);
+	_inConversation = false;
+	setDan(kDanTurnsBack);
+	_state.flags[kQuarrelled] = 1;
+	showGoal(2, TextStore::textId(_room.id, 0, 91));
+	_animation = -1;
+}
+
 void NextBigThingEngine::leanOnCar(bool closer) {
 	if (closer) {
 		animate(kTalkChunk, 27, 32);
