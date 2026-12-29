@@ -113,6 +113,11 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 			playFootstep(!_walk.frame());
 		updatePlace();
 	}
+	if (_event && _system->getMillis() >= _eventTime) {
+		// Only Dan has something to do during a dialogue so far: he turns to the player, or he drinks.
+		setDan(_event == 1 ? kDanTurns : kDanDrinks);
+		_event = 0;
+	}
 	for (_actorTime += elapsed; _actorTime >= kFrameTime; _actorTime -= kFrameTime) {
 		if (!_busy)
 			advancePlayerIdle();

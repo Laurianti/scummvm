@@ -28,6 +28,7 @@
 #include "graphics/framelimiter.h"
 #include "hollywood/runaway/graphics.h"
 #include "hollywood/tnbt/audio.h"
+#include "hollywood/tnbt/dialogue.h"
 #include "hollywood/tnbt/font.h"
 #include "hollywood/tnbt/room.h"
 #include "hollywood/tnbt/scenes/scene.h"
@@ -90,7 +91,8 @@ private:
 	Common::Rect playerBounds(uint frame, RoomGraphic::Part part) const;
 	bool loadGraphic(uint chunk);
 	bool isBlinking() const { return _time % 3100 >= 2950; }
-	bool isPlayerTalking() const { return _speaking && _speaker == (_character == kLiz ? TextStore::kLizSpeaker : TextStore::kDanSpeaker); }
+	byte playerSpeaker() const { return _character == kLiz ? TextStore::kLizSpeaker : TextStore::kDanSpeaker; }
+	bool isPlayerTalking() const { return _speaking && _speaker == playerSpeaker(); }
 	uint face(bool talking) const { return talking ? mouthFrame() : isBlinking(); }
 	uint mouthFrame() const;
 	void advancePlayerIdle();
@@ -108,9 +110,10 @@ private:
 	void setCursorTile(int tile);
 	void updatePointer();
 	void click(bool right);
+	int choose();
 	void draw();
-	void drawSubtitle();
 	void drawHotspotName();
+	uint32 speakerColor(byte speaker) const;
 
 	uint chapter() const { return _state.room / 100; }
 	void playEffect(uint sample, float side = 0.5f, float volume = 1);
@@ -123,11 +126,15 @@ private:
 	void updateParkingLot();
 	void setDan(DanState state);
 	void waitForDan(DanState state);
+	void waitForDan();
 	void advanceDan();
 	void drawParkingLot();
 	void parkingLotAction(byte spot, Verb verb, byte item);
 	void danAction(Verb verb, byte item);
 	void talkToDan();
+	void leanOnCar(bool closer);
+	void setUpDanDialogue();
+	void danReply(uint menu, uint option);
 	void trunkAction(Verb verb);
 	void hipFlaskAction(Verb verb, byte item);
 	void hoodAction(Verb verb, byte item);
@@ -139,6 +146,8 @@ private:
 	ChunkArchive _archive, _sprites;
 	Graphics::ManagedSurface _screen, _background, _actor, _cursors;
 	Font _font, _lineFont;
+	Dialogue _dialogue;
+	DialogueChoices _choices;
 	TextStore _texts;
 	RoomInfo _room;
 	RoomMap _map;
@@ -162,7 +171,8 @@ private:
 	byte _speaker = 0, _lastStep = 0;
 	DanState _dan = kDanAway;
 	uint _npcFrame = 0, _actorTime = 0;
-	uint32 _time = 0, _speechStart = 0, _cursorStart = 0;
+	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0;
+	byte _event = 0;
 	bool _busy = false, _speaking = false, _animationTalks = false, _inConversation = false;
 };
 

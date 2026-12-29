@@ -65,6 +65,9 @@ void NextBigThingEngine::speak(uint32 id) {
 		finishSpeech();
 		++line;
 	}
+	// The answers wait for whoever is moving.
+	if (_inConversation)
+		waitForDan();
 }
 
 void NextBigThingEngine::finishSpeech() {

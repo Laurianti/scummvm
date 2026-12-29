@@ -20,7 +20,9 @@
  */
 
 #include "common/config-manager.h"
+#include "common/events.h"
 #include "common/memstream.h"
+#include "common/system.h"
 #include "graphics/cursorman.h"
 #include "hollywood/tnbt/engine.h"
 #include "image/png.h"
@@ -102,10 +104,11 @@ void NextBigThingEngine::setCursorTile(int tile) {
 }
 
 void NextBigThingEngine::updatePointer() {
-	CursorMan.showMouse(!_busy);
-	if (_busy)
+	const bool enabled = !_busy || !_choices.empty();
+	CursorMan.showMouse(enabled);
+	if (!enabled)
 		return;
-	const byte spot = hotspotAt(_mouse);
+	const byte spot = _busy ? 0 : hotspotAt(_mouse);
 	if (spot != _spot) {
 		const Verb verb = defaultVerb(spot);
 		if (spot && (!_spot || _verb != verb))
@@ -141,42 +144,61 @@ void NextBigThingEngine::click(bool right) {
 	_busy = false;
 }
 
-void NextBigThingEngine::draw() {
-	drawRoom();
-	if (_speaking)
-		drawSubtitle();
-	else if (!_busy)
-		drawHotspotName();
+int NextBigThingEngine::choose() {
+	const Common::Array<byte> options = _dialogue.visibleOptions();
+	if (options.empty())
+		return -1;
+	// The player does not have to choose the last option of a menu.
+	int selected = 0;
+	if (options.size() > 1) {
+		Common::Array<Common::U32String> labels;
+		for (byte number : options)
+			labels.push_back(_texts.get(_room.id, _dialogue.option(number).row, _dialogue.option(number).variant));
+		_choices.set(_lineFont, labels);
+		selected = -1;
+		bool cancel = false;
+		while (running() && !cancel && selected < 0) {
+			tick();
+			Common::Event event;
+			while (selected < 0 && _eventMan->pollEvent(event)) {
+				if (event.type == Common::EVENT_MOUSEMOVE)
+					_mouse = event.mouse;
+				else if (event.type == Common::EVENT_LBUTTONDOWN)
+					selected = _choices.choiceAt(event.mouse);
+				else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
+					cancel = true;
+			}
+		}
+		_choices = DialogueChoices();
+	}
+	if (selected < 0)
+		return -1;
+	const uint number = options[selected];
+	_dialogue.choose(number);
+	const Dialogue::Option option = _dialogue.option(number);
+	_event = option.event;
+	_eventTime = _system->getMillis() + option.delay * 250;
+	if (!option.silent)
+		say(option.row, option.variant);
+	if (option.answerRow || option.answerVariant)
+		say(option.answerRow, option.answerVariant);
+	return number;
 }
 
-void NextBigThingEngine::drawSubtitle() {
-	if (_subtitle.empty() || (!ConfMan.getBool("subtitles") && !ConfMan.getBool("speech_mute")))
-		return;
-	// The words are on a dark rectangle with round corners.
-	const int kMaxWidth = 1680, kMiddle = 950, kBottom = 1060, kLineHeight = 43, kRadius = 16;
-	const int kMarginX = 30, kMarginY = 15;
-	Common::Array<Common::U32String> lines;
-	const int width = _lineFont.wordWrapText(_subtitle, kMaxWidth, lines) + 2 * kMarginX;
-	const int height = (lines.size() - 1) * kLineHeight + _lineFont.getFontHeight() + 2 * kMarginY;
-	const Common::Rect box(kMiddle - width / 2, kBottom - height, kMiddle - width / 2 + width, kBottom);
-	for (int y = box.top; y < box.bottom; ++y) {
-		const int down = MAX(0, kRadius - MIN(y - box.top, box.bottom - 1 - y));
-		const int inside = kRadius - (int)sqrtf(kRadius * kRadius - down * down);
-		uint32 *pixel = (uint32 *)_screen.getBasePtr(box.left + inside, y);
-		for (int x = box.left + inside; x < box.right - inside; ++x, ++pixel) {
-			byte r, g, b;
-			_screen.format.colorToRGB(*pixel, r, g, b);
-			*pixel = _screen.format.RGBToColor(r / 2, g / 2, b / 2);
-		}
-	}
+uint32 NextBigThingEngine::speakerColor(byte speaker) const {
 	static const byte colors[][3] = {{255, 192, 0}, {144, 246, 255}, {255, 255, 255}};
-	const byte *color = colors[_speaker >= TextStore::kNarrator && _speaker <= TextStore::kDanSpeaker ? _speaker - TextStore::kNarrator : 2];
-	int y = box.top + kMarginY;
-	for (const Common::U32String &line : lines) {
-		_lineFont.drawString(&_screen, line, box.left, y, width, _screen.format.RGBToColor(color[0], color[1], color[2]),
-			Graphics::kTextAlignCenter);
-		y += kLineHeight;
-	}
+	const byte *color = colors[speaker >= TextStore::kNarrator && speaker <= TextStore::kDanSpeaker ? speaker - TextStore::kNarrator : 2];
+	return _screen.format.RGBToColor(color[0], color[1], color[2]);
+}
+
+void NextBigThingEngine::draw() {
+	drawRoom();
+	if (!_choices.empty())
+		_choices.draw(_screen, _lineFont, _mouse, speakerColor(playerSpeaker()), _screen.format.RGBToColor(0, 160, 255));
+	else if (_speaking && !_subtitle.empty() && (ConfMan.getBool("subtitles") || ConfMan.getBool("speech_mute")))
+		drawSubtitle(_screen, _lineFont, _subtitle, speakerColor(_speaker));
+	else if (!_busy)
+		drawHotspotName();
 }
 
 void NextBigThingEngine::drawHotspotName() {

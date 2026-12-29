@@ -44,7 +44,10 @@ enum MansionItem {
 
 enum Flag {
 	kChapter1Phase, kVisitedHall,
+	kVisitedVestibule, kMetEdgar, kTakenTickets,
 	kSeenTrunk, kTriedTrunk, kTakenCan, kTakenHipFlask, kFilledCan, kSeenHood,
+	kThreatenedDan, kAskedFault, kAskedOffice, kAskedForHelp, kToldStory, kAccusedDan, kAskedAntifreeze,
+	kStoppedGuessing, kDiscussedMonsters, kAskedPunishment,
 	kFlagCount
 };
 
