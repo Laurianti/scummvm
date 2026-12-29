@@ -47,6 +47,7 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 	if (_chapter == chapter)
 		return true;
 	_chapter = chapter;
+	_character = chapter == 1 || chapter == 4 || chapter == 5 ? kLiz : kDan;
 	stopSounds();
 	ChunkArchive archive;
 	const Common::Path name = itemArchive(chapter);
@@ -64,9 +65,14 @@ bool NextBigThingEngine::loadRoom(uint id) {
 		_room.turnWall(_state.flags[kChangedRecord]);
 	if (id == kStoreroom && _state.flags[kUsedBeltWithTobby202])
 		_room.openTrapdoor(_state.flags[kAsked204_92_23]);
-	return openArchive(_archive, Common::Path(Common::String::format("RESOURCE.%c%02u", 'A' + id / 100 - 1, id % 100))) &&
-		loadBackground() && _map.load(_archive, _room.maps, _room.width, _room.height) && _walkMap.load(_archive, _room.routes) &&
-		loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
+	const Common::Path name(Common::String::format("RESOURCE.%c%02u", 'A' + id / 100 - 1, id % 100));
+	if (!openArchive(_archive, name) || !loadBackground())
+		return false;
+	if (!_room.maps)
+		_map = RoomMap();
+	else if (!_map.load(_archive, _room.maps, _room.width, _room.height) || !_walkMap.load(_archive, _room.routes))
+		return false;
+	return loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
 }
 
 bool NextBigThingEngine::openRoom(uint id) {
@@ -151,6 +157,9 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kStoreroom: return playStoreroomEntrance(way, atOnce);
 	case kBackyard: return playBackyardEntrance(way, atOnce);
 	case kPier: return playPierEntrance(way);
+	case kTheaterBooth:
+		meetKromHa();
+		return true;
 	case kFlysShip: return playFlysShipEntrance(way, atOnce);
 	default:
 		return false;
@@ -264,7 +273,7 @@ void NextBigThingEngine::take(byte item, uint row, uint variant, uint room, uint
 	playInterfaceSound(1);
 	_spot = item;
 	_cursorStart = _time;
-	speak(TextStore::textId(room ? room : _room.id, row, variant));
+	speak(TextStore::textId(room ? room : _room.texts, row, variant));
 	if (other)
 		speak(other);
 	_spot = 0;
@@ -438,6 +447,7 @@ void NextBigThingEngine::drawRoom() {
 	case kParkingLotByDay: drawParkingLotByDay(); break;
 	case kPier: drawPier(); break;
 	case kFlysShip: drawFlysShip(); break;
+	case kTheaterBooth: drawTheaterBooth(); break;
 	default:
 		drawActor(false);
 		break;

@@ -30,7 +30,8 @@ namespace NextBigThing {
 enum SceneId {
 	kParkingLot = 101, kMansion, kHall, kVestibule, kCoatCheck, kHallway, kOffice, kBeverleysOffice, kReadingRoom = 110,
 	kParkingLotByDay = 201, kMansionByDay, kPier, kFlysShip, kStoreroom = 206, kBackyard = 208,
-	kTemple = 301
+	kBedroom = 301, kOraclesRoom, kCourtyard, kCrypt, kTheater, kAltarRoom = 309, kTheaterBooth,
+	kDiningRoom = 401
 };
 
 enum Character {

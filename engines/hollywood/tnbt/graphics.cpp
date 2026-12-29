@@ -41,7 +41,6 @@ bool NextBigThingEngine::openArchive(ChunkArchive &archive, const Common::Path &
 }
 
 bool NextBigThingEngine::loadPlayer(uint chapter, uint sprites) {
-	_character = chapter == 1 || chapter == 4 || chapter == 5 ? kLiz : kDan;
 	if (!openArchive(_sprites, Common::Path(Common::String::format("RESOURCE.SP%u", chapter))))
 		return false;
 	uint bank = sprites * 9;

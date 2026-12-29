@@ -27,7 +27,7 @@ namespace NextBigThing {
 void NextBigThingEngine::startChapter3() {
 	// Dan is in the temple of Krom-ha.
 	_state.items = {kNoTickets, kTempleBat, kRemoteControl};
-	enter(kTemple, 1);
+	enter(kTheaterBooth, 1);
 }
 
 NextBigThingEngine::ItemInfo NextBigThingEngine::chapter3Item(byte item) const {

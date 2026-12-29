@@ -80,6 +80,8 @@ private:
 	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord, kThemeMusic, kSceneMusic };
 	// In chapter 2 the ship and the storeroom have a music of their own. The one of a movie can go on after it.
 	enum { kDayMusic, kShipMusic, kStoreroomMusic, kMovieMusic = 7 };
+	// In the temple of chapter 3 the characters have their own music, and another one is for the embraces.
+	enum { kTempleMusic, kCharacterMusic, kLoveMusic, kShellGameMusic = 6 };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
@@ -315,7 +317,7 @@ private:
 	void playStep(float side, int surface = -1, bool stop = false);
 	void say(uint row, uint variant);
 	// Somebody interrupts who is speaking, before the last word.
-	void sayInterrupted(uint row, uint variant);
+	void sayInterrupted(uint row, uint variant, uint cut = 400);
 	// Somebody says the same words together with the player.
 	void sayTogether(uint row, uint variant, uint otherRow, uint otherVariant);
 	void inventoryLine(uint row, uint variant);
@@ -575,6 +577,8 @@ private:
 	void callFly();
 	void talkToFly();
 	void flyReply(uint menu, uint option);
+	void meetKromHa();
+	void drawTheaterBooth();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

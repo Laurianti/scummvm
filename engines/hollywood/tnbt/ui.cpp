@@ -430,7 +430,7 @@ int NextBigThingEngine::choose() {
 	if (options.size() > 1) {
 		Common::Array<Common::U32String> labels;
 		for (byte number : options)
-			labels.push_back(_texts.get(_room.id, _dialogue.option(number).row, _dialogue.option(number).variant));
+			labels.push_back(_texts.get(_room.texts, _dialogue.option(number).row, _dialogue.option(number).variant));
 		_choices.set(_lineFont, labels);
 		selected = -1;
 		bool cancel = false;

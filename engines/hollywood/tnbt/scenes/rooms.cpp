@@ -129,8 +129,11 @@ static const struct {
 };
 
 void RoomInfo::loadScene() {
+	// A close-up has only its picture, and the lines of another room.
+	const bool closeUp = id == kTheaterBooth;
+	texts = closeUp ? (uint)kBedroom : id;
 	background = 0;
-	maps = 1;
+	maps = !closeUp;
 	routes = 3;
 	hasPlayer = false;
 	covers.clear();

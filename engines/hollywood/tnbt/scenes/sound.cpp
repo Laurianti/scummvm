@@ -152,7 +152,7 @@ void NextBigThingEngine::playStep(float side, int surface, bool stop) {
 }
 
 void NextBigThingEngine::say(uint row, uint variant) {
-	speak(TextStore::textId(_room.id, row, variant));
+	speak(TextStore::textId(_room.texts, row, variant));
 }
 
 void NextBigThingEngine::inventoryLine(uint row, uint variant) {
@@ -188,17 +188,17 @@ void NextBigThingEngine::speak(uint32 id) {
 }
 
 void NextBigThingEngine::sayTogether(uint row, uint variant, uint otherRow, uint otherVariant) {
-	const int other = _texts.find(TextStore::textId(_room.id, otherRow, otherVariant));
-	_together = startLine(_texts.find(TextStore::textId(_room.id, row, variant)));
+	const int other = _texts.find(TextStore::textId(_room.texts, otherRow, otherVariant));
+	_together = startLine(_texts.find(TextStore::textId(_room.texts, row, variant)));
 	if (_together && other >= 0)
 		_audio.playOtherLine(_texts.id(other), TextStore::isRobot(_texts.speaker(other)));
 	finishSpeech();
 	_together = false;
 }
 
-void NextBigThingEngine::sayInterrupted(uint row, uint variant) {
-	if (startLine(_texts.find(TextStore::textId(_room.id, row, variant))))
-		finishSpeech(400);
+void NextBigThingEngine::sayInterrupted(uint row, uint variant, uint cut) {
+	if (startLine(_texts.find(TextStore::textId(_room.texts, row, variant))))
+		finishSpeech(cut);
 }
 
 void NextBigThingEngine::finishSpeech(uint cut) {

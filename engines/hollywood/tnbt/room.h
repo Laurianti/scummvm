@@ -128,7 +128,8 @@ struct RoomInfo {
 	float playerSlope(const RoomMap &map, Common::Point position) const;
 	PlayerLight playerLight(const RoomMap &map, Common::Point position) const;
 
-	uint id = 0;
+	// The lines can be the ones of another room.
+	uint id = 0, texts = 0;
 	int width = 0, height = 0;
 	// The screen moves inside the first one while the player moves inside the second one.
 	Common::Rect scrolling, scrollingPlayer;
@@ -140,7 +141,7 @@ struct RoomInfo {
 	byte sprites = 0;
 	// Where a click can take the player.
 	Common::Rect floor;
-	// The chunks with the picture of the room, with its maps and with the routes.
+	// The chunks with the picture of the room, with its maps and with the routes. A close-up has only the first one.
 	byte background = 0, maps = 1, routes = 3;
 	// The chunks with what hides the player.
 	Common::Array<byte> covers;
