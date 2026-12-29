@@ -126,7 +126,6 @@ void WalkPath::reset(Common::Point position, byte frame) {
 	_waypoints.clear();
 	_steps.clear();
 	_index = _elapsed = 0;
-	_footContact = false;
 }
 
 void WalkPath::append(Step &step, byte frame) {
@@ -191,11 +190,11 @@ void WalkPath::appendLeg(Step &step, Common::Point target, const Common::Array<f
 	append(step, step.frame);
 }
 
-static byte facingTo(Common::Point position, Common::Point target) {
+byte WalkPath::facingTo(Common::Point position, Common::Point target, bool sides) {
 	const int dx = target.x - position.x, dy = target.y - position.y;
 	if (!dx || ABS(dy) > ABS(dx))
 		return dy > 0 ? 4 : 0;
-	if (ABS(dy) < ABS(dx) * 0.176327f)
+	if (sides && ABS(dy) < ABS(dx) * 0.176327f)
 		return dx > 0 ? 2 : 6;
 	return dy >= 0 ? (dx > 0 ? 3 : 5) : (dx > 0 ? 1 : 7);
 }
@@ -243,7 +242,7 @@ void WalkPath::start(const RoomInfo &room, const RoomMap &map, const byte *strid
 			step.frame = nextFrame(step.frame);
 			break;
 		}
-		appendTurn(step, _waypoints[i].facing != 0xff ? _waypoints[i].facing : facingTo(step.position, target));
+		appendTurn(step, _waypoints[i].facing != 0xff ? _waypoints[i].facing : facingTo(step.position, target, true));
 		step.frame = nextFrame(step.frame);
 		const float distance = step.facing % 4 ? ABS(target.x - step.position.x) : ABS(target.y - step.position.y);
 		appendLeg(step, target, findStrides(step.frame, distance, strides[step.facing], room.playerHeight(map, step.position),
@@ -277,9 +276,7 @@ uint WalkPath::advance(uint elapsed, Common::Point &position, byte &facing) {
 	uint footsteps = 0;
 	for (_elapsed += elapsed; _elapsed >= kFrameDuration && active(); _elapsed -= kFrameDuration) {
 		const Step &step = _steps[_index++];
-		const bool contact = !_footContact && (step.frame == 6 || step.frame == 12 || step.frame == 0);
-		footsteps += contact;
-		_footContact = contact;
+		footsteps += step.frame == 2 || step.frame == 8 || step.frame == 15 || !step.frame;
 		position = _position = step.position;
 		facing = step.facing;
 		_frame = step.frame;

@@ -75,12 +75,21 @@ struct RoomInfo {
 		float shadow[4];
 	};
 
+	// What the player does before an action.
+	enum Approach { kTurn, kWalk, kWalkFreely, kWalkAway };
+
 	struct Hotspot {
-		byte verbs = 0, verb = 0, facing = 0xff;
-		bool leavesAtOnce = false;
+		// The verbs are a pair, and the first one that the cursor shows.
+		byte verbs = 0, verb = 0;
+		// The cursor of an exit is an arrow, that can go through a door or up some stairs.
+		byte arrow = 0, arrowDirection = 0;
+		byte facing = 0xff;
 		Common::Point walkPoint, turnPoint;
 		// Where the hotspot is, to choose on which side of the cursor its name goes.
 		Common::Point namePoint;
+		// For each verb. The other actions on the hotspot are for the items.
+		byte approaches[5] = {};
+		Common::HashMap<byte, byte> itemApproaches;
 	};
 
 	bool load(uint room);

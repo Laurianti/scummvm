@@ -85,6 +85,8 @@ public:
 	uint advance(uint elapsed, Common::Point &position, byte &facing);
 	bool active() const { return _index < _steps.size(); }
 	byte frame() const { return _frame; }
+	// The sides are only for walking.
+	static byte facingTo(Common::Point position, Common::Point target, bool sides);
 
 private:
 	struct Step {
@@ -103,7 +105,6 @@ private:
 	Common::Array<Step> _steps;
 	uint _index = 0, _elapsed = 0;
 	byte _frame = 0;
-	bool _footContact = false;
 };
 
 } // End of namespace NextBigThing

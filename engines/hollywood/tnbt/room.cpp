@@ -142,15 +142,29 @@ bool RoomInfo::load(uint room) {
 		Hotspot &hotspot = hotspots[spot];
 		hotspot.verbs = file.readByte();
 		hotspot.verb = file.readByte();
-		file.skip(2); // Arrow of the exits
+		hotspot.arrow = file.readByte();
+		hotspot.arrowDirection = file.readByte();
 		hotspot.walkPoint = readPoint(file);
 		hotspot.turnPoint = readPoint(file);
 		file.skip(4); // Marker
 		hotspot.namePoint = readPoint(file);
 		file.skip(3);
 		hotspot.facing = file.readByte();
-		hotspot.leavesAtOnce = file.readByte() != 0;
-		file.skip(1);
+		file.skip(2);
+	}
+	// The scenes know what each action does. The number of its function in the original is not needed.
+	for (uint items = 0; items < 2; ++items) {
+		for (uint entries = file.readByte(); entries; --entries) {
+			const uint spot = file.readByte(), action = file.readByte();
+			file.skip(2);
+			const byte approach = file.readByte();
+			if (spot >= kHotspotCount || (!items && action >= ARRAYSIZE(hotspots[spot].approaches)))
+				return false;
+			if (items)
+				hotspots[spot].itemApproaches[action] = approach;
+			else
+				hotspots[spot].approaches[action] = approach;
+		}
 	}
 	return !file.err() && !file.eos();
 }

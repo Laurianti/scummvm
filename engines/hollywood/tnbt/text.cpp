@@ -41,15 +41,20 @@ bool TextStore::load() {
 	return file.read(_records.data(), _records.size()) == _records.size();
 }
 
-Common::U32String TextStore::get(uint room, uint group, uint index) const {
-	const uint32 id = room * 100000 + group * 1000 + index * 10;
+int TextStore::find(uint32 id) const {
 	const uint32 *found = Common::lowerBound(_ids.begin(), _ids.end(), id);
-	if (found == _ids.end() || *found != id)
-		return Common::U32String();
-	const uint position = found - _ids.begin();
+	return found == _ids.end() || *found != id ? -1 : found - _ids.begin();
+}
+
+Common::U32String TextStore::read(uint position) const {
 	byte record[kTextSize];
 	memcpy(record, &_records[position * kRecordSize], kTextSize);
 	return decodeRunawayText(record, kTextSize, position & 0xff);
+}
+
+Common::U32String TextStore::get(uint room, uint group, uint index) const {
+	const int position = find(textId(room, group, index));
+	return position < 0 ? Common::U32String() : read(position);
 }
 
 } // End of namespace NextBigThing

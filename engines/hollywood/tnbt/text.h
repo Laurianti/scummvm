@@ -31,7 +31,16 @@ namespace NextBigThing {
 // RESOURCE.003 stores the sorted text ids, followed by a fixed-size record for each text.
 class TextStore {
 public:
+	// Who says a line. The others are in the texts too, but no code needs their names yet.
+	enum Speaker { kNarrator = 2, kLizSpeaker, kDanSpeaker };
+
 	bool load();
+	static uint32 textId(uint room, uint group, uint index) { return room * 100000 + group * 1000 + index * 10; }
+	// The position of a text, or -1. The parts of a long line have the next ids and follow each other.
+	int find(uint32 id) const;
+	uint32 id(uint position) const { return position < _ids.size() ? _ids[position] : 0; }
+	Common::U32String read(uint position) const;
+	byte speaker(uint position) const { return _records[position * kRecordSize + kTextSize]; }
 	Common::U32String get(uint room, uint group, uint index) const;
 
 private:
