@@ -83,6 +83,7 @@ bool NextBigThingEngine::playMovie(const Common::String &name, bool hold, uint f
 	uint next = 0;
 	int text = -1;
 	bool skipped = false;
+	_movie = &decoder;
 	while (running() && !skipped && !decoder.endOfVideo() && (!last || decoder.getCurFrame() + 1 < (int)last)) {
 		skipped = poll(false);
 		if (!decoder.needsUpdate()) {
@@ -107,11 +108,12 @@ bool NextBigThingEngine::playMovie(const Common::String &name, bool hold, uint f
 			drawSubtitle(_screen, _lineFont, _subtitle, speakerColor(_speaker));
 		present();
 	}
+	_movie = nullptr;
 	if (skipped && _speaking) {
 		_audio.stopSpeech();
 		_speaking = false;
 	}
-	_time = _system->getMillis();
+	_time = gameTime();
 	return !skipped && running();
 #else
 	return false;

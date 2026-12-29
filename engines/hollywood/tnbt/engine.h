@@ -38,6 +38,7 @@
 
 namespace Video {
 class BinkDecoder;
+class VideoDecoder;
 }
 
 namespace Hollywood {
@@ -54,6 +55,9 @@ public:
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	bool copySaveThumbnail(Graphics::Surface &thumbnail);
+
+protected:
+	void pauseEngineIntern(bool pause) override;
 
 private:
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
@@ -106,9 +110,11 @@ private:
 	};
 
 	bool running() const;
+	uint32 gameTime() const { return _system->getMillis() - _pausedTime; }
 	void fail(const char *message);
 	bool poll(bool interactive);
 	void pressKey(uint action);
+	void pauseGame();
 	void tick();
 	void advanceScene(uint elapsed);
 	void wait(uint duration);
@@ -249,6 +255,7 @@ private:
 	ChunkArchive _archive, _sprites;
 	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture, _toolbarLayer;
 	Common::SharedPtr<Video::BinkDecoder> _helpMovie;
+	Video::VideoDecoder *_movie = nullptr;
 	Font _font, _lineFont;
 	Dialogue _dialogue;
 	DialogueChoices _choices;
@@ -284,7 +291,7 @@ private:
 	uint _helpGesture = 0, _helpFrame = 0, _helpTime = 0;
 	DanState _dan = kDanAway;
 	uint _npcFrame = 0, _actorTime = 0;
-	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0;
+	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
 	byte _event = 0;
 	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false;
 	bool _toolbarCalled = false, _toolbarEntered = false;

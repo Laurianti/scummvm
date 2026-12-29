@@ -251,7 +251,12 @@ Common::Array<Common::Keymap *> RunawayMenuEngine::initKeymaps(const Common::Str
 	action->addDefaultInputMapping("JOY_B");
 	keymap->addAction(action);
 
-	if (!tnbt) {
+	if (tnbt) {
+		action = new Action(kStandardActionPause, _("Pause"));
+		action->setCustomEngineActionEvent(kPauseGame);
+		action->addDefaultInputMapping("SPACE");
+		keymap->addAction(action);
+	} else {
 		action = new Action("SCROLL_LEFT", _("Scroll left"));
 		action->setCustomEngineActionEvent(kScrollLeft);
 		action->addDefaultInputMapping("LEFT");

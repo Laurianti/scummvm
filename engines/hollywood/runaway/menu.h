@@ -45,7 +45,8 @@ public:
 		kPauseMenu,
 		kToggleHotspots,
 		kShowHints,
-		kShowAlmanac
+		kShowAlmanac,
+		kPauseGame
 	};
 
 protected:

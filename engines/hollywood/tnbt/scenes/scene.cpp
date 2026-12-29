@@ -136,9 +136,9 @@ void NextBigThingEngine::animate(uint chunk, uint first, int last, int companion
 	const int end = last < 0 ? (int)_graphics[chunk].frameCount() - 1 : last;
 	const bool reverse = (int)first > end;
 	const uint length = reverse ? first - end : end - first;
-	const uint32 start = _system->getMillis();
+	const uint32 start = gameTime();
 	while (running()) {
-		const uint elapsed = (_system->getMillis() - start) / kFrameTime;
+		const uint elapsed = (gameTime() - start) / kFrameTime;
 		if (poll(false) || elapsed > length)
 			break;
 		hold(chunk, reverse ? first - elapsed : first + elapsed, companion);

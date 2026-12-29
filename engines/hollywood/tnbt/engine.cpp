@@ -27,6 +27,7 @@
 #include "graphics/cursorman.h"
 #include "hollywood/runaway/menu.h"
 #include "hollywood/tnbt/engine.h"
+#include "video/video_decoder.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -45,6 +46,17 @@ void NextBigThingEngine::initializePath(const Common::FSNode &path) {
 bool NextBigThingEngine::hasFeature(EngineFeature feature) const {
 	return feature == kSupportsReturnToLauncher || feature == kSupportsSubtitleOptions ||
 		feature == kSupportsSavingDuringRuntime || feature == kSupportsLoadingDuringRuntime;
+}
+
+void NextBigThingEngine::pauseEngineIntern(bool pause) {
+	Engine::pauseEngineIntern(pause);
+	if (_movie)
+		_movie->pauseVideo(pause);
+	// The clock of the game stops.
+	if (pause)
+		_pauseTime = _system->getMillis();
+	else
+		_pausedTime += _system->getMillis() - _pauseTime;
 }
 
 bool NextBigThingEngine::running() const {
@@ -69,7 +81,7 @@ Common::Error NextBigThingEngine::run() {
 	syncSoundSettings();
 	// Until the mouse moves nobody knows where it is.
 	_mouse = Common::Point(kWidth / 2, kHeight / 2);
-	_time = _system->getMillis();
+	_time = gameTime();
 	if (ConfMan.hasKey("save_slot"))
 		_error = loadGameState(ConfMan.getInt("save_slot"));
 	else
@@ -80,7 +92,7 @@ Common::Error NextBigThingEngine::run() {
 			tick();
 		if (_inventory || _summary)
 			continue;
-		if (_exitSpot && _system->getMillis() - _clickTime >= kDoubleClickTime) {
+		if (_exitSpot && gameTime() - _clickTime >= kDoubleClickTime) {
 			startAction(_exitSpot, kGo);
 			_exitSpot = 0;
 		}
@@ -107,7 +119,9 @@ bool NextBigThingEngine::poll(bool interactive) {
 				advance = true;
 			break;
 		case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
-			if (interactive)
+			if (event.customType == RunawayMenuEngine::kPauseGame)
+				pauseGame();
+			else if (interactive)
 				pressKey(event.customType);
 			else if (event.customType == RunawayMenuEngine::kCancelAction || event.customType == RunawayMenuEngine::kSkip)
 				advance = true;
@@ -159,9 +173,53 @@ void NextBigThingEngine::pressKey(uint action) {
 	}
 }
 
+void NextBigThingEngine::pauseGame() {
+	// The screen gets darker, with a picture in the middle, until the same key comes again.
+	const uint kPauseChunk = 63, kPauseSound = 6, kDark = 95;
+	ChunkArchive archive;
+	Graphics::ManagedSurface picture;
+	if (!openArchive(archive, "RESOURCE.IFZ") || !loadPicture(archive, kPauseChunk, picture)) {
+		fail("Cannot load the picture of the pause");
+		return;
+	}
+	// The picture has its own dark background.
+	Common::Rect area(picture.w, picture.h);
+	area.moveTo((kWidth - picture.w) / 2, (kHeight - picture.h) / 2);
+	for (int y = 0; y < kHeight; ++y) {
+		uint32 *pixel = (uint32 *)_screen.getBasePtr(0, y);
+		for (int x = 0; x < kWidth; ++x, ++pixel) {
+			if (area.contains(x, y))
+				continue;
+			byte r, g, b;
+			_screen.format.colorToRGB(*pixel, r, g, b);
+			*pixel = _screen.format.RGBToColor(r * kDark / 255, g * kDark / 255, b * kDark / 255);
+		}
+	}
+	_screen.transBlitFrom(picture, Common::Point(area.left, area.top));
+	present();
+	const bool pointer = CursorMan.showMouse(false);
+	PauseToken pause = pauseEngine();
+	playInterfaceSound(kPauseSound);
+	bool paused = true;
+	while (running() && paused) {
+		Common::Event event;
+		while (_eventMan->pollEvent(event)) {
+			if (event.type == Common::EVENT_MOUSEMOVE)
+				_mouse = event.mouse;
+			else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == RunawayMenuEngine::kPauseGame)
+				paused = false;
+		}
+		_system->updateScreen();
+		_system->delayMillis(10);
+	}
+	pause.clear();
+	playInterfaceSound(kPauseSound);
+	CursorMan.showMouse(pointer);
+}
+
 void NextBigThingEngine::tick() {
 	_limiter.startFrame();
-	const uint32 now = _system->getMillis();
+	const uint32 now = gameTime();
 	advanceScene(MIN<uint32>(now - _time, 100));
 	_time = now;
 	updatePointer();
@@ -195,7 +253,7 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 		}
 		updatePlace();
 	}
-	if (_event && _system->getMillis() >= _eventTime) {
+	if (_event && gameTime() >= _eventTime) {
 		// Only Dan has something to do during a dialogue so far: he turns to the player, or he drinks.
 		setDan(_event == 1 ? kDanTurns : kDanDrinks);
 		_event = 0;
@@ -209,8 +267,8 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 }
 
 void NextBigThingEngine::wait(uint duration) {
-	const uint32 start = _system->getMillis();
-	while (running() && _system->getMillis() - start < duration && !poll(false))
+	const uint32 start = gameTime();
+	while (running() && gameTime() - start < duration && !poll(false))
 		tick();
 }
 

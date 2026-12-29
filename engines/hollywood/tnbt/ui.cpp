@@ -322,7 +322,7 @@ void NextBigThingEngine::updatePointer() {
 
 void NextBigThingEngine::click(bool right) {
 	const uint kDoubleClickArea = 100;
-	const uint32 now = _system->getMillis();
+	const uint32 now = gameTime();
 	const bool twice = !right && now - _clickTime < kDoubleClickTime && _mouse.sqrDist(_clickPlace) < kDoubleClickArea;
 	_clickTime = right || twice ? now - kDoubleClickTime : now;
 	_clickPlace = _mouse;
@@ -432,7 +432,7 @@ int NextBigThingEngine::choose() {
 	_dialogue.choose(number);
 	const Dialogue::Option option = _dialogue.option(number);
 	_event = option.event;
-	_eventTime = _system->getMillis() + option.delay * 250;
+	_eventTime = gameTime() + option.delay * 250;
 	if (!option.silent)
 		say(option.row, option.variant);
 	if (option.answerRow || option.answerVariant)

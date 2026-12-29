@@ -87,7 +87,7 @@ bool NextBigThingEngine::startLine(int line) {
 	_speaker = _texts.speaker(line);
 	_audio.playLine(line, _texts.id(line));
 	_speaking = true;
-	_speechStart = _system->getMillis();
+	_speechStart = gameTime();
 	return true;
 }
 
@@ -112,7 +112,7 @@ void NextBigThingEngine::finishSpeech() {
 	if (!_speaking)
 		return;
 	const uint32 duration = _audio.lineDuration() ? _audio.lineDuration() : MAX<uint32>(1100, _subtitle.size() * 50);
-	while (running() && _system->getMillis() - _speechStart < duration) {
+	while (running() && gameTime() - _speechStart < duration) {
 		if (poll(false))
 			break;
 		tick();

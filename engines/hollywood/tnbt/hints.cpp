@@ -60,7 +60,7 @@ void NextBigThingEngine::advanceHelp(uint elapsed) {
 	// The movie has 24 frames a second, and follows the mouth of the narrator.
 	const uint kMouthTime = 50;
 	for (_helpTime += elapsed * 24; _helpTime >= 1000; _helpTime -= 1000) {
-		const uint32 position = _system->getMillis() - _speechStart;
+		const uint32 position = gameTime() - _speechStart;
 		const byte mouth = _speaking ? _audio.mouth(position) : 0;
 		switch (_narrator) {
 		case kNarratorWaits:
