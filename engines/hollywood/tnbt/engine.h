@@ -79,7 +79,7 @@ private:
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
-	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
+	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
 	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
@@ -165,7 +165,7 @@ private:
 	void showMenu();
 	bool loadChapter(uint chapter);
 	bool loadRoom(uint id);
-	bool loadBackground(uint chunk);
+	bool loadBackground();
 	bool loadCovers();
 	bool openRoom(uint id);
 	void enter(uint id, uint way, bool atOnce = false);
@@ -387,6 +387,22 @@ private:
 	void consoleJimmy();
 	void setUpJimmyDialogue();
 	void jimmyReply(uint menu, uint option);
+	void enterOffice();
+	void updateOffice();
+	bool playOfficeEntrance();
+	void leaveWindow();
+	void drawOffice();
+	void officeAction(byte spot, Verb verb, byte item);
+	void phonographAction(Verb verb, byte item);
+	void turnWall();
+	void paintingAction(Verb verb);
+	void sitInOffice();
+	void enterBeverleysOffice();
+	void updateBeverleysOffice();
+	bool playBeverleysOfficeEntrance(uint way, bool atOnce);
+	void drawBeverleysOffice();
+	void beverleysOfficeAction(byte spot, Verb verb, byte item);
+	void armorAction(Verb verb, byte item);
 	void enterReadingRoom();
 	void updateReadingRoom();
 	bool playReadingRoomEntrance(uint way, bool atOnce);
@@ -471,7 +487,7 @@ private:
 	byte _event = 0;
 	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false, _choosing = false;
 	bool _toolbarCalled = false, _toolbarEntered = false;
-	// The music of the night does not start now.
+	// The music of the place does not start now.
 	bool _quiet = false;
 	bool _playerHidden = false, _fading = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };

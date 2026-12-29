@@ -114,6 +114,8 @@ struct RoomInfo {
 	};
 
 	bool load(uint room);
+	// The wall between the two offices turns, and there is another room behind it.
+	void turnWall(bool turned);
 	bool findEntrance(uint way, Entrance &entrance) const;
 	// Whether something in front of the player hides it: some things only do it when the player is behind them.
 	bool isCovered(byte cover, Common::Point position, byte zone) const;
@@ -136,6 +138,8 @@ struct RoomInfo {
 	byte sprites = 0;
 	// Where a click can take the player.
 	Common::Rect floor;
+	// The chunks with the picture of the room, with its maps and with the routes.
+	byte background = 0, maps = 1, routes = 3;
 	// The chunks with what hides the player.
 	Common::Array<byte> covers;
 	// In some rooms the player never goes straight to a point, it follows the zones.

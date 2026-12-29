@@ -20,6 +20,7 @@
  */
 
 #include "hollywood/tnbt/room.h"
+#include "hollywood/tnbt/scenes/scene.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -128,6 +129,9 @@ static const struct {
 };
 
 void RoomInfo::loadScene() {
+	background = 0;
+	maps = 1;
+	routes = 3;
 	hasPlayer = false;
 	covers.clear();
 	turns.clear();
@@ -152,6 +156,19 @@ void RoomInfo::loadScene() {
 			turns.push_back(one.turn);
 	}
 	followsZones = id == 101 || id == 201 || id == 203;
+}
+
+void RoomInfo::turnWall(bool turned) {
+	if (id == kOffice) {
+		background = turned ? 6 : 0;
+	} else if (turned) {
+		background = 5;
+		maps = 6;
+		routes = 8;
+		sprites = 1;
+		floor.right = 1293;
+		covers.back() = 9;
+	}
 }
 
 bool RoomInfo::findEntrance(uint way, Entrance &entrance) const {

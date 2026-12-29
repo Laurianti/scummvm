@@ -26,11 +26,8 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-// All the rooms keep these things in the same chunks.
-enum { kBackgroundChunk, kMapChunk, kRouteChunk = 3 };
-
-bool NextBigThingEngine::loadBackground(uint chunk) {
-	return loadPicture(_archive, chunk, _background) && _background.w == _room.width && _background.h == _room.height;
+bool NextBigThingEngine::loadBackground() {
+	return loadPicture(_archive, _room.background, _background) && _background.w == _room.width && _background.h == _room.height;
 }
 
 bool NextBigThingEngine::loadCovers() {
@@ -61,10 +58,13 @@ bool NextBigThingEngine::loadRoom(uint id) {
 	_graphics.clear();
 	_archive.close();
 	// Room 101 is in RESOURCE.A01 and room 507 in RESOURCE.E07.
-	return id >= 100 && _room.load(id) &&
-		openArchive(_archive, Common::Path(Common::String::format("RESOURCE.%c%02u", 'A' + id / 100 - 1, id % 100))) &&
-		loadBackground(kBackgroundChunk) && _map.load(_archive, kMapChunk, _room.width, _room.height) &&
-		_walkMap.load(_archive, kRouteChunk) && loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
+	if (id < 100 || !_room.load(id))
+		return false;
+	if (id == kOffice || id == kBeverleysOffice)
+		_room.turnWall(_state.flags[kChangedRecord]);
+	return openArchive(_archive, Common::Path(Common::String::format("RESOURCE.%c%02u", 'A' + id / 100 - 1, id % 100))) &&
+		loadBackground() && _map.load(_archive, _room.maps, _room.width, _room.height) && _walkMap.load(_archive, _room.routes) &&
+		loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
 }
 
 bool NextBigThingEngine::openRoom(uint id) {
@@ -104,6 +104,12 @@ bool NextBigThingEngine::openRoom(uint id) {
 		break;
 	case kHallway:
 		enterHallway();
+		break;
+	case kOffice:
+		enterOffice();
+		break;
+	case kBeverleysOffice:
+		enterBeverleysOffice();
 		break;
 	case kReadingRoom:
 		enterReadingRoom();
@@ -148,6 +154,10 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 		return playCoatCheckEntrance();
 	case kHallway:
 		return playHallwayEntrance(way, atOnce);
+	case kOffice:
+		return playOfficeEntrance();
+	case kBeverleysOffice:
+		return playBeverleysOfficeEntrance(way, atOnce);
 	case kReadingRoom:
 		return playReadingRoomEntrance(way, atOnce);
 	default:
@@ -371,6 +381,12 @@ void NextBigThingEngine::runAction() {
 		case kHallway:
 			hallwayAction(action.spot, action.verb, action.item);
 			break;
+		case kOffice:
+			officeAction(action.spot, action.verb, action.item);
+			break;
+		case kBeverleysOffice:
+			beverleysOfficeAction(action.spot, action.verb, action.item);
+			break;
 		case kReadingRoom:
 			readingRoomAction(action.spot, action.verb);
 			break;
@@ -429,6 +445,12 @@ void NextBigThingEngine::drawRoom() {
 		break;
 	case kHallway:
 		drawHallway();
+		break;
+	case kOffice:
+		drawOffice();
+		break;
+	case kBeverleysOffice:
+		drawBeverleysOffice();
 		break;
 	case kReadingRoom:
 		drawReadingRoom();
