@@ -39,7 +39,7 @@ import time
 import files
 import lift
 import tables
-from machine import Endless, Machine, MachineError, signed
+from machine import Endless, Machine, MachineError, signed, whole
 
 
 PLAYED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "played")      # where game writes
@@ -180,7 +180,7 @@ class Game(Machine):
     # ----- the functions of the compiler: see symbols.txt
 
     def special_ftol(self):
-        return int(self.floats.pop())
+        return whole(self.floats.pop(), 8)
 
     def special_pow(self):
         power = self.floats.pop()

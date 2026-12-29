@@ -24,6 +24,7 @@ The code is translated to Python, one piece at a time, the first time that it ru
 instructions that the program uses are known. play.py builds the game on it.
 """
 
+import math
 import re
 import struct
 import zlib
@@ -49,6 +50,24 @@ def divide(value, other):
     """The quotient and the remainder of a signed division, as the processor gives them: towards zero."""
     quotient = abs(value) // abs(other) * (1 if (value < 0) == (other < 0) else -1)
     return quotient & 0xFFFFFFFF, value - quotient * other & 0xFFFFFFFF
+
+
+def quotient(value, other):
+    """A division of the FPU: by zero it gives something infinite, or that is not a number, and the program goes on."""
+    if other:
+        return value / other
+    return math.copysign(math.inf, value) * math.copysign(1, other) if value else math.nan
+
+
+def whole(value, size):
+    """A number with a point as a whole one. What does not fit, or is not a number, becomes the lowest one."""
+    lowest = -1 << 8 * size - 1
+    return int(value) if lowest <= value < -lowest else lowest
+
+
+def order(value, other):
+    """The bits of a comparison of the FPU: lower, the same, and all of them for what is not a number."""
+    return (value < other) << 8 | (value == other) << 14 | (value != value or other != other) * 0x4500
 
 
 def split(operands):
@@ -85,7 +104,8 @@ class Machine:
         self.watched, self.seen = frozenset(), set()
         self.scope = {"M": self.memory, "W": self.words, "F": self.floats, "S": self.seen, "read": self.read,
                       "write": self.write, "single": self.single, "double": self.double,
-                      "write_float": self.write_float, "divide": divide, "signed": signed}
+                      "write_float": self.write_float, "divide": divide, "signed": signed, "quotient": quotient,
+                      "whole": whole, "order": order}
 
     # ----- memory
 
@@ -468,7 +488,7 @@ class Translator:
         elif mnemonic in ("fst", "fstp"):
             lines.append("F[%d] = F[-1]" % (-1 - operand[1]))
         elif mnemonic in ("fistp", "fisttp"):
-            self.store(operand, "int(F[-1]) & %d" % ((1 << 8 * operand[1]) - 1), operand[1])
+            self.store(operand, "whole(F[-1], %d) & %d" % (operand[1], (1 << 8 * operand[1]) - 1), operand[1])
         elif mnemonic in ("fchs", "fabs", "fsqrt"):
             lines.append("F[-1] = %s" % {"fchs": "-F[-1]", "fabs": "abs(F[-1])", "fsqrt": "F[-1] ** 0.5"}[mnemonic])
         elif mnemonic == "fxch":
@@ -480,23 +500,23 @@ class Translator:
             self.store(operand, "639", 2)
         elif mnemonic in ("fcom", "fcomp", "fcompp", "fucom", "fucomp", "fucompp"):
             other = self.float_value(operand) if operand else "F[-2]"
-            lines.append("s = (F[-1] < %s) << 8 | (F[-1] == %s) << 14" % (other, other))
+            lines.append("s = order(F[-1], %s)" % other)
         elif mnemonic == "fnstsw":
             lines.append("eax = eax & 0xFFFF0000 | s")
         else:
             match = re.fullmatch(r"f(i?)(add|subr?|mul|divr?)(p?)", mnemonic)
             if not match:
                 return False
-            whole, name, pops = match.groups()
+            is_whole, name, pops = match.groups()
             if pops:
                 place, other = "F[%d]" % (-1 - (operand[1] if operand else 1)), "F[-1]"
             else:
-                other = ("float(signed(%s, %d))" % (self.value(operand), operand[1]) if whole
+                other = ("float(signed(%s, %d))" % (self.value(operand), operand[1]) if is_whole
                          else self.float_value(operands[-1]))
                 place = "F[%d]" % (-1 - operands[0][1]) if len(operands) > 1 else "F[-1]"
-            sign = {"add": "+", "sub": "-", "mul": "*", "div": "/"}[name.rstrip("r") if name != "subr" else "sub"]
             left, right = (other, place) if name.endswith("r") else (place, other)
-            lines.append("%s = %s %s %s" % (place, left, sign, right))
+            what = {"add": "%s + %s", "sub": "%s - %s", "mul": "%s * %s", "div": "quotient(%s, %s)"}[name.rstrip("r")]
+            lines.append("%s = %s" % (place, what % (left, right)))
             if pops:
                 lines.append("F.pop()")
             return None
