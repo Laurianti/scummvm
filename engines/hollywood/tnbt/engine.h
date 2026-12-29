@@ -173,7 +173,7 @@ private:
 	// The lines are the ones of the inventory, or of a room.
 	void showItem(byte item, uint row, uint variant, int next = -1, uint room = 0);
 	uint nextLine(Flag flag, uint count);
-	const ItemInfo &itemInfo(byte item) const;
+	ItemInfo itemInfo(byte item) const;
 	void examine(byte item);
 	void combine(byte item);
 
@@ -188,6 +188,8 @@ private:
 	uint mouthFrame() const;
 	void advancePlayerIdle();
 	void restPlayer();
+	// The player moves its weight to a foot, or to the other one.
+	void leanPlayer(bool right);
 	void drawAnimation(uint chunk, uint frame);
 	Figure playerFigure() const;
 	void drawPlayer(const Figure &figure, float opacity);
@@ -272,6 +274,9 @@ private:
 	void playPartyMusic(float volume, float side);
 	void examineChapter1(byte item);
 	void combineChapter1(byte item);
+	void addToKit(Flag part);
+	bool isKitComplete() const;
+	void admireKit();
 	void enterParkingLot();
 	void updateParkingLot();
 	bool isDanStill() const;

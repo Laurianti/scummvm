@@ -158,6 +158,13 @@ void NextBigThingEngine::restPlayer() {
 	_idleTime = 0;
 }
 
+void NextBigThingEngine::leanPlayer(bool right) {
+	restPlayer();
+	const uint last = right ? kRightFrame : kLeftFrame;
+	for (_idleFrame = right ? 79 : 37; running() && _idleFrame != last; _idleFrame = nextRestFrame(_idleFrame, false))
+		wait(kFrameTime);
+}
+
 NextBigThingEngine::Figure NextBigThingEngine::playerFigure() const {
 	// A walk to an exit ends in the middle of a step.
 	Figure figure = {_state.position, _state.facing, _zone, _walk.frame() ? _walk.frame() : _idleFrame};

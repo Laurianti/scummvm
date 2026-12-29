@@ -127,6 +127,7 @@ void NextBigThingEngine::danAction(Verb verb, byte item) {
 		say(6, 0);
 		break;
 	case kTickets:
+		_state.flags[kTriedTickets] = 1;
 		if (_state.flags[kVisitedHall])
 			giveTicketsToDan();
 		else

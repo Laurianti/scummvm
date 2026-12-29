@@ -254,13 +254,25 @@ void NextBigThingEngine::chapter1Hint() {
 	}
 }
 
-const NextBigThingEngine::ItemInfo &NextBigThingEngine::itemInfo(byte item) const {
+NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
 	static const ItemInfo chapter1[] = {
 		{0, 1, 49}, {1, 50, 98}, {2, 99, 147}, {3, 148, 196}, {4, 197, 245}, {5, 246, 294}, {6, 295, 343},
 		{7, 344, 392}, {8, 393, 441}, {9, 442, 538}, {10, 636, 684}, {11, 685, 733}, {12, 734, 782}, {13, 783, 831}
 	};
 	assert(item && item <= ARRAYSIZE(chapter1));
-	return chapter1[item - 1];
+	ItemInfo info = chapter1[item - 1];
+	const byte *flags = _state.flags;
+	if (item == kNotebook && flags[kReadNotebook]) {
+		info.firstFrame = 539;
+		info.lastFrame = 635;
+	} else if (item == kAlienKit) {
+		// The kit has a picture and a close-up for each group of things that are in it.
+		const uint kCloseUpFrames = 49, group = flags[kAddedGlasses] + flags[kAddedVest] * 2 + flags[kAddedPigment] * 4;
+		info.picture += group;
+		info.firstFrame += group * kCloseUpFrames;
+		info.lastFrame += group * kCloseUpFrames;
+	}
+	return info;
 }
 
 void NextBigThingEngine::examineChapter1(byte item) {
@@ -280,18 +292,39 @@ void NextBigThingEngine::examineChapter1(byte item) {
 	case kGlasses:
 		showItem(item, 3, nextLine(kExaminedGlasses, 2));
 		break;
+	case kJacket:
+		// There is something in the pockets.
+		if (!flags[kTakenTickets]) {
+			showItem(item, 6, 0);
+			addItem(kTickets);
+			showItem(kTickets, 6, 1);
+			flags[kTakenTickets] = 1;
+		} else {
+			showItem(item, 6, flags[kTakenTickets] < 3 ? 1 + flags[kTakenTickets]++ : 2 + _random.getRandomBit());
+		}
+		break;
+	case kTickets:
+		showItem(item, 7, flags[kChapter1Phase] ? 2 : flags[kVisitedHall] && flags[kTriedTickets] ? 1 : 0);
+		break;
 	case kCan:
-		showItem(item, 8, flags[kFilledCan] ? 1 : 0);
+		showItem(item, 8, !flags[kFilledCan] ? 0 : flags[kServedRobot] ? 1 + _random.getRandomBit() : 1);
 		break;
 	case kHipFlask:
 		showItem(item, 9, flags[kFilledCan] && flags[kExaminedFlask] && roll >= 50 ? 1 : 0);
 		flags[kExaminedFlask] = flags[kFilledCan];
+		break;
+	case kNotebook:
+		showItem(item, 10, 0, !flags[kExaminedNotebook] || roll < 25 ? 1 : -1);
+		flags[kExaminedNotebook] = 1;
 		break;
 	case kPencil:
 		showItem(item, 11, hasItem(kNotebook) ? 1 : 0);
 		break;
 	case kCaviar:
 		showItem(item, 13, nextLine(kExaminedCaviar, 2));
+		break;
+	case kAlienKit:
+		showItem(item, 14, 0, isKitComplete() ? 2 : 1);
 		break;
 	default:
 		showItem(item, item, 0);
@@ -301,6 +334,25 @@ void NextBigThingEngine::examineChapter1(byte item) {
 
 void NextBigThingEngine::combineChapter1(byte item) {
 	byte *flags = _state.flags;
+	if (_held == kAlienKit || item == kAlienKit) {
+		switch (_held == kAlienKit ? item : _held) {
+		case kGlasses:
+			addToKit(kAddedGlasses);
+			return;
+		case kPigment:
+			addToKit(kAddedPigment);
+			return;
+		case kVest:
+			addToKit(kAddedVest);
+			return;
+		case kTapeRecorder:
+		case kPressPass:
+			inventoryLine(18, 0);
+			return;
+		default:
+			break;
+		}
+	}
 	switch (_held) {
 	case kTapeRecorder:
 		if (!flags[kUsedRecorder] || _random.getRandomNumber(99) < 75)
@@ -320,12 +372,22 @@ void NextBigThingEngine::combineChapter1(byte item) {
 		if (item != kCan && item != kHipFlask) {
 			refuse();
 		} else if (flags[kFilledCan]) {
-			inventoryLine(19, 1);
+			inventoryLine(19, flags[kServedRobot] ? 2 : 1);
 		} else {
 			speak(TextStore::textId(0, 2, 1));
 			_held = 0;
 			showItem(kCan, 19, 0);
 			flags[kFilledCan] = 1;
+		}
+		break;
+	case kPencil:
+	case kNotebook:
+		if (item != kPencil && item != kNotebook) {
+			refuse();
+		} else {
+			// The marks on the paper become words.
+			flags[kReadNotebook] = 1;
+			showItem(kNotebook, 21, 0);
 		}
 		break;
 	case kCrank:
@@ -342,6 +404,40 @@ void NextBigThingEngine::combineChapter1(byte item) {
 		refuse();
 		break;
 	}
+}
+
+bool NextBigThingEngine::isKitComplete() const {
+	const byte *flags = _state.flags;
+	return flags[kAddedGlasses] && flags[kAddedPigment] && flags[kAddedVest];
+}
+
+void NextBigThingEngine::addToKit(Flag part) {
+	const byte item = part == kAddedGlasses ? kGlasses : part == kAddedPigment ? kPigment : kVest;
+	if (part == kAddedVest)
+		speak(TextStore::textId(0, 2, 0));
+	else
+		inventoryLine(part == kAddedGlasses ? 15 : 16, 0);
+	_held = 0;
+	removeItem(item);
+	_state.flags[part] = 1;
+	if (part == kAddedVest)
+		showItem(kAlienKit, 17, 0);
+	else
+		showItem(kAlienKit, part == kAddedGlasses ? 15 : 16, 1);
+	if (isKitComplete() && _inventory) {
+		toggleInventory();
+		admireKit();
+	}
+}
+
+void NextBigThingEngine::admireKit() {
+	// The player asks itself for a confirmation.
+	leanPlayer(true);
+	inventoryLine(51, 0);
+	leanPlayer(false);
+	inventoryLine(51, 1);
+	restPlayer();
+	inventoryLine(51, 2);
 }
 
 } // End of namespace NextBigThing
