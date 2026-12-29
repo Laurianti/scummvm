@@ -42,12 +42,15 @@ public:
 	explicit FadingSound(float loudness = kQuiet) : _loudness(loudness) {}
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right.
 	void set(float level, float side);
+	void setLevel(float level) { set(level, _side); }
 	void setSide(float side);
 	void fade(float from, float to, uint duration);
 	void fadeTo(float level, uint duration) { fade(_level, level, duration); }
 	// It ends when nobody can hear it.
 	void fadeOut(uint duration);
 	bool isEnding() const { return _ends; }
+	// It can play without anybody hearing it.
+	bool isHeard() const { return isPlaying() && _target > 0; }
 	void advance(uint elapsed);
 
 private:
@@ -74,6 +77,8 @@ public:
 	void leave();
 	// Whether it is time for another piece: there is some silence after each one.
 	bool isOver(uint elapsed, Common::RandomSource &random);
+	// The first piece can come after some silence too.
+	void startWithSilence() { _heard = true; }
 
 private:
 	uint _sample = 0;

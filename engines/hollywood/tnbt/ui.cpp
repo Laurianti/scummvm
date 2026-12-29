@@ -81,10 +81,12 @@ Common::U32String NextBigThingEngine::hotspotName(byte spot) const {
 		const Goal *goal = goalAt(spot);
 		return goal ? _texts.get(0, kHotspotNames, goal->number) : Common::U32String();
 	}
-	if (_inventory)
-		return _texts.get(chapter() * 100, kHotspotNames, spot, itemInfo(spot).nameVariant);
+	if (_inventory) {
+		const ItemInfo info = itemInfo(spot);
+		return _texts.get(chapter() * 100, kHotspotNames, info.name ? info.name : spot, info.nameVariant);
+	}
 	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
-	return _texts.get(_room.id, kHotspotNames, hotspot.name ? hotspot.name : spot, hotspot.nameVariant);
+	return _texts.get(_room.id, kHotspotNames, hotspot.name, hotspot.nameVariant);
 }
 
 byte NextBigThingEngine::hotspotAt(Common::Point position) const {
@@ -109,7 +111,7 @@ byte NextBigThingEngine::buttonAt(Common::Point position) const {
 bool NextBigThingEngine::isButtonEnabled(byte button) const {
 	switch (button) {
 	case kHelpButton:
-		return _state.difficulty < kMedium && chapter() <= 3;
+		return _state.difficulty < kMedium;
 	case kHotspotsButton:
 		return _state.difficulty < kHard;
 	default:

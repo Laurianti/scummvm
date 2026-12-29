@@ -44,15 +44,15 @@ bool NextBigThingEngine::loadCovers() {
 bool NextBigThingEngine::loadChapter(uint chapter) {
 	// The items of chapter 1 are in RESOURCE.A00: five sheets of cursors, like the ones of the interface, and their pictures.
 	const uint kCursorChunk = 4, kIconChunk = 5;
-	if (_chapter == chapter)
+	const Common::Path name = itemArchive(chapter, isSecondDream());
+	if (_itemArchive == name)
 		return true;
-	_chapter = chapter;
+	_itemArchive = name;
 	_character = chapter == 1 || chapter == 4 || chapter == 5 ? kLiz : kDan;
 	static const GameAudio::Echo temple = {0.5f, 0.1f, 0.3f};
 	_audio.setEcho(chapter == 3 ? &temple : nullptr);
 	stopSounds();
 	ChunkArchive archive;
-	const Common::Path name = itemArchive(chapter);
 	return _audio.loadVoices(chapter) && (!Common::File::exists(name) || (openArchive(archive, name) &&
 		loadPicture(archive, kCursorChunk, _itemCursors) && _itemIcons.load(archive, kIconChunk, RoomGraphic::kWideAnimation)));
 }
@@ -72,7 +72,10 @@ bool NextBigThingEngine::loadRoom(uint id) {
 		return false;
 	if (!_room.maps)
 		_map = RoomMap();
-	else if (!_map.load(_archive, _room.maps, _room.width, _room.height) || !_walkMap.load(_archive, _room.routes))
+	else if (!_map.load(_archive, _room.maps, _room.width, _room.height))
+		return false;
+	// Where nobody walks there can be no routes.
+	if (_room.hasPlayer && !_walkMap.load(_archive, _room.routes))
 		return false;
 	return loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
 }
@@ -81,11 +84,11 @@ bool NextBigThingEngine::openRoom(uint id) {
 	if (!running())
 		return false;
 	debugC(1, kDebugScene, "The Next BIG Thing: room %u", id);
+	_state.room = id;
 	if (!loadChapter(id / 100) || !loadRoom(id)) {
 		fail("Cannot load a scene");
 		return false;
 	}
-	_state.room = id;
 	_zone = 0;
 	if (!_room.hasPlayer)
 		_camera = Common::Point();
@@ -350,13 +353,14 @@ NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
 	}
 }
 
-void NextBigThingEngine::showItem(byte item, uint row, uint variant, int second, int third, uint room) {
+void NextBigThingEngine::showItem(byte item, uint row, uint variant, int second, int third, int room) {
 	// The line starts with the movie, that stays on the last picture until the player has said everything.
 	const ItemInfo &info = itemInfo(item);
-	const uint32 id = TextStore::textId(room ? room : chapter() * 100, row, variant);
+	const uint32 id = TextStore::textId(room < 0 ? chapter() * 100 : room, row, variant);
 	int line = _texts.find(id);
 	startLine(line);
-	playMovie(Common::String::format("V%c00", 'A' + chapter() - 1), true, info.firstFrame, info.lastFrame);
+	const Common::String movie = Common::String::format("V%c%u0", 'A' + chapter() - 1, isSecondDream() ? 5 : 0);
+	playMovie(movie, true, info.firstFrame, info.lastFrame);
 	finishSpeech();
 	while (_texts.id(++line) / 10 == id / 10 && startLine(line))
 		finishSpeech();
@@ -372,12 +376,22 @@ uint NextBigThingEngine::nextLine(Flag flag, uint count) {
 	return _state.flags[flag] < count ? _state.flags[flag]++ : _random.getRandomNumber(count - 1);
 }
 
+uint NextBigThingEngine::nextLineAfter(Flag flag, bool happened) {
+	if (!happened)
+		return nextLine(flag, 2);
+	if (_state.flags[flag] > 2)
+		return _random.getRandomNumber(2);
+	_state.flags[flag] = 3;
+	return 2;
+}
+
 void NextBigThingEngine::examine(byte item) {
 	switch (chapter()) {
 	case 1: examineChapter1(item); break;
 	case 2: examineChapter2(item); break;
 	case 3: examineChapter3(item); break;
 	case 4: examineChapter4(item); break;
+	case 5: examineChapter5(item); break;
 	default: break;
 	}
 }
@@ -388,6 +402,7 @@ void NextBigThingEngine::combine(byte item) {
 	case 2: combineChapter2(item); break;
 	case 3: combineChapter3(item); break;
 	case 4: combineChapter4(item); break;
+	case 5: combineChapter5(item); break;
 	default: break;
 	}
 }

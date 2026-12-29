@@ -139,8 +139,10 @@ bool RoomInfo::load(uint room) {
 		}
 	}
 
-	for (Hotspot &hotspot : hotspots)
-		hotspot = Hotspot();
+	for (uint spot = 0; spot < kHotspotCount; ++spot) {
+		hotspots[spot] = Hotspot();
+		hotspots[spot].name = spot;
+	}
 	for (uint entries = file.readByte(); entries; --entries) {
 		const uint spot = file.readByte();
 		if (spot >= kHotspotCount)

@@ -98,6 +98,7 @@ void NextBigThingEngine::updateSounds() {
 	case 2: updateChapter2Sounds(); break;
 	case 3: updateChapter3Sounds(); break;
 	case 4: updateChapter4Sounds(); break;
+	case 5: updateChapter5Sounds(); break;
 	default: break;
 	}
 }
@@ -132,6 +133,7 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 		case 2: advanceChapter2Sounds(kStep); break;
 		case 3: advanceChapter3Sounds(kStep); break;
 		case 4: advanceChapter4Sounds(kStep); break;
+		case 5: advanceChapter5Sounds(kStep); break;
 		default: break;
 		}
 	}
@@ -142,7 +144,7 @@ void NextBigThingEngine::playStep(float side, int surface, bool stop) {
 	// and at the end of chapter 5, and chapter 6 has other floors.
 	static const byte usual[] = {20, 24, 28, 32, 36, 40, 44, 48}, chapter3[] = {52, 32, 28, 32, 36, 40, 44, 48},
 		chapter5[] = {48, 24, 28, 32, 36, 40, 44, 48}, chapter6[] = {20, 40, 32, 56, 20, 28, 44, 48};
-	const byte *first = chapter() == 3 ? chapter3 : chapter() == 6 ? chapter6 : chapter() == 5 && _room.id >= 510 ? chapter5 : usual;
+	const byte *first = chapter() == 3 ? chapter3 : chapter() == 6 ? chapter6 : isSecondDream() ? chapter5 : usual;
 	if (surface < 0)
 		surface = _map.at(RoomMap::kSurface, _state.position);
 	uint step = 3;

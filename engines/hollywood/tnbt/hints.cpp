@@ -30,7 +30,8 @@ namespace NextBigThing {
 // The movies of the narrator have three gestures. While he talks the first frames of one of them go round, the last
 // ones bring him back to rest.
 enum { kGestureLength = 75, kTalkingLength = 74, kFirstStopping = 71 };
-enum { kHintGroup = 90 };
+// The second part of the dream has its own lines.
+enum { kHintGroup = 90, kSecondDreamHintGroup };
 
 bool NextBigThingEngine::openHelpMovie(const char *name) {
 #ifdef USE_BINK
@@ -121,7 +122,7 @@ void NextBigThingEngine::sayHint(uint line) {
 	}
 	_narrator = kNarratorWaits;
 	showHelpFrame(0);
-	inventoryLine(kHintGroup, line);
+	inventoryLine(isSecondDream() ? kSecondDreamHintGroup : kHintGroup, line);
 }
 
 uint NextBigThingEngine::hint(byte step, uint line, uint picture, uint other) {
@@ -143,6 +144,7 @@ void NextBigThingEngine::showHelp() {
 	case 2: chapter2Hint(); break;
 	case 3: chapter3Hint(); break;
 	case 4: chapter4Hint(); break;
+	case 5: chapter5Hint(); break;
 	default: break;
 	}
 	flags[kHintChapter] = chapter();

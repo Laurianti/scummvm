@@ -84,6 +84,12 @@ private:
 	enum { kTempleMusic, kCharacterMusic, kLoveMusic, kShellGameMusic = 6 };
 	// In chapter 4 some rooms have their own music, and the robot is the theme. When Liz types one hears her in the music.
 	enum { kZeppelinMusic, kTrophyRoomMusic, kBoxMusic, kStaircaseMusic = 5, kArmchairMusic, kTypingMusic, kLastMusic };
+	// In the dream of chapter 5 each place has its own music, and a moment of the story can have another one. The instruments
+	// of the orchestra take the first channels, one each.
+	enum { kMomentMusic, kOrchestraMusic, kPaintingMusic, kCrocodileMusic, kStudioMusic = 5, kJungleMusic, kFilmSetMusic };
+	enum { kInstrumentCount = 6, kTangoInstruments = 4, kBeatTime = 500 };
+	// What happens when the player touches an instrument.
+	enum Performance { kInstrumentFits, kInstrumentIsOffBeat, kInstrumentIsWrong, kTangoIsReady };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
@@ -117,6 +123,9 @@ private:
 		kJimmyRuns, kJimmyIsGone
 	};
 	enum FitzState { kFitzIsAway, kFitzWaits, kFitzSmokes, kFitzTakesPipe, kFitzListens, kFitzPutsPipeBack };
+	// The doors of the elevator are the last actor of the rooms of the dream. Liz can go in when they are half open.
+	enum { kElevator = kActorCount - 1 };
+	enum ElevatorState { kElevatorOpens, kElevatorIsHalfOpen, kElevatorIsOpen, kElevatorCloses, kElevatorIsClosed };
 
 	struct State {
 		uint room = kParkingLot;
@@ -133,13 +142,13 @@ private:
 
 	// An item has a picture, and a close-up in the movie of the items of its chapter.
 	struct ItemInfo {
-		ItemInfo(byte picture_, uint16 firstFrame_, uint16 lastFrame_, byte nameVariant_ = 0) :
-			picture(picture_), firstFrame(firstFrame_), lastFrame(lastFrame_), nameVariant(nameVariant_) {}
+		ItemInfo(byte picture_, uint16 firstFrame_, uint16 lastFrame_, byte nameVariant_ = 0, byte name_ = 0) :
+			picture(picture_), firstFrame(firstFrame_), lastFrame(lastFrame_), nameVariant(nameVariant_), name(name_) {}
 
 		byte picture;
 		uint16 firstFrame, lastFrame;
-		// An item can have another name when it changes.
-		byte nameVariant;
+		// An item can have another name when it changes, and the number of the name can be another one than its own.
+		byte nameVariant, name;
 	};
 	// The picture of a goal has a border, that shines under the mouse.
 	struct Goal {
@@ -222,9 +231,11 @@ private:
 	void removeItem(byte item);
 	void take(byte item, uint row, uint variant, uint room = 0, uint32 other = 0);
 	void refuse();
-	// The lines are the ones of the inventory, or of a room.
-	void showItem(byte item, uint row, uint variant, int second = -1, int third = -1, uint room = 0);
+	// The lines are the ones of the inventory, or of a room. Room 0 has the ones for every chapter.
+	void showItem(byte item, uint row, uint variant, int second = -1, int third = -1, int room = -1);
 	uint nextLine(Flag flag, uint count);
+	// The first two lines, and a third one after something has happened.
+	uint nextLineAfter(Flag flag, bool happened);
 	uint pickNew(byte &used, byte among);
 	ItemInfo itemInfo(byte item) const;
 	void examine(byte item);
@@ -307,7 +318,10 @@ private:
 	uint32 speakerColor(byte speaker) const;
 
 	uint chapter() const { return _state.room / 100; }
-	static Common::Path itemArchive(uint chapter) { return Common::Path(Common::String::format("RESOURCE.%c00", 'A' + chapter - 1)); }
+	// The page of the goals is there too. The second part of the dream has other items, in RESOURCE.E10.
+	static Common::Path itemArchive(uint chapter, bool secondPart = false) {
+		return Common::Path(Common::String::format("RESOURCE.%c%u0", 'A' + chapter - 1, secondPart));
+	}
 	Common::Path soundBank() const { return Common::Path(Common::String::format("RESOURCE.S%02u", chapter())); }
 	void playInterfaceSound(uint sample);
 	void playNoise(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0);
@@ -382,6 +396,35 @@ private:
 	void playArmchairMusic();
 	void examineChapter4(byte item);
 	void combineChapter4(byte item);
+	void chapter5Goals(byte *goals) const;
+	void chapter5Hint();
+	void secondDreamHint();
+	// The channel for the music of the place, and the piece that goes on there now, or 0.
+	uint dreamMusic() const;
+	uint dreamPiece() const;
+	void updateChapter5Sounds();
+	void advanceChapter5Sounds(uint elapsed);
+	void chapter5MovieCue(const Common::String &name, uint frame);
+	void playPaintingTheme();
+	void leavePaintingTheme();
+	void playOrchestra(uint piece);
+	uint instrumentPiece(uint instrument);
+	void startInstruments();
+	// Where the instruments are in a measure, from 0 to 3.
+	uint beat() const { return _musics[0].elapsed() / kBeatTime % 4; }
+	Performance switchInstrument(uint instrument);
+	void slowInstruments();
+	void stopInstruments();
+	void setUpElevator();
+	void comeFromElevator(bool atOnce);
+	void takeElevator();
+	bool isInElevator() const;
+	void advanceElevator(float side = 0.52f);
+	void examineChapter5(byte item);
+	void examineSecondDream(byte item);
+	void combineChapter5(byte item);
+	void combineSecondDream(byte item);
+	void endDream();
 	void addToKit(Flag part);
 	bool isKitComplete() const;
 	ItemInfo chapter1Item(byte item) const;
@@ -811,6 +854,8 @@ private:
 	RoomGraphic _itemIcons, _toolbar[kButtonCount], _pageArrows[2];
 	Common::Array<Goal> _goals;
 	State _state;
+	// The archive with the items of the chapter, or of its part.
+	Common::Path _itemArchive;
 	RunawayStrings _strings;
 	BigMenu _menu;
 	Common::Point _camera, _fadeCamera, _mouse, _clickPlace;
@@ -820,7 +865,7 @@ private:
 	Verb _verb = kLook;
 	int _cursor = -1, _animation = -1, _companion = -1;
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
-	uint _chapter = 0, _partyPiece = 0, _interfaceTime = 0, _soundTime = 0, _goalPage = 0, _arrowFrame = 0;
+	uint _partyPiece = 0, _interfaceTime = 0, _soundTime = 0, _goalPage = 0, _arrowFrame = 0;
 	// The way that the player has taken to the room.
 	uint _way = 0;
 	float _light = 1, _lightWanted = 1, _lightStep = 0;
@@ -838,6 +883,7 @@ private:
 	uint _jimmyBeats = 0;
 	Effect *_growl = nullptr;
 	uint _growlNumber = 0;
+	Effect *_dreamSound = nullptr;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
 	byte _event = 0;
 	// What a scene has to remember until the player leaves. Each scene gives its own names to them.
