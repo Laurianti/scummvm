@@ -1,0 +1,115 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "audio/audiostream.h"
+#include "audio/decoders/mp3.h"
+#include "audio/decoders/wave.h"
+#include "common/debug.h"
+#include "common/ptr.h"
+#include "common/substream.h"
+#include "hollywood/debug.h"
+#include "hollywood/tnbt/audio.h"
+
+namespace Hollywood {
+namespace NextBigThing {
+
+static const uint kEntrySize = 49;
+
+bool GameAudio::readEntry(Common::File &file, Entry &entry) {
+	entry.offset = file.readUint32LE();
+	entry.size = file.readUint32LE();
+	entry.type = file.readByte();
+	entry.name.clear();
+	for (uint i = 0, end = false; i < 20; ++i) {
+		const uint16 chr = file.readUint16LE();
+		end |= !chr;
+		if (!end)
+			entry.name += (char)chr;
+	}
+	return !file.err() && !file.eos();
+}
+
+bool GameAudio::loadVoices(uint chapter) {
+	Common::File file;
+	_voices = Common::Path(Common::String::format("DATAA%u.000", chapter));
+	_voiceIndex.clear();
+	if (!file.open(_voices))
+		return false;
+	const uint32 count = file.readUint32LE();
+	for (uint i = 0; i < count; ++i) {
+		Entry entry;
+		if (!readEntry(file, entry))
+			return false;
+		_voiceIndex[atoi(entry.name.c_str())] = i;
+	}
+	return true;
+}
+
+uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume,
+		float side) {
+	channel.stop();
+	Common::ScopedPtr<Common::File> file(new Common::File);
+	Entry entry;
+	if (!file->open(archive) || index >= file->readUint32LE() || !file->seek(4 + index * kEntrySize) || !readEntry(*file, entry) ||
+			!entry.size || (uint64)entry.offset + entry.size > (uint64)file->size())
+		return 0;
+	Audio::SeekableAudioStream *sound = nullptr;
+	Common::SeekableReadStream *stream = new Common::SeekableSubReadStream(file.release(), entry.offset, entry.offset + entry.size,
+		DisposeAfterUse::YES);
+	if (entry.type == 1) {
+#ifdef USE_MAD
+		sound = Audio::makeMP3Stream(stream, DisposeAfterUse::YES);
+#else
+		delete stream;
+#endif
+	} else {
+		sound = Audio::makeWAVStream(stream, DisposeAfterUse::YES);
+	}
+	if (!sound)
+		return 0;
+	const uint32 duration = sound->getLength().msecs();
+	const float angle = (side - 0.5f) * M_PI;
+	const Common::Point position(1000 * sinf(angle), 1000 * cosf(angle));
+	channel.play(_mixer, type, sound, volume * Audio::Mixer::kMaxChannelVolume, &position, 0, 1, SoundChannel::kStereoPan);
+	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms", index, archive.toString().c_str(), duration);
+	return duration;
+}
+
+void GameAudio::playLine(uint position, uint32 id) {
+	_mouth.clear();
+	if (_lipSync.seek(position * 8)) {
+		const uint32 offset = _lipSync.readUint32LE(), count = _lipSync.readUint32LE();
+		if (count && (uint64)offset + count <= (uint64)_lipSync.size() && _lipSync.seek(offset)) {
+			_mouth.resize(count);
+			_lipSync.read(_mouth.data(), count);
+		}
+	}
+	const uint kNoVoice = 0xffff;
+	_lineDuration = play(_voices, _voiceIndex.getValOrDefault(id, kNoVoice), Audio::Mixer::kSpeechSoundType, _speech);
+}
+
+byte GameAudio::mouth(uint32 elapsed) const {
+	const uint i = elapsed / 50;
+	return i < _mouth.size() && _mouth[i] <= 16 ? _mouth[i] : 0;
+}
+
+} // End of namespace NextBigThing
+} // End of namespace Hollywood

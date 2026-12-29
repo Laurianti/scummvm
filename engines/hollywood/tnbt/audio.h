@@ -1,0 +1,68 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef HOLLYWOOD_TNBT_AUDIO_H
+#define HOLLYWOOD_TNBT_AUDIO_H
+
+#include "common/array.h"
+#include "common/file.h"
+#include "common/hashmap.h"
+#include "hollywood/sound.h"
+
+namespace Hollywood {
+namespace NextBigThing {
+
+class GameAudio {
+public:
+	explicit GameAudio(Audio::Mixer *mixer) : _mixer(mixer) {}
+	bool load() { return _lipSync.open("RESOURCE.004"); }
+	// The voices of chapter 1 are in DATAA1.000. The name of each one is the id of its text.
+	bool loadVoices(uint chapter);
+	// A line has its position in the texts and its id.
+	void playLine(uint position, uint32 id);
+	byte mouth(uint32 elapsed) const;
+	uint32 lineDuration() const { return _lineDuration; }
+	void stopSpeech() { _speech.stop(); }
+	// The side goes from 0 on the left to 1 on the right. Return the duration.
+	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
+		float side = 0.5f);
+
+private:
+	struct Entry {
+		uint32 offset, size;
+		byte type;
+		Common::String name;
+	};
+	static bool readEntry(Common::File &file, Entry &entry);
+
+	Audio::Mixer *_mixer;
+	Common::File _lipSync;
+	Common::Array<byte> _mouth;
+	Common::Path _voices;
+	Common::HashMap<uint32, uint> _voiceIndex;
+	SoundChannel _speech;
+	uint32 _lineDuration = 0;
+};
+
+} // End of namespace NextBigThing
+} // End of namespace Hollywood
+
+#endif
