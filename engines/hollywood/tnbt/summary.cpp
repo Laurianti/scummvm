@@ -103,6 +103,8 @@ bool NextBigThingEngine::loadSummary() {
 }
 
 void NextBigThingEngine::showGoal(uint goal, uint32 id) {
+	if (!running())
+		return;
 	if (!loadSummary()) {
 		fail("Cannot load the summary");
 		return;
