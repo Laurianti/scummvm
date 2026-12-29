@@ -185,8 +185,10 @@ Common::Array<float> WalkPath::findStrides(byte frame, float distance, float str
 		for (; frame % 6 != 3; frame = nextFrame(frame))
 			++count;
 	}
-	count = MAX(count, 1);
 	Common::Array<float> strides;
+	// The player stays where it is when it can already stop, and the target is less than half a step away.
+	if (count < 1)
+		return strides;
 	float total = 0;
 	const float change = (float)difference / count;
 	for (int i = 1; i <= count; ++i) {
@@ -199,6 +201,8 @@ Common::Array<float> WalkPath::findStrides(byte frame, float distance, float str
 }
 
 void WalkPath::appendLeg(Step &step, Common::Point target, const Common::Array<float> &strides) {
+	if (strides.empty())
+		return;
 	const Common::Point from = step.position;
 	const bool vertical = step.facing == 0 || step.facing == 4;
 	const int across = vertical ? ABS(target.x - from.x) : ABS(target.y - from.y);
