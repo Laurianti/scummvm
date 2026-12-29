@@ -336,6 +336,7 @@ private:
 	void endChapter1();
 	void startChapter2();
 	void startChapter3();
+	void startChapter4();
 	void chapter2Goals(byte *goals) const;
 	void chapter2Hint();
 	void updateChapter2Sounds();
@@ -359,6 +360,7 @@ private:
 	ItemInfo chapter1Item(byte item) const;
 	ItemInfo chapter2Item(byte item) const;
 	ItemInfo chapter3Item(byte item) const;
+	ItemInfo chapter4Item(byte item) const;
 	void admireKit();
 	void enterParkingLot();
 	void updateParkingLot();
@@ -587,6 +589,28 @@ private:
 	void flyReply(uint menu, uint option);
 	void meetKromHa();
 	void drawTheaterBooth();
+	void enterBedroom();
+	bool playBedroomEntrance(uint way);
+	void wakeWithKromHa();
+	void drawBedroom();
+	bool canKromHaTalk() const;
+	bool isDanWithKromHa() const;
+	bool areTheyStill() const;
+	void moveKromHa(byte state);
+	void advanceKromHa();
+	void advanceBedroom();
+	void bedroomAction(byte spot, Verb verb, byte item);
+	void kromHaAction(Verb verb, byte item);
+	void talkToKromHa();
+	void leaveKromHa();
+	// A click ends the embrace with Krom-Ha. It is true when it is also for the vase.
+	bool endEmbrace();
+	void vaseAction(Verb verb, byte item);
+	void bedAction(Verb verb, byte item);
+	void plantAction(Verb verb, byte item);
+	void setUpKromHaDialogue();
+	void kromHaReply(uint menu, uint option);
+	void openPassage();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

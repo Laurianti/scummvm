@@ -342,7 +342,7 @@ void NextBigThingEngine::click(bool right) {
 	_clickPlace = _mouse;
 	_exitSpot = 0;
 	updatePointer();
-	if (_fading)
+	if (_fading || (!right && endEmbrace()))
 		return;
 	if (_summary) {
 		clickSummary(right);
@@ -398,6 +398,7 @@ void NextBigThingEngine::click(bool right) {
 }
 
 void NextBigThingEngine::pressButton(byte button) {
+	endEmbrace();
 	if (!isButtonEnabled(button)) {
 		refuse();
 		return;

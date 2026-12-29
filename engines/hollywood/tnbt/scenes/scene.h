@@ -56,6 +56,10 @@ enum TempleItem {
 	kRemoteControl, kDagger
 };
 
+enum ZeppelinItem {
+	kGlove = 1, kSyringe, kMold, kPistol, kDarts, kSkiPole, kPenKnife, kParachute, kStrap, kDessertCart, kSpeech
+};
+
 enum Flag {
 	kHintChapter, kLastHint, kHintCount,
 	kChapter1Phase, kVisitedMansion, kVisitedHall, kVisitedVestibule, kVisitedCoatCheck, kVisitedReadingRoom, kVisitedHallway, kVisitedOffice,

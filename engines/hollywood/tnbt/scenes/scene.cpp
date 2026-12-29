@@ -114,6 +114,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kParkingLotByDay: enterParkingLotByDay(); break;
 	case kPier: enterPier(); break;
 	case kFlysShip: enterFlysShip(); break;
+	case kBedroom: enterBedroom(); break;
 	default:
 		break;
 	}
@@ -161,6 +162,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 		meetKromHa();
 		return true;
 	case kFlysShip: return playFlysShipEntrance(way, atOnce);
+	case kBedroom: return playBedroomEntrance(way);
 	default:
 		return false;
 	}
@@ -290,7 +292,12 @@ void NextBigThingEngine::refuse() {
 }
 
 NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
-	return chapter() == 1 ? chapter1Item(item) : chapter() == 2 ? chapter2Item(item) : chapter3Item(item);
+	switch (chapter()) {
+	case 1: return chapter1Item(item);
+	case 2: return chapter2Item(item);
+	case 3: return chapter3Item(item);
+	default: return chapter4Item(item);
+	}
 }
 
 void NextBigThingEngine::showItem(byte item, uint row, uint variant, int second, int third, uint room) {
@@ -400,6 +407,7 @@ void NextBigThingEngine::runAction() {
 		case kParkingLotByDay: parkingLotByDayAction(action.spot, action.verb, action.item); break;
 		case kPier: pierAction(action.spot, action.verb, action.item); break;
 		case kFlysShip: flysShipAction(action.spot, action.verb, action.item); break;
+		case kBedroom: bedroomAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -452,6 +460,7 @@ void NextBigThingEngine::drawRoom() {
 	case kPier: drawPier(); break;
 	case kFlysShip: drawFlysShip(); break;
 	case kTheaterBooth: drawTheaterBooth(); break;
+	case kBedroom: drawBedroom(); break;
 	default:
 		drawActor(false);
 		break;
@@ -470,6 +479,7 @@ void NextBigThingEngine::advanceActors() {
 	case kMansionByDay: advanceMansionByDay(); break;
 	case kPier: advancePier(); break;
 	case kFlysShip: advanceFlysShip(); break;
+	case kBedroom: advanceBedroom(); break;
 	default:
 		break;
 	}
@@ -494,6 +504,7 @@ bool NextBigThingEngine::areActorsStill() const {
 	case kBackyard: return isWorkerStill();
 	case kPier: return isPoetStill();
 	case kFlysShip: return isFlyStill() && isVisitorStill();
+	case kBedroom: return areTheyStill();
 	default:
 		return true;
 	}
@@ -516,6 +527,7 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 		if (event == 2 && _actors[kEdgar].state() == 18)
 			moveWorker(19);
 		break;
+	case kBedroom: moveKromHa(4); break;
 	default:
 		break;
 	}
