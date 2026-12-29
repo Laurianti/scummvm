@@ -99,6 +99,9 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kVestibule:
 		enterVestibule();
 		break;
+	case kCoatCheck:
+		enterCoatCheck();
+		break;
 	default:
 		break;
 	}
@@ -130,6 +133,8 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 		return playHallEntrance();
 	case kVestibule:
 		return playVestibuleEntrance(way, atOnce);
+	case kCoatCheck:
+		return playCoatCheckEntrance();
 	default:
 		return false;
 	}
@@ -345,6 +350,9 @@ void NextBigThingEngine::runAction() {
 		case kVestibule:
 			vestibuleAction(action.spot, action.verb, action.item);
 			break;
+		case kCoatCheck:
+			coatCheckAction(action.spot, action.verb, action.item);
+			break;
 		default:
 			break;
 		}
@@ -393,6 +401,9 @@ void NextBigThingEngine::drawRoom() {
 	case kVestibule:
 		drawVestibule();
 		break;
+	case kCoatCheck:
+		drawCoatCheck();
+		break;
 	default:
 		drawActor(false);
 		break;
@@ -412,6 +423,9 @@ void NextBigThingEngine::advanceActors() {
 		break;
 	case kVestibule:
 		advanceVestibule();
+		break;
+	case kCoatCheck:
+		advanceEdgar();
 		break;
 	default:
 		break;
@@ -436,6 +450,8 @@ bool NextBigThingEngine::areActorsStill() const {
 		return isHostStill() && isGuestStill();
 	case kVestibule:
 		return isGuardStill();
+	case kCoatCheck:
+		return !_edgarWanted || _actors[kEdgar].state() == _edgarWanted;
 	default:
 		return true;
 	}

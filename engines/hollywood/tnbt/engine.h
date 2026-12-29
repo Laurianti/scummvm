@@ -79,7 +79,7 @@ private:
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
-	enum { kDanActor, kRobotActor = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
+	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
 	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
@@ -94,6 +94,11 @@ private:
 		kHostIsPuzzled, kHostRelaxes
 	};
 	enum GuestState { kGuestRises, kGuestSitsDown, kGuestSits, kGuestLeansOver, kGuestLeans, kGuestStraightens, kGuestIsUp };
+	// Edgar rehearses in front of the window of the coat check, and comes to the counter to talk.
+	enum EdgarState {
+		kEdgarRests, kEdgarActs, kEdgarStopsActing, kEdgarTurnsHead, kEdgarAsks, kEdgarComes, kEdgarBreaksOff, kEdgarTurns,
+		kEdgarListens, kEdgarGetsShy, kEdgarIsShy, kEdgarRecovers, kEdgarGoesBack
+	};
 	enum FitzState { kFitzIsAway, kFitzWaits, kFitzSmokes, kFitzTakesPipe, kFitzListens, kFitzPutsPipeBack };
 
 	struct State {
@@ -335,6 +340,19 @@ private:
 	void moveFitz(byte state);
 	void setUpFitzDialogue();
 	void fitzReply(uint menu, uint option);
+	void enterCoatCheck();
+	bool playCoatCheckEntrance();
+	void drawCoatCheck();
+	void advanceEdgar();
+	bool isEdgarStill() const;
+	void coatCheckAction(byte spot, Verb verb, byte item);
+	void edgarAction(Verb verb, byte item);
+	void dressEdgar();
+	void posterAction(Verb verb, byte item);
+	void bookAction(Verb verb, byte item);
+	void talkToEdgar();
+	void setUpEdgarDialogue();
+	void edgarReply(uint menu, uint option);
 	void enterVestibule();
 	void updateVestibule();
 	bool playVestibuleEntrance(uint way, bool &atOnce);
@@ -405,7 +423,7 @@ private:
 	uint _actorTime = 0;
 	// The state that the robot goes to, when it can.
 	byte _robotWanted = 0;
-	byte _guardWanted[2] = {}, _guard = 0;
+	byte _guardWanted[2] = {}, _guard = 0, _edgarWanted = 0;
 	bool _fitzCalled = false, _together = false;
 	Effect *_growl = nullptr;
 	uint _growlNumber = 0;
