@@ -102,7 +102,7 @@ public:
 		Common::RandomSource &random) :
 		RunawayMenu(mixer, strings), _texts(texts), _textFont(font), _random(random) {}
 	bool load(const Graphics::ManagedSurface &cursors);
-	void setPlayer(Difficulty difficulty);
+	void setPlayer(Difficulty difficulty, uint help, uint hotspots);
 	void draw(Graphics::ManagedSurface &screen) override;
 	Command click(bool right) override;
 	Command cancel() override;
@@ -144,7 +144,7 @@ private:
 	MenuButton _buttons[kButtonCount], _mutedButton;
 	PlayerPanel _player;
 	Difficulty _difficulty = kEasy;
-	uint _phrase = 0;
+	uint _help = 100, _hotspots = 100, _phrase = 0;
 	// The saved game in the windscreen, and the volume before the sound was turned off.
 	int _pictured = -1, _soundVolume = kUsualVolume;
 	int _rollTop = 0;

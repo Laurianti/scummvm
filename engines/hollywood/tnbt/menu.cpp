@@ -290,8 +290,10 @@ bool BigMenu::load(const Graphics::ManagedSurface &cursors) {
 	return true;
 }
 
-void BigMenu::setPlayer(Difficulty difficulty) {
+void BigMenu::setPlayer(Difficulty difficulty, uint help, uint hotspots) {
 	_difficulty = difficulty;
+	_help = help;
+	_hotspots = hotspots;
 }
 
 void BigMenu::setPicture(Graphics::ManagedSurface &picture, const Graphics::Surface &source) const {
@@ -627,7 +629,7 @@ void BigMenu::draw(Graphics::ManagedSurface &screen) {
 	const uint32 kPointerTime = 80, kCursorTime = 1000;
 	const int kPointers = _pointers.w / _pointers.h;
 	screen.copyFrom(_background);
-	_player.draw(screen, Common::Point(1414, 303), Common::Point(1669, 390), _difficulty);
+	_player.draw(screen, Common::Point(1414, 303), Common::Point(1669, 390), _difficulty, _help, _hotspots);
 	if (_lift)
 		drawSavedGames(screen);
 	_shadeGraphic.draw(screen, Common::Point());
@@ -655,12 +657,14 @@ void BigMenu::draw(Graphics::ManagedSurface &screen) {
 }
 
 void NextBigThingEngine::showMenu() {
+	const uint kHintCount = 145, kRoomCount = 43;
 	if (!_menu.load(_cursors)) {
 		fail("Cannot load the menu");
 		return;
 	}
 	drawRoom();
-	_menu.setPlayer(_state.difficulty);
+	_menu.setPlayer(_state.difficulty, (kHintCount - _state.hints) * 100 / kHintCount,
+		(kRoomCount - _state.helpedRooms.size()) * 100 / kRoomCount);
 	_loadedGame = false;
 	pauseMenu(_menu, _screen);
 	_loadedGame = false;

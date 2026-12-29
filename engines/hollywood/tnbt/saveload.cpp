@@ -26,7 +26,7 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-static const byte kSaveVersion = 2;
+static const byte kSaveVersion = 3;
 
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
 	return !_busy && _room.id && !_inventory && !_summary && !_held && !_walk.active();
@@ -56,6 +56,10 @@ Common::Error NextBigThingEngine::saveGameStream(Common::WriteStream *stream, bo
 	stream->writeByte(_state.items.size());
 	for (byte item : _state.items)
 		stream->writeByte(item);
+	stream->writeUint16LE(_state.hints);
+	stream->writeByte(_state.helpedRooms.size());
+	for (uint16 room : _state.helpedRooms)
+		stream->writeUint16LE(room);
 	return stream->err() ? Common::kWritingFailed : Common::kNoError;
 }
 
@@ -77,6 +81,9 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 			return Common::kReadingFailed;
 		state.items.push_back(item);
 	}
+	state.hints = stream->readUint16LE();
+	for (uint count = stream->readByte(); count; --count)
+		state.helpedRooms.push_back(stream->readUint16LE());
 	if (stream->err() || stream->eos())
 		return Common::kReadingFailed;
 	closeSummary();

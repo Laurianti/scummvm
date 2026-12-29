@@ -97,6 +97,7 @@ uint NextBigThingEngine::countHint(byte step) {
 	if (flags[kLastHint] < step) {
 		flags[kLastHint] = step;
 		flags[kHintCount] = 0;
+		++_state.hints;
 	}
 	flags[kHintCount] = flags[kHintCount] < 255 ? flags[kHintCount] + 1 : 4;
 	return flags[kHintCount];
