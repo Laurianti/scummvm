@@ -1,10 +1,10 @@
 # Tools for The Next BIG Thing
 
-The game keeps the logic of its scenes inside its program, not in script files. These eight
+The game keeps the logic of its scenes inside its program, not in script files. These nine
 scripts take out of the program and of the data files everything that can be taken out
 automatically, so that writing a scene starts from named functions and tables instead of a
-disassembly. The last five also run the code of the original, without its library of pictures: they
-tell what an action has to do, how the characters move, how a room has to look, and whether a
+disassembly. The last six also run the code of the original, without its library of pictures: they
+tell what an action has to do, how the characters move and walk, how a room has to look, and whether a
 function that you have changed still does what the original does.
 
 | Script      | Reads                         | Writes                                              |
@@ -15,12 +15,13 @@ function that you have changed still does what the original does.
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
 | `animations.py` | the scene files and the program | where the animations of each room are drawn, how they move and what each action shows, for the classes of the engine |
 | `audio.py`  | the scene files and the program | the music, the noises and the sounds of the steps of each room |
+| `walks.py`  | the program and the data files | every step of some walks in each room, to compare them with the ones of the engine |
 | `picture.py` | the program and the data files | a picture of each room as the original draws it, with the player, and a film of any action |
 | `compare.py` | the scene files and the program | the functions that do not do what the original does |
 
 They only work with The Next BIG Thing.
 
-## In eight commands
+## In nine commands
 
 ```
 python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
@@ -29,6 +30,7 @@ python files.py rooms             the rooms, their objects and what the player c
 python play.py game               plays the original from the start to the credits, in played/
 python animations.py              the animations of the rooms and of the actions, in played/animations/
 python audio.py                   what one hears in each room, in played/audio.txt
+python walks.py                   the player walks in every room, step by step, in played/walks/
 python picture.py                 how each room looks, in played/pictures/
 python compare.py                 runs the scene files and the original side by side
 ```
@@ -73,7 +75,8 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | write the inventory                            | `tables/items.txt`: an enum for each chapter, the frames of each close-up, where items come and go; `scene_A00.cpp` for what the items do |
 | write a dialogue                               | `tables/choices.txt`: every line to choose, its answer and when it is offered |
 | write the help                                 | `tables/scenes/hints.cpp`: the hints of each chapter, in their order, and what each one waits for |
-| make the player walk                           | `python files.py routes RESOURCE.A01`, `tables/moves.txt`, `tables/zones.txt` |
+| make the player walk                           | [How the player walks](#how-the-player-walks), then `python walks.py 101 --with mine.txt` for the first step that is wrong |
+| know where the player goes in a scene          | `python files.py routes RESOURCE.A01`, `tables/moves.txt`, `tables/zones.txt` |
 | play the music and the noises of a room        | `played/audio.txt`: what starts, stops or changes when the player comes in, and what comes now and then |
 | play voices, sounds and videos                 | `python files.py voices`, `mouths`, `sounds`, `subtitles`; `tables/sounds.txt`, `tables/videos.txt` |
 | know what the engine must offer to the scenes  | `tables/api.h`: the 125 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
@@ -661,6 +664,83 @@ at 0.8, a movie at 1.
   the screen.
 - **The interface** has the volume 0.7. Its sounds are in `RESOURCE.S00`: 0 when the cursor becomes another one,
   1 for a new item and for a goal, 6 for the pause, 12 for what has no effect.
+
+## walks.py
+
+```
+python walks.py                                 30 walks in every room, in played/walks
+python walks.py 101 --count 200                 one room, with more walks
+python walks.py 101 --walk 600 800 2 900 860    one walk, on the screen: from a point, facing right, to another one
+python walks.py 101 --with mine.txt             the first step that is different in each walk of your engine
+```
+
+The original plans a walk at once, from the first step to the last one. This script puts the player on a
+point of the floor, asks the code of the original to go to another one, and writes the steps. An invented
+example:
+
+```
+walk 600 800 1 0 900 860 255 19     from x, y, facing 1, at frame 0, to x, y, facing 255; 19 steps
+600 800 1 13 700                    a step: x, y, facing, frame, height
+600 800 1 14 700
+...
+628 806 3 12 704
+```
+
+A step takes 80 ms. The directions go from 0, up, to 7, up left, and 255 means that it does not matter. The
+walks are chosen by chance, but they are always the same ones. Some are short, and some start in the middle
+of another walk, as when the player clicks again.
+
+To check your engine, let it read the lines that start with `walk`, do the same walks and write them in the
+same way. The number of the steps and the heights can be left out, and one pixel more or less does not
+matter: every program rounds in its own way.
+
+### How the player walks
+
+These are the rules of `findRoute` (40BA10) and `addSteps` (408EB0). Code written from them takes the same
+steps as the original in all the 1,110 walks of 37 rooms. Rooms 102, 203 and 304 also need what is at the
+end. In the other eight the player does not walk.
+
+- **The floor** is map 0 as it comes from the archive: what the scene has changed in it does not count. A
+  player that is outside the floor is still in the last zone where it was.
+- **The way.** Inside a zone the player goes straight to the end. It also does it to get to another zone, if
+  it can: all the line must be on the floor, or have the floor in one of the eight pixels around. Otherwise it
+  goes to the next zone that the routes say, and crosses at the point where the squares of the distances from
+  where it is and from the end have the smallest sum. When another zone comes after that one, there is a
+  second candidate, the point that is the nearest to the player: it wins if from there the next crossing is
+  nearer. Then the same again from that point.
+- **Where it faces.** On each leg: up or down if it goes further that way than to a side; right or left if it
+  goes up or down less than 0.176 of what it goes to the side, ten degrees; a diagonal otherwise.
+- **How many steps.** The table `strides` says how long a step is at full height, from up, clockwise: 11, 28,
+  48, 28, 11, 28, 48, 28 pixels for Dan, 8, 19, 33, 19, 8, 19, 33, 19 for Liz. The length of a leg is how far it
+  goes to the side or, when the player faces up or down, how far it goes that way. With h1 and h2 the heights
+  at the two ends, the steps are length / (stride × (h1 + h2 / 2) / 1000) × (|h2 - h1| / 850 + 1), rounded; a
+  half goes down. The original does add half of h2 to all of h1.
+- **Where it stops.** Only at frame 3 or 9, when a foot is on the ground. If the last step would be one or two
+  frames after them, there are one or two steps less; if not, there are more. When it is already there, with
+  less than half a step to go, it does not take any.
+- **How long each step is.** The height changes by the same amount at each step, and a step is as long as the
+  stride at its height. Then all of them are multiplied by the same number, so that they end at the right
+  point. In the other direction, the one that does not count for the length, they are all the same. The
+  positions are cut to whole numbers, not rounded.
+- **The frames.** At rest it is 0. To leave: 13, 14 and 11 in the same place, then an eighth of a turn at each
+  step, the shortest way, clockwise for half a turn. Then 12, 1, 2 and so on, up to 12, and again from 1.
+  Between two legs the next frame is for the turn, and is left out when there is nothing to turn. At the end it
+  turns to where it has to face, and then 15, 16, 0 after frame 3, or 17, 18, 0 after frame 9. At rest it
+  never faces right or left: it ends down right or down left.
+- **Another click.** The new walk starts from the next frame. From 13 and 14 it goes on with 11, from 15 with
+  15 and 3, from 16 with 3, from 17 with 17 and 9, from 18 with 9. A click on the place where the player already
+  is only turns it: 13, 14, the turn, 0. If it has to stop where it is in the middle of a walk, it turns up, goes
+  on in the same place to frame 2 or 8, turns to where it has to face, and then 17, 18, 0.
+- **The sound** of a step comes with frames 2, 8 and 15, and the last one with 0. Map 6 says on what ground, and
+  [audio.py](#audiopy) which sound.
+
+Some scenes have something of their own:
+
+- rooms 101, 201 and 603 say where the player faces when it goes from a zone to another one, and in some of
+  the zones: see `findRouteInRoom101`. In 101 and 201 it never goes straight to the end;
+- room 203 has other numbers in the place of 850 in two of its zones;
+- in room 102 the height comes from where the player is, not from map 7, and in rooms 304 and 309 it can be
+  more than 1000: see `heightInRoom102`.
 
 ## picture.py
 

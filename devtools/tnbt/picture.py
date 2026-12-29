@@ -443,21 +443,29 @@ def sample(pixels, width, height, x, y):
     return result
 
 
-def draw_room(task):
-    """Draw a room in a file. Return what to say about it."""
-    folder, code, story, goal, place, screen, output = task
+def enter_room(folder, code, story=(), goal=None):
+    """Go into a room, by a way in or by the first one that gets there: (game, way in, why it could not).
+
+    The game is None when nobody gets there."""
     program, reason = lift.load_program(folder), ""
     # Some ways in only lead somewhere else, and in some rooms there is nothing to do.
     codes = [code] if code > 999 else [code * 10 + way for way in (1, 0, 2, 3, 4, 5, 6, 7, 8)]
     room = program.rooms.get(codes[0] // 10, {})
     for at_once, way in [(False, one) for one in codes if room.get("objects")] + [(True, one) for one in codes]:
         game = Game(program, folder)
-        start, way, usual, items = play.prepare_visit(game, way, story, goal)
+        start, way, usual, items = play.prepare_visit(game, way, list(story), goal)
         viewer = Viewer(game, way, usual, items, at_once)
         reason = viewer.visit(start)
         if (viewer.mark or at_once) and viewer.is_there():
-            break
-    else:
+            return game, way, ""
+    return None, way, reason
+
+
+def draw_room(task):
+    """Draw a room in a file. Return what to say about it."""
+    folder, code, story, goal, place, screen, output = task
+    game, way, reason = enter_room(folder, code, story, goal)
+    if not game:
         return "room %d: nobody gets there. %s" % (way // 10, reason)
     room = Room(game)
     if place:
