@@ -298,7 +298,7 @@ void NextBigThingEngine::talkToPhil() {
 	byte *flags = _state.flags;
 	// The robot has its own music.
 	_musics[kNightMusic].leave();
-	playTheme(7, 0.7f, flags[kMetPhil] ? kMusicFade : 0);
+	playTheme(7, 0.7f, flags[kMetPhil] ? kMusicFade : 0, flags[kMetPhil] ? kAnywhere : 0);
 	setUpPhilDialogue();
 	say(90, flags[kMetPhil] ? 10 : 0);
 	_robotWanted = kRobotListens;

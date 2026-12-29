@@ -125,8 +125,7 @@ void NextBigThingEngine::advanceChapter1Sounds(uint elapsed) {
 		if (!_quiet && !_musics[kThemeMusic].isPlaying() && _musics[kNightMusic].isOver(elapsed, _random))
 			playMusic(kNightMusic, 5 + _random.getRandomBit(), kMusicVolume, 0.5f, kMusicFade);
 	} else if (_state.room == kOffice || _state.room == kBeverleysOffice) {
-		if (!_quiet && _musics[record].isOver(elapsed, _random))
-			playMusic(record, record == kOldRecord ? 20 : 21, kRecordVolume, 0.5f, kMusicFade);
+		keepMusic(record, record == kOldRecord ? 20 : 21, kRecordVolume, elapsed);
 	}
 	if (place->music && !_musics[kPartyMusic].isPlaying())
 		playPartyMusic(place->music, place->side);

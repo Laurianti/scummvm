@@ -207,13 +207,13 @@ void NextBigThingEngine::phonographAction(Verb verb, byte item) {
 void NextBigThingEngine::turnWall() {
 	// The wall turns with what is in front of it, on both sides, and another record starts.
 	byte &changed = _state.flags[kChangedRecord];
-	_musics[changed ? kNewRecord : kOldRecord].leave();
+	_musics[changed ? kNewRecord : kOldRecord].fadeOut(kMusicFade);
 	changed = !changed;
 	if (!loadBackground())
 		fail("Cannot load a scene");
 	updateOffice();
 	playEffect(93, 0.1f);
-	updateSounds();
+	playMusic(changed ? kNewRecord : kOldRecord, changed ? 21 : 20, 0.7f, 0.5f, kMusicFade, kAnywhere);
 	wait(2500);
 }
 

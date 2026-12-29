@@ -269,7 +269,7 @@ void NextBigThingEngine::lookAtPicture(byte spot) {
 		break;
 	default:
 		// The ghost of the portrait looks back.
-		playTheme(22, 0.3f, 500);
+		playTheme(22, 0.3f, 500, kAnywhere);
 		if (!flags[kSeenPortrait]) {
 			showPortrait(1);
 			say(20, 0);

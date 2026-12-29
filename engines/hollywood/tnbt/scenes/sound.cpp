@@ -60,10 +60,12 @@ void NextBigThingEngine::setNoise(uint channel, uint sample, float volume, float
 		playNoise(channel, sample, volume, side);
 }
 
-void NextBigThingEngine::playMusic(uint channel, uint sample, float volume, float side, uint fadeIn, uint32 position) {
+void NextBigThingEngine::playMusic(uint channel, uint sample, float volume, float side, uint fadeIn, uint32 start) {
 	Music &music = _musics[channel];
-	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, side, GameAudio::kOnce, position);
-	music.setPiece(sample, position, 0);
+	if (start == kAnywhere)
+		start = _random.getRandomNumber(0xffffff);
+	const uint32 duration = _audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, side, GameAudio::kOnce, start);
+	music.setPiece(sample, duration ? start % duration : 0, 0);
 	music.set(fadeIn ? 0 : volume, side);
 	if (fadeIn)
 		music.fade(0, volume, fadeIn);
@@ -75,9 +77,16 @@ void NextBigThingEngine::resumeMusic(uint channel, float volume, float side, uin
 		playMusic(channel, music.sample(), volume, side, fadeIn, music.position());
 }
 
-void NextBigThingEngine::playTheme(uint sample, float volume, uint fadeIn) {
+void NextBigThingEngine::keepMusic(uint channel, uint sample, float volume, uint elapsed) {
+	if (!_quiet && !_musics[kThemeMusic].isPlaying() && _musics[channel].isOver(elapsed, _random))
+		playMusic(channel, sample, volume, 0.5f, kMusicFade);
+}
+
+void NextBigThingEngine::playTheme(uint sample, float volume, uint fadeIn, uint32 start) {
 	Music &music = _musics[kThemeMusic];
-	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, 0.5f, GameAudio::kLoop);
+	if (start == kAnywhere)
+		start = _random.getRandomNumber(0xffffff);
+	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, 0.5f, GameAudio::kLoop, start);
 	music.set(fadeIn ? 0 : volume, 0.5f);
 	if (fadeIn)
 		music.fade(0, volume, fadeIn);

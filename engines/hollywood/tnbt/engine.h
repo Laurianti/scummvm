@@ -72,6 +72,8 @@ private:
 	// The noises and the music go on from a room to another one, on channels of their own.
 	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8, kOwnEffectCount = 4 };
 	enum { kNightNoise, kPartyNoise };
+	// A piece that starts from any point.
+	static const uint32 kAnywhere = 0xffffffff;
 	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord, kThemeMusic, kSceneMusic };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
@@ -281,10 +283,12 @@ private:
 	void playNoise(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0);
 	// A silent noise stops, and the other ones go on or start.
 	void setNoise(uint channel, uint sample, float volume, float side);
-	void playMusic(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0, uint32 position = 0);
+	void playMusic(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0, uint32 start = 0);
 	void resumeMusic(uint channel, float volume, float side = 0.5f, uint fadeIn = kMusicFade);
+	// The music of a room starts again after some silence.
+	void keepMusic(uint channel, uint sample, float volume, uint elapsed);
 	// The music of a character goes on until the scene stops it.
-	void playTheme(uint sample, float volume, uint fadeIn = 0);
+	void playTheme(uint sample, float volume, uint fadeIn = 0, uint32 start = 0);
 	void updateSounds();
 	void stopSounds();
 	void advanceSounds(uint elapsed);
