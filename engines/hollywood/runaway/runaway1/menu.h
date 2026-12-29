@@ -56,12 +56,12 @@ public:
 	virtual void tick(uint32 now);
 	virtual Command click(bool right);
 	virtual void release();
-	Command cancel();
+	virtual Command cancel();
 	Command key(uint32 ascii);
 	Command key(const Common::KeyState &key);
 	Command adjustVolume(int delta);
 	Command adjust(int delta);
-	void browse(Command mode, const SaveStateList &saves, int newSlot = -1);
+	virtual void browse(Command mode, const SaveStateList &saves, int newSlot = -1);
 	void showMessage(const Common::U32String &message) { _notice = message; }
 	void operationDone(bool success);
 	int selectedSlot() const { return _selectedSlot; }
@@ -79,7 +79,8 @@ protected:
 	enum Control { kNoControl, kPlay, kExit, kLoad, kSave, kDelete, kOpenInventory,
 		kMusicOn, kMusicOff, kAntialiasOn, kAntialiasOff, kScrollFast, kScrollSlow,
 		kPointerOn, kPointerOff, kSubtitlesOn, kSubtitlesOff, kVolume,
-		kShowCredits, kStoreSettings, kDefaults, kPrevious, kNext, kAcceptName, kYes, kNo, kLanguageBack, kLanguageForward, kRecap, kVideoQuality, kAudioQuality };
+		kShowCredits, kStoreSettings, kDefaults, kPrevious, kNext, kAcceptName, kYes, kNo, kLanguageBack, kLanguageForward, kRecap, kVideoQuality, kAudioQuality,
+		kQuieter, kLouder, kMute, kShowStatistics };
 	virtual Control controlAt(Common::Point mouse) const;
 	virtual Common::U32String caption() const;
 	uint32 shortcut(Control control) const;

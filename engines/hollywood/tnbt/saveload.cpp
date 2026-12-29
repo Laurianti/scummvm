@@ -84,6 +84,7 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	_held = 0;
 	_effect.stop();
 	enter(state.room, state.position, state.facing);
+	_loadedGame = true;
 	return _error;
 }
 

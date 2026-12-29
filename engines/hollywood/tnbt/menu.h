@@ -23,6 +23,10 @@
 #define HOLLYWOOD_TNBT_MENU_H
 
 #include "hollywood/runaway/graphics.h"
+#include "hollywood/runaway/runaway1/menu.h"
+#include "hollywood/tnbt/font.h"
+#include "hollywood/tnbt/room.h"
+#include "hollywood/tnbt/text.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -33,9 +37,10 @@ enum Difficulty { kEasy = 1, kMedium, kHard };
 // A round button of the menus. It lights up little by little under the mouse.
 class MenuButton {
 public:
-	bool load(ChunkArchive &archive, uint chunk, Common::Point center, uint radius);
+	bool load(ChunkArchive &archive, uint chunk, Common::Point center = Common::Point(), uint radius = 0);
 	bool isEnabled() const { return _frame != kDisabled; }
 	void enable(bool enabled) { _frame = enabled ? kDark : kDisabled; }
+	bool isLit() const { return _frame == kLit; }
 	bool contains(Common::Point point) const { return point.sqrDist(_center) < _radius * _radius; }
 	void advance(bool selected);
 	void draw(Graphics::ManagedSurface &screen) const { _graphic.draw(screen, Common::Point(), _frame); }
@@ -49,12 +54,25 @@ private:
 	byte _frame = kDark;
 };
 
+// What the menus tell about the player. In the original it has a name and chooses its picture: ScummVM needs no players,
+// and here there is Liz.
+class PlayerPanel {
+public:
+	bool load(ChunkArchive &archive);
+	// How much of the help and of the hotspots the player has not used goes from 0 to 100.
+	void draw(Graphics::ManagedSurface &screen, Common::Point place, Common::Point sign, Difficulty difficulty,
+		uint help = 100, uint hotspots = 100) const;
+
+private:
+	RoomGraphic _portraitGraphic, _barGraphic, _iconGraphic, _signGraphic;
+};
+
 // The page where a new game starts.
 class DifficultyMenu {
 public:
 	enum Control { kBack, kPlay, kEasier, kHarder, kNoControl };
 
-	bool load(ChunkArchive &archive, const Graphics::ManagedSurface &background);
+	bool load();
 	Difficulty difficulty() const { return _difficulty; }
 	void setDifficulty(Difficulty difficulty) { _difficulty = difficulty; }
 	// The panel and Dan move to the new level, one after the other. The rest of the page changes when they are there.
@@ -69,11 +87,65 @@ private:
 	void showDifficulty();
 
 	Graphics::ManagedSurface _background;
-	RoomGraphic _panelGraphic, _danGraphic, _signGraphic, _iconGraphic;
+	RoomGraphic _panelGraphic, _danGraphic;
+	PlayerPanel _player;
 	MenuButton _buttons[kNoControl];
 	Difficulty _difficulty = kEasy, _shown = kEasy;
 	byte _panel = 0, _dan = 0;
 	uint _panelTime = 0, _danTime = 0;
+};
+
+// The menu of the game is a dashboard. The scene is in its windscreen, that goes up to show the saved games.
+class BigMenu : public RunawayMenu {
+public:
+	BigMenu(Audio::Mixer *mixer, const RunawayStrings &strings, const TextStore &texts, const Font &font,
+		Common::RandomSource &random) :
+		RunawayMenu(mixer, strings), _texts(texts), _textFont(font), _random(random) {}
+	bool load(const Graphics::ManagedSurface &cursors);
+	void setPlayer(Difficulty difficulty);
+	void draw(Graphics::ManagedSurface &screen) override;
+	Command click(bool right) override;
+	Command cancel() override;
+	void tick(uint32 now) override;
+	void browse(Command mode, const SaveStateList &saves, int newSlot) override;
+	Common::U32String text(RunawayStrings::TextId id) const override;
+
+private:
+	enum { kButtonCount = 13, kColumns = 3, kMenuTexts = 93, kUsualVolume = 192 };
+
+	void captureThumbnail(const Graphics::ManagedSurface &screen) override;
+	Control controlAt(Common::Point mouse) const override;
+	Common::U32String caption() const override;
+	int savePageSize() const override { return kColumns; }
+	Common::Rect saveRect(uint index) const override;
+	int buttonAt(Common::Point mouse) const;
+	Control buttonControl(uint button) const;
+	bool isAvailable(Control control) const;
+	bool isActive(Control control) const;
+	int lift() const;
+	Common::U32String menuText(uint index) const;
+	uint volumePercent() const { return (_settings.volume * 100 + 128) / 256; }
+	void step();
+	void setPicture(Graphics::ManagedSurface &picture, const Graphics::Surface &source) const;
+	void drawSavedGames(Graphics::ManagedSurface &screen) const;
+	void drawWindscreen(Graphics::ManagedSurface &screen);
+	int drawText(Graphics::ManagedSurface &screen, const Common::Array<Common::U32String> &texts, int y, int width,
+		bool middle) const;
+
+	const TextStore &_texts;
+	const Font &_textFont;
+	Common::RandomSource &_random;
+	Graphics::ManagedSurface _pointers, _picture;
+	Common::Array<byte> _mask;
+	RoomMap _areas;
+	RoomGraphic _frameGraphic, _shadeGraphic, _needleGraphic, _subtitlesGraphic, _noGraphic, _yesGraphic;
+	MenuButton _buttons[kButtonCount], _mutedButton;
+	PlayerPanel _player;
+	Difficulty _difficulty = kEasy;
+	uint _phrase = 0;
+	// The saved game in the windscreen, and the volume before the sound was turned off.
+	int _pictured = -1, _soundVolume = kUsualVolume;
+	byte _lift = 0, _needle = 0, _subtitlesFrame = 0;
 };
 
 } // End of namespace NextBigThing

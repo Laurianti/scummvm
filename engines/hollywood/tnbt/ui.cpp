@@ -44,19 +44,20 @@ static Common::Rect toolbarArea() {
 	return Common::Rect(600, 0, 1320, 160);
 }
 
-bool NextBigThingEngine::loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) const {
+bool NextBigThingEngine::loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) {
+	const Graphics::PixelFormat format = Graphics::PixelFormat::createFormatRGBA32();
 	Common::Array<byte> data;
 	if (!archive.readVariableChunk(chunk, data))
 		return false;
 	Common::MemoryReadStream stream(data.data(), data.size());
 	Image::PNGDecoder png;
 	Image::JPEGDecoder jpeg;
-	jpeg.setOutputPixelFormat(_screen.format);
+	jpeg.setOutputPixelFormat(format);
 	const bool photo = data.size() > 2 && data[0] == 0xff && data[1] == 0xd8;
 	Image::ImageDecoder &decoder = photo ? (Image::ImageDecoder &)jpeg : (Image::ImageDecoder &)png;
 	if (!decoder.loadStream(stream))
 		return false;
-	picture.convertFrom(*decoder.getSurface(), _screen.format);
+	picture.convertFrom(*decoder.getSurface(), format);
 	return true;
 }
 
@@ -402,7 +403,7 @@ void NextBigThingEngine::pressButton(byte button) {
 		toggleInventory();
 		return;
 	case kMenuButton:
-		openMainMenuDialog();
+		showMenu();
 		return;
 	default:
 		break;

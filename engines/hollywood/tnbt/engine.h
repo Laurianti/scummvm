@@ -55,6 +55,8 @@ public:
 	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
 	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
 	bool copySaveThumbnail(Graphics::Surface &thumbnail) override;
+	static bool openArchive(ChunkArchive &archive, const Common::Path &name);
+	static bool loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture);
 
 protected:
 	void pauseEngineIntern(bool pause) override;
@@ -122,6 +124,7 @@ private:
 
 	void startGame();
 	bool chooseDifficulty();
+	void showMenu();
 	bool loadChapter(uint chapter);
 	bool loadRoom(uint id);
 	bool loadBackground(uint chunk);
@@ -149,7 +152,6 @@ private:
 	void examine(byte item);
 	void combine(byte item);
 
-	static bool openArchive(ChunkArchive &archive, const Common::Path &name);
 	bool loadPlayer(uint chapter, Character character, uint costume);
 	bool loadPlayerFrame(uint facing, uint frame);
 	Common::Rect playerBounds(byte facing, uint frame, RoomGraphic::Part part) const;
@@ -167,7 +169,6 @@ private:
 	void drawPlayerPart(const Figure &figure, float opacity, RoomGraphic::Part part, const Common::Rect &bounds);
 
 	bool loadInterface();
-	bool loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) const;
 	byte buttonAt(Common::Point position) const;
 	bool isButtonEnabled(byte button) const;
 	void advanceInterface(uint elapsed);
@@ -286,6 +287,8 @@ private:
 	RoomGraphic _itemIcons, _toolbar[kButtonCount];
 	Common::Array<Goal> _goals;
 	State _state;
+	RunawayStrings _strings;
+	BigMenu _menu;
 	Common::Point _camera, _fadeCamera, _mouse, _clickPlace;
 	Common::U32String _subtitle;
 	Common::Error _error = Common::kNoError;

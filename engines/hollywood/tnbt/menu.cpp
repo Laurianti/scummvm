@@ -20,19 +20,38 @@
  */
 
 #include "common/events.h"
-#include "hollywood/runaway/menu.h"
+#include "common/translation.h"
+#include "graphics/cursorman.h"
 #include "hollywood/tnbt/engine.h"
 
 namespace Hollywood {
 namespace NextBigThing {
 
-// The panel and Dan at rest, for each level.
-static const byte panelFrames[] = {0, 8, 16}, danFrames[] = {0, 7, 16};
+static const char *const kMenuArchive = "RESOURCE.IFZ";
+// The flag of the texts, in chunk 88.
+static const uint kFlagChunk = 88, kEnglishFlag = 6;
+static const int kStepTime = 40;
+
+static int stepTo(int frame, int target, int step = 1) {
+	return frame < target ? MIN(frame + step, target) : MAX(frame - step, target);
+}
+
+static bool loadGraphic(ChunkArchive &archive, uint chunk, RoomGraphic &graphic) {
+	return graphic.load(archive, chunk, RoomGraphic::kWideAnimation);
+}
+
+static bool loadBackground(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &background) {
+	RoomGraphic flag;
+	if (!NextBigThingEngine::loadPicture(archive, chunk, background) || !loadGraphic(archive, kFlagChunk, flag))
+		return false;
+	flag.draw(background, Common::Point(), kEnglishFlag);
+	return true;
+}
 
 bool MenuButton::load(ChunkArchive &archive, uint chunk, Common::Point center, uint radius) {
 	_center = center;
 	_radius = radius;
-	return _graphic.load(archive, chunk, RoomGraphic::kWideAnimation);
+	return loadGraphic(archive, chunk, _graphic);
 }
 
 void MenuButton::advance(bool selected) {
@@ -40,36 +59,46 @@ void MenuButton::advance(bool selected) {
 		_frame = selected ? MIN<uint>(_frame + 1, kLit) : kDark;
 }
 
-bool DifficultyMenu::load(ChunkArchive &archive, const Graphics::ManagedSurface &background) {
-	// The flag is the one of the texts. The rest is about the player, that in the original has a name and chooses its
-	// picture: ScummVM needs no players, and here there is Liz.
-	static const struct {
-		byte chunk, frame;
-		int16 x, y;
-	} pictures[] = {{88, 6, 0, 0}, {72, 11, 754, 258}, {83, 100, 746, 266}, {83, 100, 746, 314}};
+bool PlayerPanel::load(ChunkArchive &archive) {
+	const uint kPortraitChunk = 72, kIconChunk = 82, kBarChunk = 83, kSignChunk = 85;
+	return loadGraphic(archive, kPortraitChunk, _portraitGraphic) && loadGraphic(archive, kIconChunk, _iconGraphic) &&
+		loadGraphic(archive, kBarChunk, _barGraphic) && loadGraphic(archive, kSignChunk, _signGraphic);
+}
+
+void PlayerPanel::draw(Graphics::ManagedSurface &screen, Common::Point place, Common::Point sign, Difficulty difficulty,
+		uint help, uint hotspots) const {
+	const uint kLizPortrait = 11;
+	const Common::Point below(place.x, place.y + 48);
+	_portraitGraphic.draw(screen, place + Common::Point(8, -8), kLizPortrait);
+	_signGraphic.draw(screen, sign, difficulty - kEasy);
+	// Each bar has a picture for when it can be used, and one for when it cannot.
+	_barGraphic.draw(screen, place, help);
+	_iconGraphic.draw(screen, place, difficulty < kMedium ? 1 : 0);
+	_barGraphic.draw(screen, below, hotspots);
+	_iconGraphic.draw(screen, below, difficulty < kHard ? 3 : 2);
+}
+
+// The panel and Dan at rest, for each level.
+static const byte panelFrames[] = {0, 8, 16}, danFrames[] = {0, 7, 16};
+
+bool DifficultyMenu::load() {
 	static const struct {
 		byte chunk;
 		int16 x, y;
 		uint radius;
 	} buttons[] = {{26, 146, 977, 75}, {81, 1777, 977, 75}, {79, 683, 800, 82}, {80, 1237, 800, 82}};
-	const uint kPanelChunk = 78, kDanChunk = 94, kSignChunk = 85, kIconChunk = 82;
-
-	_background.copyFrom(background);
-	for (uint i = 0; i < ARRAYSIZE(pictures); ++i) {
-		RoomGraphic picture;
-		if (!picture.load(archive, pictures[i].chunk, RoomGraphic::kWideAnimation))
-			return false;
-		picture.draw(_background, Common::Point(pictures[i].x, pictures[i].y), pictures[i].frame);
-	}
+	const uint kBackgroundChunk = 77, kPanelChunk = 78, kDanChunk = 94;
+	ChunkArchive archive;
+	if (!NextBigThingEngine::openArchive(archive, kMenuArchive) || !loadBackground(archive, kBackgroundChunk, _background) ||
+			!_player.load(archive) || !loadGraphic(archive, kPanelChunk, _panelGraphic) ||
+			!loadGraphic(archive, kDanChunk, _danGraphic))
+		return false;
 	for (uint i = 0; i < kNoControl; ++i) {
 		if (!_buttons[i].load(archive, buttons[i].chunk, Common::Point(buttons[i].x, buttons[i].y), buttons[i].radius))
 			return false;
 	}
 	showDifficulty();
-	return _panelGraphic.load(archive, kPanelChunk, RoomGraphic::kWideAnimation) &&
-		_danGraphic.load(archive, kDanChunk, RoomGraphic::kWideAnimation) &&
-		_signGraphic.load(archive, kSignChunk, RoomGraphic::kWideAnimation) &&
-		_iconGraphic.load(archive, kIconChunk, RoomGraphic::kWideAnimation);
+	return true;
 }
 
 void DifficultyMenu::showDifficulty() {
@@ -98,14 +127,10 @@ uint DifficultyMenu::caption(Common::Point mouse) const {
 	}
 }
 
-static byte stepTo(byte frame, byte target) {
-	return frame < target ? frame + 1 : frame > target ? frame - 1 : frame;
-}
-
 void DifficultyMenu::advance(uint elapsed, Common::Point mouse) {
-	const uint kPanelTime = 40, kDanTime = 80;
+	const uint kDanTime = 80;
 	const byte panel = panelFrames[_difficulty - kEasy], dan = danFrames[_difficulty - kEasy];
-	for (_panelTime += elapsed; _panelTime >= kPanelTime; _panelTime -= kPanelTime) {
+	for (_panelTime += elapsed; _panelTime >= kStepTime; _panelTime -= kStepTime) {
 		_panel = stepTo(_panel, panel);
 		for (MenuButton &button : _buttons) {
 			if (!isMoving())
@@ -122,24 +147,18 @@ void DifficultyMenu::advance(uint elapsed, Common::Point mouse) {
 
 void DifficultyMenu::draw(Graphics::ManagedSurface &screen, bool blinking) const {
 	screen.copyFrom(_background);
+	_player.draw(screen, Common::Point(746, 266), Common::Point(1001, 338), _shown);
 	_panelGraphic.draw(screen, Common::Point(), _panel);
-	_signGraphic.draw(screen, Common::Point(1001, 338), _shown - kEasy);
 	_danGraphic.draw(screen, Common::Point(), _dan + (blinking && !isMoving()));
-	// The help and the hotspots, each one with a picture for when they are there and one for when they are not.
-	_iconGraphic.draw(screen, Common::Point(746, 266), _shown == kEasy ? 1 : 0);
-	_iconGraphic.draw(screen, Common::Point(746, 314), _shown == kHard ? 2 : 3);
 	for (const MenuButton &button : _buttons)
 		button.draw(screen);
 }
 
 bool NextBigThingEngine::chooseDifficulty() {
-	const uint kBackgroundChunk = 77, kMenuTexts = 92;
+	const uint kMenuTexts = 92;
 	const Common::Rect line(460, 977, 1460, 1013);
 	DifficultyMenu menu;
-	ChunkArchive archive;
-	Graphics::ManagedSurface background;
-	if (!openArchive(archive, "RESOURCE.IFZ") || !loadPicture(archive, kBackgroundChunk, background) ||
-			!menu.load(archive, background)) {
+	if (!menu.load()) {
 		fail("Cannot load the menu");
 		return false;
 	}
@@ -202,6 +221,402 @@ bool NextBigThingEngine::chooseDifficulty() {
 	if (chosen)
 		_state.difficulty = menu.difficulty();
 	return chosen;
+}
+
+// The buttons of the dashboard, by their number in the map of its areas. Each one has a text.
+static const struct {
+	byte chunk, text;
+} dashboard[] = {
+	{25, 1}, {26, 2}, {27, 3}, {28, 4}, {30, 5}, {31, 6}, {32, 7}, {33, 8}, {34, 9}, {35, 0}, {36, 0}, {37, 12}, {84, 19}
+};
+enum { kExitText = 1, kReturnText, kSoundText = 5, kSaveText = 7, kLoadText, kDeleteText, kYesText = 14, kNoText, kNameText,
+	kNoSpaceText, kNoSlotsText };
+enum { kLiftSteps = 8, kSubtitlesOffFrame = 7 };
+
+static Common::Rect windscreen() {
+	return Common::Rect(598, 297, 1322, 705);
+}
+
+static Graphics::Surface *scalePicture(const Graphics::Surface &source, int width, int height) {
+	// The picture of a saved game has the shape of an old screen, with black bars.
+	const int inside = MIN(source.w * 9 / 16, (int)source.h), top = (source.h - inside) / 2;
+	return source.getSubArea(Common::Rect(0, top, source.w, top + inside)).scale(width, height, true);
+}
+
+static bool isInRoundBox(const Common::Rect &box, int x, int y) {
+	const int kRadius = 10;
+	const int dx = MAX(MAX(box.left + kRadius - x, x - (box.right - 1 - kRadius)), 0);
+	const int dy = MAX(MAX(box.top + kRadius - y, y - (box.bottom - 1 - kRadius)), 0);
+	return dx * dx + dy * dy <= kRadius * kRadius;
+}
+
+static void drawBorder(Graphics::ManagedSurface &screen, const Common::Rect &rect) {
+	Common::Rect outside = rect, inside = rect;
+	outside.grow(1);
+	inside.grow(-2);
+	for (int y = outside.top; y < outside.bottom; ++y) {
+		for (int x = outside.left; x < outside.right; ++x) {
+			if (isInRoundBox(outside, x, y) && !isInRoundBox(inside, x, y))
+				screen.setPixel(x, y, screen.format.RGBToColor(255, 255, 255));
+		}
+	}
+}
+
+bool BigMenu::load(const Graphics::ManagedSurface &cursors) {
+	const uint kBackgroundChunk = 20, kAreasChunk = 21, kFrameChunk = 23, kNeedleChunk = 24, kMutedChunk = 29,
+		kSubtitlesChunk = 38, kMaskChunk = 39, kYesChunk = 40, kNoChunk = 41, kShadeChunk = 55, kMaskHeader = 18;
+	const int kPointerSize = 96, kPointerCount = 8;
+	if (!_cursor.empty())
+		return true;
+	ChunkArchive archive;
+	if (!NextBigThingEngine::openArchive(archive, kMenuArchive) || !loadBackground(archive, kBackgroundChunk, _background) ||
+			!_areas.load(archive, kAreasChunk, _background.w, _background.h) || !_player.load(archive) ||
+			!archive.readChunkRange(kMaskChunk, kMaskHeader, windscreen().width() * windscreen().height(), _mask) ||
+			!loadGraphic(archive, kFrameChunk, _frameGraphic) || !loadGraphic(archive, kNeedleChunk, _needleGraphic) ||
+			!loadGraphic(archive, kSubtitlesChunk, _subtitlesGraphic) || !loadGraphic(archive, kShadeChunk, _shadeGraphic) ||
+			!loadGraphic(archive, kYesChunk, _yesGraphic) || !loadGraphic(archive, kNoChunk, _noGraphic) ||
+			!_mutedButton.load(archive, kMutedChunk))
+		return false;
+	for (uint i = 0; i < kButtonCount; ++i) {
+		if (!_buttons[i].load(archive, dashboard[i].chunk))
+			return false;
+	}
+	_pointers.copyFrom(cursors.getSubArea(Common::Rect(kPointerSize * kPointerCount, kPointerSize)));
+	_cursor.copyFrom(_pointers.getSubArea(Common::Rect(kPointerSize, kPointerSize)));
+	return true;
+}
+
+void BigMenu::setPlayer(Difficulty difficulty) {
+	_difficulty = difficulty;
+}
+
+void BigMenu::setPicture(Graphics::ManagedSurface &picture, const Graphics::Surface &source) const {
+	// The corners of the windscreen are round. The mask starts from the bottom.
+	Graphics::Surface *scaled = scalePicture(source, windscreen().width(), windscreen().height());
+	picture.convertFrom(*scaled, _background.format);
+	scaled->free();
+	delete scaled;
+	const byte *alpha = _mask.data();
+	for (int y = picture.h - 1; y >= 0; --y) {
+		uint32 *pixel = (uint32 *)picture.getBasePtr(0, y);
+		for (int x = 0; x < picture.w; ++x, ++pixel, ++alpha) {
+			byte r, g, b;
+			picture.format.colorToRGB(*pixel, r, g, b);
+			*pixel = picture.format.ARGBToColor(*alpha, r, g, b);
+		}
+	}
+}
+
+void BigMenu::captureThumbnail(const Graphics::ManagedSurface &screen) {
+	setPicture(_thumbnail, screen.rawSurface());
+	_pictured = -1;
+	_lift = 0;
+	_needle = volumePercent();
+	_subtitlesFrame = _settings.subtitles ? 0 : kSubtitlesOffFrame;
+	for (MenuButton &button : _buttons)
+		button.enable(true);
+}
+
+Common::U32String BigMenu::menuText(uint index) const {
+	return _texts.get(0, kMenuTexts, index);
+}
+
+Common::U32String BigMenu::text(RunawayStrings::TextId id) const {
+	switch (id) {
+	case RunawayStrings::kQuitKey: return menuText(kExitText);
+	case RunawayStrings::kPlay: return menuText(kReturnText);
+	case RunawayStrings::kSave: return menuText(kSaveText);
+	case RunawayStrings::kLoad: return menuText(kLoadText);
+	case RunawayStrings::kDeleteKey: return menuText(kDeleteText);
+	case RunawayStrings::kYes: return menuText(kYesText);
+	case RunawayStrings::kNo: return menuText(kNoText);
+	case RunawayStrings::kSaveFailed: return menuText(kNoSpaceText);
+	case RunawayStrings::kNoFreeSlots: return menuText(kNoSlotsText);
+	case RunawayStrings::kLoadFailed: return _("Could not load the saved game.");
+	case RunawayStrings::kDeleteFailed: return _("Could not delete the saved game.");
+	default: return Common::U32String();
+	}
+}
+
+int BigMenu::buttonAt(Common::Point mouse) const {
+	const byte area = _areas.at(RoomMap::kHotspot, mouse);
+	return area && area <= kButtonCount && isAvailable(buttonControl(area - 1)) ? area - 1 : -1;
+}
+
+RunawayMenu::Control BigMenu::buttonControl(uint button) const {
+	static const Control controls[] = {kExit, kPlay, kQuieter, kLouder, kMute, kShowCredits, kSave, kLoad, kDelete, kNext,
+		kPrevious, kSubtitlesOff, kShowStatistics};
+	return controls[button] == kSubtitlesOff && !_settings.subtitles ? kSubtitlesOn : controls[button];
+}
+
+bool BigMenu::isActive(Control control) const {
+	const bool browsing = _page == kSaves || _page == kName;
+	switch (control) {
+	case kSave: return browsing && _browseMode == kBrowseSave;
+	case kLoad: return browsing && _browseMode == kBrowseLoad;
+	case kDelete: return browsing && _browseMode == kBrowseDelete;
+	default: return _dragging == control;
+	}
+}
+
+bool BigMenu::isAvailable(Control control) const {
+	if (_confirmation != kNoConfirmation || _page == kName)
+		return isActive(control);
+	switch (control) {
+	case kSave: return _canSave;
+	case kLoad: return _canLoad;
+	case kPrevious: return _page == kSaves && _firstSave > 0;
+	case kNext: return _page == kSaves && _firstSave < lastSavePage();
+	case kShowCredits:
+	case kShowStatistics: return false;
+	default: return true;
+	}
+}
+
+RunawayMenu::Control BigMenu::controlAt(Common::Point mouse) const {
+	if (_confirmation != kNoConfirmation) {
+		mouse.y += lift();
+		if (Common::Rect(968, 415, 1141, 587).contains(mouse))
+			return kYes;
+		return Common::Rect(779, 415, 952, 587).contains(mouse) ? kNo : kNoControl;
+	}
+	if (_page == kName)
+		return kAcceptName;
+	const int button = buttonAt(mouse);
+	return button < 0 ? kNoControl : buttonControl(button);
+}
+
+Common::U32String BigMenu::caption() const {
+	if (!_notice.empty())
+		return _notice;
+	const Control control = controlAt(_mouse);
+	if (_confirmation != kNoConfirmation) {
+		// There are many reasons to go, and some not to.
+		const bool leaving = _confirmation == kConfirmExit;
+		if (control == kYes)
+			return menuText(leaving ? 50 + _phrase % 15 : (uint)kYesText);
+		if (control == kNo)
+			return menuText(leaving ? 30 + _phrase % 11 : (uint)kNoText);
+		return menuText(leaving ? kExitText : kDeleteText);
+	}
+	if (control == kMute && !_settings.volume)
+		return _texts.read(_texts.find(TextStore::textId(0, kMenuTexts, kSoundText) + 1));
+	const int button = buttonAt(_mouse);
+	if (button >= 0 && dashboard[button].text)
+		return menuText(dashboard[button].text);
+	if (_page == kSaves && _focusedSave >= 0 && _focusedSave < (int)_saves.size())
+		return Common::U32String(_saves[_focusedSave].getDescription(), Common::kUtf8);
+	return Common::U32String();
+}
+
+RunawayMenu::Command BigMenu::click(bool right) {
+	const Control control = right ? kNoControl : controlAt(_mouse);
+	switch (control) {
+	case kNoControl:
+	case kYes:
+	case kNo:
+	case kAcceptName:
+	case kPrevious:
+	case kNext:
+		break;
+	default:
+		// All the others close what is open.
+		_page = kOptions;
+		break;
+	}
+	switch (control) {
+	case kPlay:
+		return kResume;
+	case kQuieter:
+	case kLouder:
+		_dragging = control;
+		return kNone;
+	case kMute:
+		if (_settings.volume)
+			_soundVolume = _settings.volume;
+		_settings.volume = _settings.volume ? 0 : _soundVolume;
+		return kSettingsChanged;
+	case kExit:
+		_phrase = _random.getRandomNumber(164);
+		break;
+	default:
+		break;
+	}
+	return RunawayMenu::click(right);
+}
+
+RunawayMenu::Command BigMenu::cancel() {
+	// There is no list behind the name of a new game.
+	if (_page != kName)
+		return RunawayMenu::cancel();
+	_page = kOptions;
+	return kNone;
+}
+
+void BigMenu::browse(Command mode, const SaveStateList &saves, int newSlot) {
+	RunawayMenu::browse(mode, saves, newSlot);
+	_firstSave = lastSavePage();
+	if (mode == kBrowseSave && newSlot >= 0) {
+		// A new game always has a place of its own, and its name starts with a number.
+		selectSave(_saves.size() - 1);
+		_name = Common::U32String::format("%u ", _saves.size());
+		_name += 0xb7;
+		_name += ' ';
+	}
+}
+
+void BigMenu::tick(uint32 now) {
+	for (uint steps = MIN<uint>(now / kStepTime - _now / kStepTime, kLiftSteps); steps; --steps)
+		step();
+	_now = now;
+}
+
+void BigMenu::step() {
+	const int kNeedleStep = 4;
+	const int hovered = _confirmation == kNoConfirmation ? buttonAt(_mouse) : -1;
+	for (int i = 0; i < kButtonCount; ++i) {
+		const Control control = buttonControl(i);
+		if (_buttons[i].isEnabled() != isAvailable(control))
+			_buttons[i].enable(isAvailable(control));
+		_buttons[i].advance(i == hovered || isActive(control));
+		// The volume changes while its button is held.
+		if (_dragging == control && _buttons[i].isLit() && (control == kQuieter || control == kLouder)) {
+			const int percent = CLIP<int>(volumePercent() + (control == kLouder ? 1 : -1), 0, 100);
+			_settings.volume = percent * 256 / 100;
+			if (!percent)
+				_soundVolume = kUsualVolume;
+		}
+	}
+	_mutedButton.advance(hovered >= 0 && buttonControl(hovered) == kMute);
+	_needle = stepTo(_needle, volumePercent(), kNeedleStep);
+	_subtitlesFrame = stepTo(_subtitlesFrame, _settings.subtitles ? 0 : kSubtitlesOffFrame);
+	_lift = stepTo(_lift, _page == kSaves || _page == kName ? kLiftSteps : 0);
+}
+
+int BigMenu::lift() const {
+	const int kLiftHeight = 29;
+	return _lift * kLiftHeight;
+}
+
+Common::Rect BigMenu::saveRect(uint index) const {
+	// The row in the middle is the one to choose from.
+	const int x = 629 + index % kColumns * 224, y = 535 + index / kColumns * 131;
+	return Common::Rect(x, y, x + 214, y + 121);
+}
+
+void BigMenu::drawSavedGames(Graphics::ManagedSurface &screen) const {
+	// The rows above and below the middle one are half hidden, and in the shade.
+	const int kBottom = 719, kRowHeight = 131;
+	for (int i = -kColumns; i < 2 * kColumns; ++i) {
+		const int index = _firstSave + i;
+		if (index < 0 || index >= (int)_saves.size())
+			continue;
+		Common::Rect rect = saveRect(i + kColumns);
+		rect.translate(0, -kRowHeight);
+		const bool fresh = _saves[index].getSaveSlot() == _newSlot;
+		const Graphics::Surface *source = fresh ? &_thumbnail.rawSurface() : _saves[index].getThumbnail();
+		if (!source)
+			continue;
+		Graphics::Surface *picture = scalePicture(*source, rect.width(), rect.height());
+		rect.bottom = MIN<int>(rect.bottom, kBottom);
+		screen.blitFrom(*picture, Common::Rect(rect.width(), rect.height()), Common::Point(rect.left, rect.top));
+		picture->free();
+		delete picture;
+		if (_page == kSaves && index == _focusedSave)
+			drawBorder(screen, rect);
+	}
+}
+
+void BigMenu::drawWindscreen(Graphics::ManagedSurface &screen) {
+	const Common::Point up(0, -lift());
+	Common::Rect rect = windscreen();
+	rect.translate(up.x, up.y);
+	if (_confirmation != kNoConfirmation) {
+		const Control control = controlAt(_mouse);
+		screen.fillRect(rect, screen.format.RGBToColor(0, 0, 0));
+		_noGraphic.draw(screen, up, control == kNo);
+		_yesGraphic.draw(screen, up, control == kYes);
+	} else {
+		// The scene, or the one of the saved game under the mouse.
+		const bool chosen = _page == kSaves && _focusedSave >= 0 && _focusedSave < (int)_saves.size();
+		const Graphics::Surface *picture = chosen ? _saves[_focusedSave].getThumbnail() : nullptr;
+		if (picture && _pictured != _saves[_focusedSave].getSaveSlot()) {
+			setPicture(_picture, *picture);
+			_pictured = _saves[_focusedSave].getSaveSlot();
+		}
+		screen.transBlitFrom(picture ? _picture : _thumbnail, Common::Point(rect.left, rect.top));
+	}
+	_frameGraphic.draw(screen, up);
+}
+
+int BigMenu::drawText(Graphics::ManagedSurface &screen, const Common::Array<Common::U32String> &texts, int y, int width,
+		bool middle) const {
+	// Each text can take some lines, that are a little nearer to each other.
+	const int kLineHeight = 32, kCenter = 960;
+	const int height = _textFont.getFontHeight();
+	Common::Array<Common::Array<Common::U32String> > rows(texts.size());
+	int total = 0;
+	for (uint i = 0; i < texts.size(); ++i) {
+		_textFont.wordWrapText(texts[i], width, rows[i]);
+		total += (rows[i].size() - 1) * kLineHeight + height;
+	}
+	if (middle)
+		y -= total / 2;
+	for (const Common::Array<Common::U32String> &lines : rows) {
+		for (const Common::U32String &line : lines) {
+			_textFont.drawString(&screen, line, kCenter - width / 2, y, width, screen.format.RGBToColor(255, 255, 255),
+				Graphics::kTextAlignCenter);
+			y += kLineHeight;
+		}
+		y += height - kLineHeight;
+	}
+	return y;
+}
+
+void BigMenu::draw(Graphics::ManagedSurface &screen) {
+	const uint32 kPointerTime = 80, kCursorTime = 1000;
+	const int kPointers = _pointers.w / _pointers.h;
+	screen.copyFrom(_background);
+	_player.draw(screen, Common::Point(1414, 303), Common::Point(1669, 390), _difficulty);
+	if (_lift)
+		drawSavedGames(screen);
+	_shadeGraphic.draw(screen, Common::Point());
+	for (uint i = 0; i < kButtonCount; ++i)
+		(buttonControl(i) == kMute && !_settings.volume ? _mutedButton : _buttons[i]).draw(screen);
+	_needleGraphic.draw(screen, Common::Point(), _needle);
+	_subtitlesGraphic.draw(screen, Common::Point(), _subtitlesFrame);
+	drawWindscreen(screen);
+
+	Common::Array<Common::U32String> line;
+	if (_page == kName) {
+		line.push_back(menuText(kNameText));
+		line.push_back(_name + Common::U32String(_now / kCursorTime % 2 ? "_" : " "));
+	} else {
+		line.push_back(caption());
+	}
+	drawText(screen, line, 995, 1000, true);
+
+	// The cursor moves here too.
+	const int frame = _now / kPointerTime % (2 * kPointers - 2);
+	const int tile = frame < kPointers ? frame : 2 * kPointers - 2 - frame;
+	Common::Rect rect(_cursor.w, _cursor.h);
+	rect.translate(tile * _cursor.w, 0);
+	CursorMan.replaceCursor(_pointers.getSubArea(rect), _cursor.w / 2, _cursor.h / 2, 0);
+}
+
+void NextBigThingEngine::showMenu() {
+	if (!_menu.load(_cursors)) {
+		fail("Cannot load the menu");
+		return;
+	}
+	drawRoom();
+	_menu.setPlayer(_state.difficulty);
+	_loadedGame = false;
+	pauseMenu(_menu, _screen);
+	_loadedGame = false;
+	_mouse = _eventMan->getMousePos();
+	_time = gameTime();
+	_cursor = -1;
 }
 
 } // End of namespace NextBigThing

@@ -32,7 +32,8 @@ namespace Hollywood {
 namespace NextBigThing {
 
 NextBigThingEngine::NextBigThingEngine(OSystem *system) : RunawayMenuEngine(system, "tnbt", 0), _random("tnbt"),
-		_limiter(system, 60), _audio(_mixer) {
+		_limiter(system, 60), _audio(_mixer), _strings(Common::EN_ANY),
+		_menu(_mixer, _strings, _texts, _font, _random) {
 }
 
 bool NextBigThingEngine::hasFeature(EngineFeature feature) const {
@@ -171,7 +172,8 @@ void NextBigThingEngine::pressKey(uint action) {
 			pressButton(kSummaryButton);
 		break;
 	case RunawayMenuEngine::kPauseMenu:
-		pressButton(kMenuButton);
+		if (!open)
+			pressButton(kMenuButton);
 		break;
 	default:
 		break;

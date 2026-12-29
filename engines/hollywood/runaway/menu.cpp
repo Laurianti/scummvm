@@ -112,6 +112,12 @@ int RunawayMenuEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &sc
 			menu.setChapterCount(MAX<byte>(1, unlockedChapter()));
 		}
 		menu.tick(_system->getMillis());
+		// The volume can go on changing while a button is held.
+		if (settings != menu.settings()) {
+			settings = menu.settings();
+			applySettings(settings, false);
+			changed = true;
+		}
 		Common::Event event;
 		while (!finished && _eventMan->pollEvent(event)) {
 			if (_loadedGame) {
