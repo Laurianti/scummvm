@@ -444,8 +444,7 @@ void NextBigThingEngine::trunkAction(Verb verb) {
 			say(9, 13);
 		} else {
 			say(9, 10);
-			take(kCan);
-			say(9, 11);
+			take(kCan, 9, 11);
 			if (_state.flags[kTriedTrunk])
 				say(9, 12);
 			_state.flags[kTakenCan] = 1;
@@ -480,10 +479,15 @@ void NextBigThingEngine::hipFlaskAction(Verb verb, byte item) {
 	animate(kTakeChunk, 1, 6);
 	_state.flags[kTakenHipFlask] = 1;
 	updateParkingLot();
-	take(kHipFlask);
-	say(item ? 13 : 12, item ? 1 : 0);
-	if (item)
+	take(kHipFlask, item ? 13 : 12, item ? 1 : 0);
+	if (item) {
+		// The punch goes from the flask to the can.
+		const ItemInfo &info = itemInfo(kCan);
+		playMovie("VA00", true, info.firstFrame, info.lastFrame);
 		say(13, 2);
+		_closeup.free();
+		_state.flags[kFilledCan] = 1;
+	}
 }
 
 void NextBigThingEngine::hoodAction(Verb verb, byte item) {

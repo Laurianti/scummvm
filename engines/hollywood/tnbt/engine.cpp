@@ -67,32 +67,13 @@ Common::Error NextBigThingEngine::run() {
 	syncSoundSettings();
 	_mouse = _eventMan->getMousePos();
 	_time = _system->getMillis();
-	if (ConfMan.hasKey("boot_param"))
-		enter(ConfMan.getInt("boot_param"), Common::Point(1267, 957), 7);
-	else
-		startGame();
+	startChapter1(ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : 0);
 	while (running()) {
 		poll(true);
 		if (running())
 			tick();
 	}
 	return _error;
-}
-
-void NextBigThingEngine::startGame() {
-	_busy = true;
-	_audio.loadVoices(1);
-	// The narrator has a second thought about how to start.
-	playMovie("VA01", true);
-	for (uint i = 15; i <= 17; ++i)
-		speak(TextStore::textId(104, 50, i));
-	_closeup.free();
-	playMovie("VA02");
-	if (!_music.isPlaying())
-		playMusic(5);
-	enter(kParkingLot, Common::Point(1267, 957), 7);
-	speak(TextStore::textId(104, 0, 0));
-	_busy = false;
 }
 
 bool NextBigThingEngine::poll(bool interactive) {
@@ -109,6 +90,12 @@ bool NextBigThingEngine::poll(bool interactive) {
 				advance = true;
 		} else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
 			advance = true;
+			if (interactive && _held)
+				_held = 0;
+			else if (interactive && _inventory)
+				toggleInventory();
+		} else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_TAB && interactive) {
+			toggleInventory();
 		}
 		if (!running())
 			break;
@@ -134,6 +121,9 @@ void NextBigThingEngine::present() {
 
 void NextBigThingEngine::advanceScene(uint elapsed) {
 	updateMusic(elapsed);
+	advanceToolbar();
+	if (_inventory)
+		return;
 	if (_walk.active()) {
 		if (_walk.advance(elapsed, _state.position, _state.facing))
 			playFootstep(!_walk.frame());

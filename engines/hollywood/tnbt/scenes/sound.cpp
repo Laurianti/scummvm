@@ -29,8 +29,12 @@ void NextBigThingEngine::playEffect(uint sample, float side, float volume) {
 	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, _effect, volume, side);
 }
 
+void NextBigThingEngine::playInterfaceSound(uint sample) {
+	_audio.play("RESOURCE.S00", sample, Audio::Mixer::kSFXSoundType, _interface);
+}
+
 void NextBigThingEngine::playMusic(uint sample) {
-	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, _music, 0.8f);
+	_audio.play(Common::Path(Common::String::format("RESOURCE.S%02u", _chapter)), sample, Audio::Mixer::kMusicSoundType, _music, 0.8f);
 }
 
 void NextBigThingEngine::updateMusic(uint elapsed) {
@@ -72,6 +76,21 @@ void NextBigThingEngine::say(uint row, uint variant) {
 	speak(TextStore::textId(_room.id, row, variant));
 }
 
+void NextBigThingEngine::inventoryLine(uint row, uint variant) {
+	speak(TextStore::textId(chapter() * 100, row, variant));
+}
+
+bool NextBigThingEngine::startLine(int line) {
+	if (!running() || line < 0)
+		return false;
+	_subtitle = _texts.read(line);
+	_speaker = _texts.speaker(line);
+	_audio.playLine(line, _texts.id(line));
+	_speaking = true;
+	_speechStart = _system->getMillis();
+	return true;
+}
+
 void NextBigThingEngine::speak(uint32 id) {
 	if (!running())
 		return;
@@ -80,12 +99,7 @@ void NextBigThingEngine::speak(uint32 id) {
 		warning("The Next BIG Thing: Missing dialogue line %u", id);
 		return;
 	}
-	while (running() && _texts.id(line) / 10 == id / 10) {
-		_subtitle = _texts.read(line);
-		_speaker = _texts.speaker(line);
-		_audio.playLine(line, _texts.id(line));
-		_speaking = true;
-		_speechStart = _system->getMillis();
+	while (_texts.id(line) / 10 == id / 10 && startLine(line)) {
 		finishSpeech();
 		++line;
 	}

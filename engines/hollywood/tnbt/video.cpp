@@ -57,13 +57,17 @@ void NextBigThingEngine::movieCue(const Common::String &name, uint frame) {
 		playMusic(5);
 }
 
-bool NextBigThingEngine::playMovie(const Common::String &name, bool hold) {
+bool NextBigThingEngine::playMovie(const Common::String &name, bool hold, uint first, uint last) {
 #ifdef USE_BINK
 	if (!running())
 		return false;
 	Video::BinkDecoder decoder;
 	if (!decoder.loadFile(Common::Path(name + ".000")) || !decoder.setOutputPixelFormat(_screen.format)) {
 		fail("Cannot open a movie");
+		return false;
+	}
+	if (first > 1 && !decoder.seekToFrame(first - 1)) {
+		fail("Cannot seek to a movie frame");
 		return false;
 	}
 	// The first two tracks are for the speakers on the sides, the third one for the one in the middle.
@@ -77,7 +81,7 @@ bool NextBigThingEngine::playMovie(const Common::String &name, bool hold) {
 	uint next = 0;
 	int text = -1;
 	bool skipped = false;
-	while (running() && !skipped && !decoder.endOfVideo()) {
+	while (running() && !skipped && !decoder.endOfVideo() && (!last || decoder.getCurFrame() + 1 < (int)last)) {
 		skipped = poll(false);
 		if (!decoder.needsUpdate()) {
 			_system->delayMillis(5);
@@ -97,7 +101,13 @@ bool NextBigThingEngine::playMovie(const Common::String &name, bool hold) {
 		movieCue(name, decoder.getCurFrame() + 1);
 		if (text >= 0 && subtitles)
 			drawSubtitle(_screen, _lineFont, _texts.read(text), speakerColor(_texts.speaker(text)));
+		else if (_speaking && subtitles)
+			drawSubtitle(_screen, _lineFont, _subtitle, speakerColor(_speaker));
 		present();
+	}
+	if (skipped && _speaking) {
+		_audio.stopSpeech();
+		_speaking = false;
 	}
 	_time = _system->getMillis();
 	return !skipped && running();

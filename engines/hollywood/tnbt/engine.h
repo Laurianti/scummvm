@@ -48,7 +48,9 @@ public:
 private:
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80 };
 	enum { kPlayerSize = 1080, kPlayerFrames = 123 };
-	enum { kHotspotNames = 99 };
+	enum { kHotspotNames = 99, kButtonNames = 94 };
+	// The buttons of the bar at the top of the screen have a number like the hotspots.
+	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 
@@ -60,6 +62,11 @@ private:
 		Common::Array<byte> items;
 	};
 
+	// An item has a picture, and a close-up in the movie of the items of its chapter.
+	struct ItemInfo {
+		byte picture;
+		uint16 firstFrame, lastFrame;
+	};
 	struct MovieLine {
 		int frame = 0;
 		int text = -1;
@@ -72,8 +79,8 @@ private:
 	void advanceScene(uint elapsed);
 	void wait(uint duration);
 	void present();
-	void startGame();
 
+	bool loadChapter(uint chapter);
 	bool loadRoom(uint id);
 	bool loadBackground(uint chunk);
 	bool loadCover(uint chunk);
@@ -90,7 +97,13 @@ private:
 	void drawActor();
 	void doAction(byte spot, Verb verb);
 	bool hasItem(byte item) const;
-	void take(byte item);
+	void take(byte item, uint row, uint variant);
+	void refuse();
+	void showItem(byte item, uint row, uint variant, int next = -1);
+	uint nextLine(Flag flag, uint count);
+	const ItemInfo &itemInfo(byte item) const;
+	void examine(byte item);
+	void combine(byte item);
 
 	static bool openArchive(ChunkArchive &archive, const Common::Path &name);
 	bool loadPlayer(uint chapter, Character character, uint costume);
@@ -109,11 +122,17 @@ private:
 	void drawPlayerPart(RoomGraphic::Part part, const Common::Rect &bounds);
 
 	bool loadInterface();
+	bool loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) const;
+	byte buttonAt(Common::Point position) const;
+	void advanceToolbar();
+	byte inventoryAt(Common::Point position) const;
+	void toggleInventory();
+	void drawInventory();
 	Common::U32String hotspotName(byte spot) const;
 	byte hotspotAt(Common::Point position) const;
-	Verb defaultVerb(byte spot) const { return (Verb)_room.hotspots[spot].verb; }
+	Verb defaultVerb(byte spot) const;
 	Verb nextVerb(byte spot, Verb verb) const;
-	uint cursorTile() const;
+	int cursorTile() const;
 	void setCursorTile(int tile);
 	void updatePointer();
 	void click(bool right);
@@ -124,19 +143,25 @@ private:
 
 	uint chapter() const { return _state.room / 100; }
 	Common::Path soundBank() const { return Common::Path(Common::String::format("RESOURCE.S%02u", chapter())); }
+	void playInterfaceSound(uint sample);
 	void playMusic(uint sample);
 	void updateMusic(uint elapsed);
 	void updateAmbience();
 	Common::Array<MovieLine> loadMovieLines(const Common::String &name) const;
 	// The last picture can stay on the screen, until the close-up is free.
-	bool playMovie(const Common::String &name, bool hold = false);
+	bool playMovie(const Common::String &name, bool hold = false, uint first = 1, uint last = 0);
 	void movieCue(const Common::String &name, uint frame);
 	void playEffect(uint sample, float side = 0.5f, float volume = 1);
 	void playFootstep(bool stop);
 	void say(uint row, uint variant);
+	void inventoryLine(uint row, uint variant);
+	bool startLine(int line);
 	void speak(uint32 id);
 	void finishSpeech();
 
+	void startChapter1(uint boot);
+	void examineChapter1(byte item);
+	void combineChapter1(byte item);
 	void enterParkingLot();
 	void updateParkingLot();
 	void setDan(DanState state);
@@ -157,9 +182,9 @@ private:
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
 	GameAudio _audio;
-	SoundChannel _music, _ambience, _effect, _footstep;
+	SoundChannel _music, _ambience, _effect, _footstep, _interface;
 	ChunkArchive _archive, _sprites;
-	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors;
+	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors;
 	Font _font, _lineFont;
 	Dialogue _dialogue;
 	DialogueChoices _choices;
@@ -175,6 +200,7 @@ private:
 	Common::Array<byte> _descriptors;
 	Common::HashMap<uint, RoomGraphic> _frames;
 	Common::HashMap<uint, RoomGraphic> _graphics;
+	RoomGraphic _itemIcons, _toolbar[kButtonCount];
 	State _state;
 	Common::Point _camera, _mouse;
 	Common::U32String _subtitle;
@@ -183,12 +209,14 @@ private:
 	Verb _verb = kLook;
 	int _cursor = -1, _animation = -1, _companion = -1;
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
+	uint _chapter = 0, _musicDelay = 0, _toolbarTime = 0;
+	byte _toolbarFrames[kButtonCount] = {};
 	byte _speaker = 0, _lastStep = 0;
 	DanState _dan = kDanAway;
-	uint _npcFrame = 0, _actorTime = 0, _musicDelay = 0;
+	uint _npcFrame = 0, _actorTime = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0;
 	byte _event = 0;
-	bool _busy = false, _speaking = false, _animationTalks = false, _inConversation = false;
+	bool _busy = false, _inventory = false, _toolbarOpen = false, _refusing = false, _speaking = false, _animationTalks = false, _inConversation = false;
 };
 
 } // End of namespace NextBigThing

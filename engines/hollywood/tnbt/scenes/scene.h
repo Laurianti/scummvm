@@ -39,7 +39,8 @@ enum Verb { kLook = 1, kUse, kTalk, kGo };
 
 // Every chapter numbers its items from 1.
 enum MansionItem {
-	kNoItem, kTapeRecorder, kPressPass, kGlasses, kVest, kPigment, kJacket, kTickets, kCan, kHipFlask, kCrank = 12, kCaviar
+	kNoItem, kTapeRecorder, kPressPass, kGlasses, kVest, kPigment, kJacket, kTickets, kCan, kHipFlask, kNotebook, kPencil, kCrank,
+	kCaviar, kAlienKit
 };
 
 enum Flag {
@@ -48,6 +49,8 @@ enum Flag {
 	kSeenTrunk, kTriedTrunk, kTakenCan, kTakenHipFlask, kFilledCan, kSeenHood,
 	kThreatenedDan, kAskedFault, kAskedOffice, kAskedForHelp, kToldStory, kAccusedDan, kAskedAntifreeze,
 	kStoppedGuessing, kDiscussedMonsters, kAskedPunishment,
+	kExaminedRecorder, kExaminedPass, kExaminedGlasses, kExaminedFlask, kExaminedCaviar,
+	kUsedRecorder, kUsedGlasses, kUsedCaviar,
 	kFlagCount
 };
 

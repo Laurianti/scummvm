@@ -406,6 +406,7 @@ MODULE_OBJS = \
 	tnbt/ui.o \
 	tnbt/video.o \
 	tnbt/walk.o \
+	tnbt/scenes/chapter1.o \
 	tnbt/scenes/scene.o \
 	tnbt/scenes/scene101.o \
 	tnbt/scenes/sound.o

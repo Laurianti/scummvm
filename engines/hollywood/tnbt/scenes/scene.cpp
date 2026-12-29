@@ -50,6 +50,18 @@ bool NextBigThingEngine::loadCover(uint chunk) {
 	return _archive.readChunkRange(chunk, kHeaderSize, _room.width * _room.height, _cover);
 }
 
+bool NextBigThingEngine::loadChapter(uint chapter) {
+	// The items of chapter 1 are in RESOURCE.A00: five sheets of cursors, like the ones of the interface, and their pictures.
+	const uint kCursorChunk = 4, kIconChunk = 5;
+	if (_chapter == chapter)
+		return true;
+	_chapter = chapter;
+	ChunkArchive archive;
+	const Common::Path name(Common::String::format("RESOURCE.%c00", 'A' + chapter - 1));
+	return _audio.loadVoices(chapter) && (!Common::File::exists(name) || (openArchive(archive, name) &&
+		loadPicture(archive, kCursorChunk, _itemCursors) && _itemIcons.load(archive, kIconChunk, RoomGraphic::kWideAnimation)));
+}
+
 bool NextBigThingEngine::loadRoom(uint id) {
 	_graphics.clear();
 	_cover.clear();
@@ -65,17 +77,16 @@ void NextBigThingEngine::enter(uint id, Common::Point position, byte facing) {
 	if (!running())
 		return;
 	debugC(1, kDebugScene, "The Next BIG Thing: room %u, position (%d, %d)", id, position.x, position.y);
-	if (!loadRoom(id)) {
+	if (!loadChapter(id / 100) || !loadRoom(id)) {
 		fail("Cannot load a scene");
 		return;
 	}
-	if (chapter() != id / 100 || !_state.position.x)
-		_audio.loadVoices(id / 100);
 	_state.room = id;
 	_npcFrame = _actorTime = 0;
 	_animation = _companion = -1;
 	_inConversation = false;
 	_spot = 0;
+	_inventory = false;
 	placePlayer(position, facing);
 	updateAmbience();
 	if (id == kParkingLot)
@@ -156,15 +167,67 @@ bool NextBigThingEngine::hasItem(byte item) const {
 	return false;
 }
 
-void NextBigThingEngine::take(byte item) {
+void NextBigThingEngine::take(byte item, uint row, uint variant) {
+	_held = 0;
+	toggleInventory();
+	wait(500);
 	if (!hasItem(item))
 		_state.items.push_back(item);
+	wait(500);
+	playInterfaceSound(1);
+	_spot = item;
+	_cursorStart = _time;
+	say(row, variant);
+	_spot = 0;
+	wait(500);
+	toggleInventory();
+}
+
+void NextBigThingEngine::refuse() {
+	// Another cursor tells that the item does nothing there.
+	playInterfaceSound(12);
+	_refusing = true;
+	wait(500);
+	_refusing = false;
+}
+
+void NextBigThingEngine::showItem(byte item, uint row, uint variant, int next) {
+	// The line starts with the movie, that stays on the last picture until the player has said everything.
+	const ItemInfo &info = itemInfo(item);
+	const uint32 id = TextStore::textId(chapter() * 100, row, variant);
+	int line = _texts.find(id);
+	startLine(line);
+	playMovie(Common::String::format("V%c00", 'A' + chapter() - 1), true, info.firstFrame, info.lastFrame);
+	finishSpeech();
+	while (_texts.id(++line) / 10 == id / 10 && startLine(line))
+		finishSpeech();
+	if (next >= 0)
+		inventoryLine(row, next);
+	_closeup.free();
+}
+
+uint NextBigThingEngine::nextLine(Flag flag, uint count) {
+	// The first lines come in their order, then one of them by chance.
+	return _state.flags[flag] < count ? _state.flags[flag]++ : _random.getRandomNumber(count - 1);
+}
+
+void NextBigThingEngine::examine(byte item) {
+	if (chapter() == 1)
+		examineChapter1(item);
+}
+
+void NextBigThingEngine::combine(byte item) {
+	if (chapter() == 1)
+		combineChapter1(item);
 }
 
 void NextBigThingEngine::doAction(byte spot, Verb verb) {
 	const byte item = _held;
-	_held = 0;
 	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
+	if (item && !hotspot.itemApproaches.contains(item)) {
+		refuse();
+		return;
+	}
 	switch (item ? hotspot.itemApproaches.getValOrDefault(item, RoomInfo::kTurn) : hotspot.approaches[verb]) {
 	case RoomInfo::kWalk:
 		walkInView(hotspot.walkPoint, hotspot.facing);
