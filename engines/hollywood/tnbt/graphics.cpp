@@ -159,7 +159,8 @@ void NextBigThingEngine::restPlayer() {
 }
 
 NextBigThingEngine::Figure NextBigThingEngine::playerFigure() const {
-	Figure figure = {_state.position, _state.facing, _zone, _walk.active() ? _walk.frame() : _idleFrame};
+	// A walk to an exit ends in the middle of a step.
+	Figure figure = {_state.position, _state.facing, _zone, _walk.frame() ? _walk.frame() : _idleFrame};
 	return figure;
 }
 
