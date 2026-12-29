@@ -69,8 +69,12 @@ void NextBigThingEngine::enter(uint id, Common::Point position, byte facing) {
 		fail("Cannot load a scene");
 		return;
 	}
+	if (chapter() != id / 100 || !_state.position.x)
+		_audio.loadVoices(id / 100);
 	_state.room = id;
 	_npcFrame = _actorTime = 0;
+	_animation = _companion = -1;
+	_inConversation = false;
 	_spot = 0;
 	placePlayer(position, facing);
 	if (id == kParkingLot)
@@ -81,6 +85,7 @@ void NextBigThingEngine::placePlayer(Common::Point position, byte facing) {
 	_state.position = position;
 	_state.facing = facing;
 	_walk.reset(position);
+	_idleFrame = _idleTime = 0;
 	updatePlace();
 }
 
@@ -91,13 +96,13 @@ void NextBigThingEngine::updatePlace() {
 	_camera = _room.camera(_state.position);
 }
 
-void NextBigThingEngine::walkInView(Common::Point target, byte facing) {
+void NextBigThingEngine::walkInView(Common::Point target, byte facing, bool stop) {
 	// How long the steps of each player are, clockwise from north.
 	static const byte strides[][8] = {{11, 28, 48, 28, 11, 28, 48, 28}, {8, 19, 33, 19, 8, 19, 33, 19}};
 	if (!running())
 		return;
 	_walkMap.findPath(_map, _state.position, _zone, target, _walk.waypoints());
-	_walk.start(_room, _map, strides[_character], _state.facing, facing);
+	_walk.start(_room, _map, strides[_character], _state.facing, facing, stop);
 	while (running() && _walk.active()) {
 		if (poll(false))
 			_walk.finish(_state.position, _state.facing);
@@ -110,6 +115,70 @@ void NextBigThingEngine::walkTo(int x, int y, byte facing) {
 	walkInView(Common::Point(x, y), facing);
 }
 
+void NextBigThingEngine::turnTo(Common::Point target) {
+	walkInView(_state.position, WalkPath::facingTo(_state.position, target, false));
+}
+
+void NextBigThingEngine::animate(uint chunk, uint first, int last, int companion) {
+	if (!running())
+		return;
+	if (!loadGraphic(chunk) || (companion >= 0 && !loadGraphic(companion))) {
+		fail("Cannot read an animation");
+		return;
+	}
+	const int end = last < 0 ? (int)_graphics[chunk].frameCount() - 1 : last;
+	const bool reverse = (int)first > end;
+	const uint length = reverse ? first - end : end - first;
+	const uint32 start = _system->getMillis();
+	while (running()) {
+		const uint elapsed = (_system->getMillis() - start) / kFrameTime;
+		if (poll(false) || elapsed > length)
+			break;
+		hold(chunk, reverse ? first - elapsed : first + elapsed, companion);
+		tick();
+	}
+	_animation = _companion = -1;
+}
+
+void NextBigThingEngine::hold(uint chunk, uint frame, int companion, bool talks) {
+	_animation = chunk;
+	_companion = companion;
+	_frame = frame;
+	_animationTalks = talks;
+}
+
+bool NextBigThingEngine::hasItem(byte item) const {
+	for (byte id : _state.items) {
+		if (id == item)
+			return true;
+	}
+	return false;
+}
+
+void NextBigThingEngine::take(byte item) {
+	if (!hasItem(item))
+		_state.items.push_back(item);
+}
+
+void NextBigThingEngine::doAction(byte spot, Verb verb) {
+	const byte item = _held;
+	_held = 0;
+	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
+	switch (item ? hotspot.itemApproaches.getValOrDefault(item, RoomInfo::kTurn) : hotspot.approaches[verb]) {
+	case RoomInfo::kWalk:
+		walkInView(hotspot.walkPoint, hotspot.facing);
+		break;
+	case RoomInfo::kWalkAway:
+		walkInView(hotspot.walkPoint, 0xff, false);
+		break;
+	default:
+		turnTo(hotspot.turnPoint);
+		break;
+	}
+	if (_state.room == kParkingLot)
+		parkingLotAction(spot, verb, item);
+}
+
 bool NextBigThingEngine::isPlayerCovered() const {
 	return _state.room == kParkingLot && _zone == 6;
 }
@@ -118,6 +187,16 @@ void NextBigThingEngine::drawRoom() {
 	_screen.simpleBlitFrom(_background, Common::Rect(_camera.x, _camera.y, _camera.x + kWidth, _camera.y + kHeight), Common::Point());
 	if (_state.room == kParkingLot)
 		drawParkingLot();
+}
+
+void NextBigThingEngine::drawActor() {
+	if (_animation < 0) {
+		drawPlayer();
+		return;
+	}
+	if (_companion >= 0)
+		drawAnimation(_companion, _frame);
+	drawAnimation(_animation, _frame + (_animationTalks ? face(isPlayerTalking()) : 0));
 }
 
 } // End of namespace NextBigThing

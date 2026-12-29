@@ -402,9 +402,11 @@ MODULE_OBJS = \
 	tnbt/graphics.o \
 	tnbt/room.o \
 	tnbt/text.o \
+	tnbt/ui.o \
 	tnbt/walk.o \
 	tnbt/scenes/scene.o \
-	tnbt/scenes/scene101.o
+	tnbt/scenes/scene101.o \
+	tnbt/scenes/sound.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_HOLLYWOOD), DYNAMIC_PLUGIN)

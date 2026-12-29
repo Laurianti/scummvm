@@ -37,8 +37,14 @@ enum Character {
 
 enum Verb { kLook = 1, kUse, kTalk, kGo };
 
+// Every chapter numbers its items from 1.
+enum MansionItem {
+	kNoItem, kTapeRecorder, kPressPass, kGlasses, kVest, kPigment, kJacket, kTickets, kCan, kHipFlask, kCrank = 12, kCaviar
+};
+
 enum Flag {
-	kChapter1Phase, kTookHipFlask,
+	kChapter1Phase, kVisitedHall,
+	kSeenTrunk, kTriedTrunk, kTakenCan, kTakenHipFlask, kFilledCan, kSeenHood,
 	kFlagCount
 };
 

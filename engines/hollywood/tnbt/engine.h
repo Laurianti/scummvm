@@ -27,6 +27,7 @@
 #include "engines/engine.h"
 #include "graphics/framelimiter.h"
 #include "hollywood/runaway/graphics.h"
+#include "hollywood/tnbt/audio.h"
 #include "hollywood/tnbt/font.h"
 #include "hollywood/tnbt/room.h"
 #include "hollywood/tnbt/scenes/scene.h"
@@ -44,7 +45,7 @@ public:
 	bool hasFeature(EngineFeature feature) const override;
 
 private:
-	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kCursorSize = 52 };
+	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80 };
 	enum { kPlayerSize = 1080, kPlayerFrames = 123 };
 	enum { kHotspotNames = 99 };
 
@@ -55,6 +56,7 @@ private:
 		Common::Point position;
 		byte facing = 3;
 		byte flags[kFlagCount] = {};
+		Common::Array<byte> items;
 	};
 
 	bool running() const;
@@ -62,13 +64,7 @@ private:
 	bool poll(bool interactive);
 	void tick();
 	void advanceScene(uint elapsed);
-
-	bool loadInterface();
-	Common::U32String hotspotName(byte hotspot) const;
-	byte hotspotAt(Common::Point position) const;
-	void click();
-	void draw();
-	void drawHotspotName();
+	void wait(uint duration);
 
 	bool loadRoom(uint id);
 	bool loadBackground(uint chunk);
@@ -76,29 +72,73 @@ private:
 	void enter(uint id, Common::Point position, byte facing);
 	void placePlayer(Common::Point position, byte facing);
 	void updatePlace();
+	void turnTo(Common::Point target);
 	void walkTo(int x, int y, byte facing = 0xff);
-	void walkInView(Common::Point target, byte facing);
+	void walkInView(Common::Point target, byte facing, bool stop = true);
+	void animate(uint chunk, uint first = 0, int last = -1, int companion = -1);
+	void hold(uint chunk, uint frame, int companion = -1, bool talks = false);
 	bool isPlayerCovered() const;
 	void drawRoom();
+	void drawActor();
+	void doAction(byte spot, Verb verb);
+	bool hasItem(byte item) const;
+	void take(byte item);
 
 	static bool openArchive(ChunkArchive &archive, const Common::Path &name);
 	bool loadPlayer(uint chapter, Character character, uint costume);
 	bool loadPlayerFrame(uint facing, uint frame);
+	Common::Rect playerBounds(uint frame, RoomGraphic::Part part) const;
 	bool loadGraphic(uint chunk);
+	bool isBlinking() const { return _time % 3100 >= 2950; }
+	bool isPlayerTalking() const { return _speaking && _speaker == (_character == kLiz ? TextStore::kLizSpeaker : TextStore::kDanSpeaker); }
+	uint face(bool talking) const { return talking ? mouthFrame() : isBlinking(); }
+	uint mouthFrame() const;
+	void advancePlayerIdle();
+	void restPlayer();
 	void drawAnimation(uint chunk, uint frame);
 	void drawPlayer();
-	void drawPlayerPart(const RoomGraphic &graphic, RoomGraphic::Part part, Common::Rect bounds);
+	void drawPlayerPart(RoomGraphic::Part part, const Common::Rect &bounds);
+
+	bool loadInterface();
+	Common::U32String hotspotName(byte spot) const;
+	byte hotspotAt(Common::Point position) const;
+	Verb defaultVerb(byte spot) const { return (Verb)_room.hotspots[spot].verb; }
+	Verb nextVerb(byte spot, Verb verb) const;
+	uint cursorTile() const;
+	void setCursorTile(int tile);
+	void updatePointer();
+	void click(bool right);
+	void draw();
+	void drawSubtitle();
+	void drawHotspotName();
+
+	uint chapter() const { return _state.room / 100; }
+	void playEffect(uint sample, float side = 0.5f, float volume = 1);
+	void playFootstep(bool stop);
+	void say(uint row, uint variant);
+	void speak(uint32 id);
+	void finishSpeech();
 
 	void enterParkingLot();
+	void updateParkingLot();
 	void setDan(DanState state);
+	void waitForDan(DanState state);
 	void advanceDan();
 	void drawParkingLot();
+	void parkingLotAction(byte spot, Verb verb, byte item);
+	void danAction(Verb verb, byte item);
+	void talkToDan();
+	void trunkAction(Verb verb);
+	void hipFlaskAction(Verb verb, byte item);
+	void hoodAction(Verb verb, byte item);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
+	GameAudio _audio;
+	SoundChannel _effect, _footstep;
 	ChunkArchive _archive, _sprites;
-	Graphics::ManagedSurface _screen, _background, _actor;
-	Font _font;
+	Graphics::ManagedSurface _screen, _background, _actor, _cursors;
+	Font _font, _lineFont;
 	TextStore _texts;
 	RoomInfo _room;
 	RoomMap _map;
@@ -113,12 +153,17 @@ private:
 	Common::HashMap<uint, RoomGraphic> _graphics;
 	State _state;
 	Common::Point _camera, _mouse;
+	Common::U32String _subtitle;
 	Common::Error _error = Common::kNoError;
-	byte _zone = 0, _spot = 0;
+	byte _zone = 0, _spot = 0, _held = 0;
+	Verb _verb = kLook;
+	int _cursor = -1, _animation = -1, _companion = -1;
+	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
+	byte _speaker = 0, _lastStep = 0;
 	DanState _dan = kDanAway;
 	uint _npcFrame = 0, _actorTime = 0;
-	uint32 _time = 0;
-	bool _busy = false;
+	uint32 _time = 0, _speechStart = 0, _cursorStart = 0;
+	bool _busy = false, _speaking = false, _animationTalks = false, _inConversation = false;
 };
 
 } // End of namespace NextBigThing

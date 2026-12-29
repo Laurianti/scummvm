@@ -30,7 +30,7 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-NextBigThingEngine::NextBigThingEngine(OSystem *system) : Engine(system), _random("tnbt"), _limiter(system, 60) {
+NextBigThingEngine::NextBigThingEngine(OSystem *system) : Engine(system), _random("tnbt"), _limiter(system, 60), _audio(_mixer) {
 }
 
 void NextBigThingEngine::initializePath(const Common::FSNode &path) {
@@ -42,7 +42,7 @@ void NextBigThingEngine::initializePath(const Common::FSNode &path) {
 }
 
 bool NextBigThingEngine::hasFeature(EngineFeature feature) const {
-	return feature == kSupportsReturnToLauncher;
+	return feature == kSupportsReturnToLauncher || feature == kSupportsSubtitleOptions;
 }
 
 bool NextBigThingEngine::running() const {
@@ -64,7 +64,7 @@ Common::Error NextBigThingEngine::run() {
 	_actor.create(kPlayerSize + 2, kPlayerSize + 2, format);
 	if (!loadInterface())
 		return Common::Error(Common::kReadingFailed, "Cannot load the interface");
-	CursorMan.setDefaultArrowCursor();
+	syncSoundSettings();
 	_mouse = _eventMan->getMousePos();
 	_time = _system->getMillis();
 	enter(ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : kParkingLot, Common::Point(1267, 957), 7);
@@ -82,10 +82,10 @@ bool NextBigThingEngine::poll(bool interactive) {
 	while (_eventMan->pollEvent(event)) {
 		if (event.type == Common::EVENT_MOUSEMOVE) {
 			_mouse = event.mouse;
-		} else if (event.type == Common::EVENT_LBUTTONDOWN) {
+		} else if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_RBUTTONDOWN) {
 			_mouse = event.mouse;
 			if (interactive)
-				click();
+				click(event.type == Common::EVENT_RBUTTONDOWN);
 			else
 				advance = true;
 		}
@@ -100,8 +100,7 @@ void NextBigThingEngine::tick() {
 	const uint32 now = _system->getMillis();
 	advanceScene(MIN<uint32>(now - _time, 100));
 	_time = now;
-	_spot = _busy ? 0 : hotspotAt(_mouse);
-	CursorMan.showMouse(!_busy);
+	updatePointer();
 	draw();
 	_system->copyRectToScreen(_screen.getPixels(), _screen.pitch, 0, 0, kWidth, kHeight);
 	_limiter.delayBeforeSwap();
@@ -110,54 +109,22 @@ void NextBigThingEngine::tick() {
 
 void NextBigThingEngine::advanceScene(uint elapsed) {
 	if (_walk.active()) {
-		_walk.advance(elapsed, _state.position, _state.facing);
+		if (_walk.advance(elapsed, _state.position, _state.facing))
+			playFootstep(!_walk.frame());
 		updatePlace();
 	}
 	for (_actorTime += elapsed; _actorTime >= kFrameTime; _actorTime -= kFrameTime) {
+		if (!_busy)
+			advancePlayerIdle();
 		if (_state.room == kParkingLot)
 			advanceDan();
 	}
 }
 
-bool NextBigThingEngine::loadInterface() {
-	ChunkArchive archive;
-	return archive.open("RESOURCE.IFZ", 95, true) && _font.load(archive, Font::kSize36) && _texts.load();
-}
-
-Common::U32String NextBigThingEngine::hotspotName(byte hotspot) const {
-	return _texts.get(_room.id, kHotspotNames, hotspot);
-}
-
-byte NextBigThingEngine::hotspotAt(Common::Point position) const {
-	return _map.at(RoomMap::kHotspot, position + _camera);
-}
-
-void NextBigThingEngine::click() {
-	if (_state.room != kParkingLot)
-		return;
-	_busy = true;
-	Common::Point target = _mouse + _camera;
-	WalkMap::projectToFloor(_map, Common::Rect(471, 0, 2020, _room.height), target);
-	walkInView(target, 0xff);
-	_busy = false;
-}
-
-void NextBigThingEngine::draw() {
-	drawRoom();
-	if (!_busy)
-		drawHotspotName();
-}
-
-void NextBigThingEngine::drawHotspotName() {
-	const Common::U32String name = hotspotName(_spot);
-	if (name.empty() || _spot >= RoomInfo::kHotspotCount)
-		return;
-	// The name goes on the side of the cursor that has more room on the screen.
-	const Common::Point hotspot = _room.hotspots[_spot].namePoint - _camera;
-	const int width = _font.getStringWidth(name), margin = kCursorSize / 2;
-	const int x = hotspot.x < kWidth / 2 ? _mouse.x + margin : _mouse.x - margin - width;
-	const int y = hotspot.y < kHeight / 2 ? _mouse.y + margin : _mouse.y - margin - _font.getFontHeight();
-	_font.drawString(&_screen, name, x, y, width, _screen.format.RGBToColor(255, 255, 255));
+void NextBigThingEngine::wait(uint duration) {
+	const uint32 start = _system->getMillis();
+	while (running() && _system->getMillis() - start < duration && !poll(false))
+		tick();
 }
 
 } // End of namespace NextBigThing

@@ -82,17 +82,55 @@ void NextBigThingEngine::drawAnimation(uint chunk, uint frame) {
 	_graphics[chunk].draw(_screen, Common::Point(-_camera.x, -_camera.y), frame);
 }
 
-void NextBigThingEngine::drawPlayerPart(const RoomGraphic &graphic, RoomGraphic::Part part, Common::Rect bounds) {
+Common::Rect NextBigThingEngine::playerBounds(uint frame, RoomGraphic::Part part) const {
+	// The body and shadow descriptors give separate inclusive bounds.
+	const uint index = part == RoomGraphic::kShadow;
+	const byte *entry = _descriptors.data() + (_state.facing * kPlayerFrames + frame) * kDescriptorSize;
+	const byte *rect = entry + 12 + index * 16;
+	const uint32 x = READ_LE_UINT32(rect), y = READ_LE_UINT32(rect + 4);
+	const uint32 right = READ_LE_UINT32(rect + 8), bottom = READ_LE_UINT32(rect + 12);
+	if (!READ_LE_UINT32(entry + 4 + index * 4) || x > right || y > bottom || right >= kPlayerSize || bottom >= kPlayerSize)
+		return Common::Rect();
+	return Common::Rect(x + kPlayerEdge, y + kPlayerEdge, right + 1 + kPlayerEdge, bottom + 1 + kPlayerEdge);
+}
+
+uint NextBigThingEngine::mouthFrame() const {
+	// Each mouth shape has two consecutive cels, with eyes open and shut.
+	return _audio.mouth(_time - _speechStart) + isBlinking();
+}
+
+void NextBigThingEngine::advancePlayerIdle() {
+	// After three seconds the player moves its weight to a side.
+	if (_walk.active() || _state.facing == 2 || _state.facing == 6) {
+		_idleTime = 0;
+	} else if (!_idleFrame) {
+		_idleTime += kFrameTime;
+		if (_idleTime > 3000)
+			_idleFrame = _random.getRandomBit() ? 37 : 79;
+	} else if (_idleFrame != 41 && _idleFrame != 85) {
+		++_idleFrame;
+		if (_idleFrame == 41 || _idleFrame == 85)
+			playFootstep(false);
+	}
+}
+
+void NextBigThingEngine::restPlayer() {
+	// Each side has its own way back.
+	if (_idleFrame) {
+		const uint first = _idleFrame <= 41 ? 76 : 120;
+		for (_idleFrame = first; _idleFrame < first + 3; ++_idleFrame)
+			wait(kFrameTime);
+	}
+	_idleFrame = _idleTime = 0;
+}
+
+void NextBigThingEngine::drawPlayerPart(RoomGraphic::Part part, const Common::Rect &bounds) {
 	const float scale = _room.playerHeight(_map, _state.position) / 1000.0f;
 	const float lean = tanf(_room.playerSlope(_map, _state.position));
 	const RoomInfo::PlayerLight light = _room.playerLight(_map, _state.position);
 	const bool covered = isPlayerCovered();
 	const Common::Point feet = _state.position - _camera;
 
-	// With a transparent edge every point of the picture is between four pixels.
-	bounds.grow(1);
-	_actor.fillRect(bounds, 0);
-	graphic.draw(_actor, Common::Point(kPlayerEdge, kPlayerEdge), 0, nullptr, part);
 	const int first = MAX<int>(0, feet.y + (bounds.top - kFeetY) * scale);
 	const int last = MIN<int>(kHeight, feet.y + (bounds.bottom - kFeetY) * scale);
 	for (int y = first; y < last; ++y) {
@@ -149,27 +187,38 @@ void NextBigThingEngine::drawPlayerPart(const RoomGraphic &graphic, RoomGraphic:
 }
 
 void NextBigThingEngine::drawPlayer() {
-	const uint facing = _state.facing, frame = _walk.active() ? _walk.frame() : 0;
-	if (!loadPlayerFrame(facing, frame)) {
-		fail("Cannot load a sprite of the player");
-		return;
+	uint frames[2] = {_walk.active() ? _walk.frame() : _idleFrame, 0}, count = 1;
+	// At rest, on a side or on the other, a head goes over the body when the player talks or blinks.
+	if (!_walk.active() && (!frames[0] || frames[0] == 41 || frames[0] == 85)) {
+		const uint head = face(isPlayerTalking());
+		if (head)
+			frames[count++] = (frames[0] ? frames[0] : 19) + head;
 	}
-
-	// The body and shadow descriptors give separate inclusive bounds. The shadow goes under the body.
-	const byte *entry = _descriptors.data() + (facing * kPlayerFrames + frame) * kDescriptorSize;
-	for (int i = 1; i >= 0; --i) {
-		const byte *rect = entry + 12 + i * 16;
-		if (!READ_LE_UINT32(entry + 4 + i * 4))
-			continue;
-		const uint32 x = READ_LE_UINT32(rect), y = READ_LE_UINT32(rect + 4);
-		const uint32 right = READ_LE_UINT32(rect + 8), bottom = READ_LE_UINT32(rect + 12);
-		if (x > right || y > bottom || right >= kPlayerSize || bottom >= kPlayerSize) {
-			fail("Invalid bounds of the player");
+	for (uint i = 0; i < count; ++i) {
+		if (!loadPlayerFrame(_state.facing, frames[i])) {
+			fail("Cannot load a sprite of the player");
 			return;
 		}
-		Common::Rect bounds(x, y, right + 1, bottom + 1);
-		bounds.translate(kPlayerEdge, kPlayerEdge);
-		drawPlayerPart(_frames[facing * kPlayerFrames + frame], i ? RoomGraphic::kShadow : RoomGraphic::kBody, bounds);
+	}
+	// The shadow goes under the body.
+	static const RoomGraphic::Part parts[] = {RoomGraphic::kShadow, RoomGraphic::kBody};
+	for (RoomGraphic::Part part : parts) {
+		Common::Rect bounds;
+		for (uint i = 0; i < count; ++i) {
+			const Common::Rect more = playerBounds(frames[i], part);
+			if (bounds.isEmpty())
+				bounds = more;
+			else if (!more.isEmpty())
+				bounds.extend(more);
+		}
+		if (bounds.isEmpty())
+			continue;
+		// With a transparent edge every point of the picture is between four pixels.
+		bounds.grow(1);
+		_actor.fillRect(bounds, 0);
+		for (uint i = 0; i < count; ++i)
+			_frames[_state.facing * kPlayerFrames + frames[i]].draw(_actor, Common::Point(kPlayerEdge, kPlayerEdge), 0, nullptr, part);
+		drawPlayerPart(part, bounds);
 	}
 }
 

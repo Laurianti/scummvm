@@ -1,0 +1,85 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "common/system.h"
+#include "hollywood/tnbt/engine.h"
+
+namespace Hollywood {
+namespace NextBigThing {
+
+void NextBigThingEngine::playEffect(uint sample, float side, float volume) {
+	_audio.play(Common::Path(Common::String::format("RESOURCE.S%02u", chapter())), sample, Audio::Mixer::kSFXSoundType, _effect, volume, side);
+}
+
+void NextBigThingEngine::playFootstep(bool stop) {
+	// Each kind of floor has three sounds for the steps, and one for the last step.
+	const uint kFirstStep = 20;
+	const byte surface = _map.at(RoomMap::kSurface, _state.position);
+	uint step = 3;
+	if (!stop) {
+		do {
+			step = _random.getRandomNumber(2);
+		} while (step == _lastStep);
+	}
+	_lastStep = step;
+	_audio.play("RESOURCE.S00", kFirstStep + (surface > 7 ? 0 : surface) * 4 + step, Audio::Mixer::kSFXSoundType, _footstep, 0.7f,
+		(float)(_state.position.x - _camera.x) / kWidth);
+}
+
+void NextBigThingEngine::say(uint row, uint variant) {
+	speak(TextStore::textId(_room.id, row, variant));
+}
+
+void NextBigThingEngine::speak(uint32 id) {
+	if (!running())
+		return;
+	int line = _texts.find(id);
+	if (line < 0) {
+		warning("The Next BIG Thing: Missing dialogue line %u", id);
+		return;
+	}
+	while (running() && _texts.id(line) / 10 == id / 10) {
+		_subtitle = _texts.read(line);
+		_speaker = _texts.speaker(line);
+		_audio.playLine(line, _texts.id(line));
+		_speaking = true;
+		_speechStart = _system->getMillis();
+		finishSpeech();
+		++line;
+	}
+}
+
+void NextBigThingEngine::finishSpeech() {
+	if (!_speaking)
+		return;
+	const uint32 duration = _audio.lineDuration() ? _audio.lineDuration() : MAX<uint32>(1100, _subtitle.size() * 50);
+	while (running() && _system->getMillis() - _speechStart < duration) {
+		if (poll(false))
+			break;
+		tick();
+	}
+	_audio.stopSpeech();
+	_speaking = false;
+	_subtitle.clear();
+}
+
+} // End of namespace NextBigThing
+} // End of namespace Hollywood

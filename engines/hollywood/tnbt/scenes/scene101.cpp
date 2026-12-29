@@ -24,7 +24,8 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-enum { kGrassChunk = 4, kCarChunk, kDanChunk, kTrunkChunk };
+enum { kGrassChunk = 4, kCarChunk, kDanChunk, kHeadlightChunk, kTakeChunk, kTicketsChunk, kTrunkChunk, kTrunkLidChunk, kTalkChunk };
+enum { kMansionSpot = 1, kDanSpot, kTrunkSpot, kHipFlaskSpot, kHoodSpot, kHeadlightSpot };
 
 void NextBigThingEngine::enterParkingLot() {
 	static const WalkTurn turns[] = {
@@ -36,22 +37,25 @@ void NextBigThingEngine::enterParkingLot() {
 		fail("Cannot load the parking lot");
 		return;
 	}
-	// Nobody walks where Dan is.
-	_map.change(RoomMap::kZone, 4, 0);
-	_dan = kDanAway;
+	updateParkingLot();
 	if (_state.flags[kChapter1Phase]) {
-		_map.change(RoomMap::kHotspot, 2, 0);
+		setDan(kDanAway);
 	} else {
 		static const DanState states[] = {kDanGestures, kDanLooksUp, kDanDrinks};
 		setDan(states[_random.getRandomNumber(2)]);
 		_npcFrame += _random.getRandomNumber(23);
 	}
-	if (!_state.flags[kChapter1Phase] || _state.flags[kTookHipFlask]) {
-		_map.change(RoomMap::kHotspot, 4, 0);
-		_map.change(RoomMap::kHotspot, 6, 5);
-	} else {
-		_map.change(RoomMap::kHotspot, 6, 4);
-	}
+}
+
+void NextBigThingEngine::updateParkingLot() {
+	// Dan leaves his hip flask on the car. He does not let anybody go to the trunk.
+	const bool away = _state.flags[kChapter1Phase] != 0;
+	const bool flask = away && !_state.flags[kTakenHipFlask];
+	_map.change(RoomMap::kZone, 4, 0);
+	_map.change(RoomMap::kHotspot, kDanSpot, away ? 0 : kDanSpot);
+	_map.change(RoomMap::kHotspot, kHipFlaskSpot, flask ? kHipFlaskSpot : 0);
+	_map.change(RoomMap::kHotspot, kHeadlightSpot, flask ? kHipFlaskSpot : kHoodSpot);
+	_room.hotspots[kTrunkSpot].approaches[kUse] = away ? RoomInfo::kWalk : RoomInfo::kTurn;
 }
 
 struct DanAnimation {
@@ -69,10 +73,18 @@ void NextBigThingEngine::setDan(DanState state) {
 	_npcFrame = kDanAnimations[state].first;
 }
 
+void NextBigThingEngine::waitForDan(DanState state) {
+	while (running() && _dan != state) {
+		if (poll(false))
+			setDan(state);
+		tick();
+	}
+}
+
 void NextBigThingEngine::advanceDan() {
 	const DanAnimation &animation = kDanAnimations[_dan];
 	if (_dan == kDanWaits) {
-		const uint roll = _random.getRandomNumber(99);
+		const uint roll = _inConversation ? 0 : _random.getRandomNumber(99);
 		if (roll == 1 || roll == 2)
 			setDan(kDanDrinks);
 		else if (roll >= 3 && roll <= 5)
@@ -88,18 +100,184 @@ void NextBigThingEngine::advanceDan() {
 
 void NextBigThingEngine::drawParkingLot() {
 	if (_state.flags[kChapter1Phase]) {
-		drawAnimation(kTrunkChunk, _state.flags[kTookHipFlask] ? 0 : 1);
-		drawPlayer();
+		drawAnimation(kHeadlightChunk, _state.flags[kTakenHipFlask] ? 0 : 1);
+		drawActor();
 	} else {
-		// Behind the car Liz is also behind Dan.
+		// Behind the car the player is also behind Dan.
 		const bool behind = _zone == 6;
 		if (behind)
-			drawPlayer();
-		drawAnimation(kDanChunk, _npcFrame);
+			drawActor();
+		const bool still = _dan == kDanWaits || _dan == kDanListens;
+		drawAnimation(kDanChunk, _npcFrame + (still ? face(_speaking && _speaker == TextStore::kDanSpeaker) : 0));
 		if (!behind)
-			drawPlayer();
+			drawActor();
 	}
 	drawAnimation(kGrassChunk, 0);
+}
+
+void NextBigThingEngine::parkingLotAction(byte spot, Verb verb, byte item) {
+	switch (spot) {
+	case kMansionSpot:
+		// The mansion is still to do: the player comes back.
+		placePlayer(Common::Point(1973, 942), 7);
+		walkTo(1797, 926, 5);
+		break;
+	case kDanSpot:
+		danAction(verb, item);
+		break;
+	case kTrunkSpot:
+		trunkAction(verb);
+		break;
+	case kHipFlaskSpot:
+		hipFlaskAction(verb, item);
+		break;
+	case kHoodSpot:
+		hoodAction(verb, item);
+		break;
+	default:
+		break;
+	}
+}
+
+void NextBigThingEngine::danAction(Verb verb, byte item) {
+	switch (item) {
+	case kNoItem:
+		if (verb == kLook)
+			say(2, _state.flags[kVisitedHall] ? 1 : 0);
+		else
+			talkToDan();
+		break;
+	case kTapeRecorder:
+	case kPressPass:
+		say(4, 0);
+		break;
+	case kGlasses:
+	case kVest:
+	case kPigment:
+		say(5, 0);
+		break;
+	case kJacket:
+		say(6, 0);
+		break;
+	case kTickets:
+		say(7, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void NextBigThingEngine::talkToDan() {
+	animate(kTalkChunk, 1, 7);
+	playEffect(40, 0.62f, 0.6f);
+	hold(kTalkChunk, 8, -1, true);
+	_inConversation = true;
+	say(90, 0);
+	waitForDan(kDanWaits);
+	setDan(kDanTurns);
+	waitForDan(kDanListens);
+	say(91, 0);
+	setDan(kDanTurnsBack);
+	waitForDan(kDanWaits);
+	_inConversation = false;
+	animate(kTalkChunk, 7, 1);
+	playFootstep(false);
+}
+
+void NextBigThingEngine::trunkAction(Verb verb) {
+	if (verb == kLook) {
+		if (_state.flags[kChapter1Phase]) {
+			speak(TextStore::textId(100, 0, 5));
+		} else {
+			// The player wonders what is in there, until Dan has said that it cannot open it. Then either thing.
+			const bool tried = _state.flags[kTriedTrunk] && (!_state.flags[kSeenTrunk] || _random.getRandomBit());
+			if (tried)
+				_state.flags[kSeenTrunk] = 1;
+			say(8, tried ? 1 : 0);
+		}
+	} else if (_state.flags[kChapter1Phase]) {
+		animate(kTrunkChunk, 1, 5, kTrunkLidChunk);
+		playEffect(42, 0.32f, 0.7f);
+		animate(kTrunkChunk, 6, 13, kTrunkLidChunk);
+		hold(kTrunkChunk, 13, kTrunkLidChunk);
+		if (_state.flags[kTakenCan]) {
+			say(9, 13);
+		} else {
+			say(9, 10);
+			take(kCan);
+			say(9, 11);
+			if (_state.flags[kTriedTrunk])
+				say(9, 12);
+			_state.flags[kTakenCan] = 1;
+		}
+		animate(kTrunkChunk, 12, 7, kTrunkLidChunk);
+		playEffect(43, 0.32f, 0.7f);
+		animate(kTrunkChunk, 6, 1, kTrunkLidChunk);
+	} else if (_state.flags[kTriedTrunk]) {
+		say(8, 1);
+	} else {
+		walkInView(_room.hotspots[kDanSpot].walkPoint, _room.hotspots[kDanSpot].facing);
+		_inConversation = true;
+		say(9, 0);
+		waitForDan(kDanWaits);
+		setDan(kDanTurns);
+		waitForDan(kDanListens);
+		for (uint i = 1; i < 8; ++i)
+			say(9, i);
+		setDan(kDanTurnsBack);
+		_inConversation = false;
+		_state.flags[kTriedTrunk] = 1;
+	}
+}
+
+void NextBigThingEngine::hipFlaskAction(Verb verb, byte item) {
+	if (verb == kLook && !item) {
+		say(11, 0);
+		return;
+	}
+	if (item)
+		say(13, 0);
+	animate(kTakeChunk, 1, 6);
+	_state.flags[kTakenHipFlask] = 1;
+	updateParkingLot();
+	take(kHipFlask);
+	say(item ? 13 : 12, item ? 1 : 0);
+	if (item)
+		say(13, 2);
+}
+
+void NextBigThingEngine::hoodAction(Verb verb, byte item) {
+	switch (item) {
+	case kNoItem:
+		break;
+	case kCan:
+		say(_state.flags[kFilledCan] ? 17 : 16, _state.flags[kFilledCan] ? 1 : 0);
+		return;
+	case kCrank:
+		say(17, 0);
+		return;
+	case kHipFlask:
+		say(16, 1);
+		return;
+	case kCaviar:
+		say(19, 0);
+		return;
+	default:
+		return;
+	}
+	const uint roll = _state.flags[kSeenHood] ? _random.getRandomNumber(99) : 0;
+	if (verb == kUse) {
+		say(15, _state.flags[kSeenHood] ? roll % 2 : 0);
+	} else if (roll >= 50) {
+		say(14, 2);
+	} else {
+		say(14, 0);
+		if (roll < 25) {
+			wait(160);
+			say(14, 1);
+		}
+		_state.flags[kSeenHood] = 1;
+	}
 }
 
 } // End of namespace NextBigThing
