@@ -60,7 +60,8 @@ private:
 	enum { kCursorSize = 96, kCursorColumns = 16 };
 	enum { kPlayerSize = 1080, kPlayerFrames = 123 };
 	enum { kHotspotNames = 99, kButtonNames = 94 };
-	enum { kGoalCount = 5 };
+	// What is around the page of the goals has a number like theirs.
+	enum { kGoalCount = 5, kPageEdge = 13 };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 
@@ -79,6 +80,13 @@ private:
 	struct ItemInfo {
 		byte picture;
 		uint16 firstFrame, lastFrame;
+	};
+	// The picture of a goal has a border, that shines under the mouse.
+	struct Goal {
+		byte number = 0, frame = 0;
+		bool done = false;
+		Common::Point position;
+		RoomGraphic border;
 	};
 	struct MovieLine {
 		int frame = 0;
@@ -137,14 +145,17 @@ private:
 	bool loadInterface();
 	bool loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) const;
 	byte buttonAt(Common::Point position) const;
-	void advanceToolbar();
+	void advanceInterface();
 	byte inventoryAt(Common::Point position) const;
 	void toggleInventory();
 	void drawInventory();
 	void turnToSepia();
-	bool drawSummary(uint shining);
+	bool loadSummary();
 	void showGoal(uint goal, uint32 id);
 	void showSummary();
+	void closeSummary();
+	void clickSummary(bool right);
+	byte goalAt(Common::Point position) const;
 	bool openHelpMovie(const char *name);
 	void showHelpFrame(uint frame);
 	void advanceHelp(uint elapsed);
@@ -222,7 +233,7 @@ private:
 	DialogueChoices _choices;
 	TextStore _texts;
 	RoomInfo _room;
-	RoomMap _map;
+	RoomMap _map, _page;
 	WalkMap _walkMap;
 	WalkPath _walk;
 	Character _character = kLiz;
@@ -233,6 +244,7 @@ private:
 	Common::HashMap<uint, RoomGraphic> _frames;
 	Common::HashMap<uint, RoomGraphic> _graphics;
 	RoomGraphic _itemIcons, _toolbar[kButtonCount];
+	Common::Array<Goal> _goals;
 	State _state;
 	Common::Point _camera, _mouse;
 	Common::U32String _subtitle;
@@ -241,7 +253,7 @@ private:
 	Verb _verb = kLook;
 	int _cursor = -1, _animation = -1, _companion = -1;
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
-	uint _chapter = 0, _musicDelay = 0, _toolbarTime = 0;
+	uint _chapter = 0, _musicDelay = 0, _interfaceTime = 0;
 	byte _toolbarFrames[kButtonCount] = {};
 	byte _speaker = 0, _lastStep = 0;
 	NarratorState _narrator = kNarratorWaits;
@@ -250,7 +262,7 @@ private:
 	uint _npcFrame = 0, _actorTime = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0;
 	byte _event = 0;
-	bool _busy = false, _inventory = false, _toolbarOpen = false, _refusing = false, _pointing = false;
+	bool _busy = false, _inventory = false, _summary = false, _toolbarOpen = false, _refusing = false, _pointing = false;
 	bool _playerHidden = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };
 

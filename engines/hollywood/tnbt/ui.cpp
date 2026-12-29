@@ -71,6 +71,8 @@ bool NextBigThingEngine::loadInterface() {
 Common::U32String NextBigThingEngine::hotspotName(byte spot) const {
 	if (spot >= kHelpButton)
 		return _texts.get(0, kButtonNames, spot - kHelpButton);
+	if (_summary)
+		return spot == kPageEdge ? Common::U32String() : _texts.get(0, kHotspotNames, spot);
 	return _texts.get(_inventory ? chapter() * 100 : _room.id, kHotspotNames, spot);
 }
 
@@ -93,17 +95,24 @@ byte NextBigThingEngine::buttonAt(Common::Point position) const {
 	return 0;
 }
 
-void NextBigThingEngine::advanceToolbar() {
+void NextBigThingEngine::advanceInterface() {
 	// The bar comes when the mouse goes to the top of the screen. The button under the mouse shines.
 	const uint kStep = 40, kOpenFrame = 5, kBrightFrame = 12;
-	_toolbarOpen = !_busy && !_inventory && Common::Rect(600, 0, 1320, _toolbarOpen ? 160 : 24).contains(_mouse);
-	if (_time - _toolbarTime < kStep)
+	_toolbarOpen = !_busy && !_inventory && !_summary && Common::Rect(600, 0, 1320, _toolbarOpen ? 160 : 24).contains(_mouse);
+	if (_time - _interfaceTime < kStep)
 		return;
-	_toolbarTime = _time;
+	_interfaceTime = _time;
 	for (uint i = 0; i < kButtonCount; ++i) {
 		const byte target = !_toolbarOpen ? 0 : _spot == kHelpButton + i ? kBrightFrame : kOpenFrame;
 		if (_toolbarFrames[i] != target)
 			_toolbarFrames[i] += _toolbarFrames[i] < target ? 1 : -1;
+	}
+	// So does the border of a goal.
+	for (Goal &goal : _goals) {
+		if (goal.number == _spot)
+			goal.frame = MIN<uint>(goal.frame + 1, goal.border.frameCount() - 1);
+		else if (goal.frame)
+			--goal.frame;
 	}
 }
 
@@ -146,6 +155,8 @@ void NextBigThingEngine::drawInventory() {
 }
 
 Verb NextBigThingEngine::defaultVerb(byte spot) const {
+	if (_summary)
+		return spot == kPageEdge ? kGo : kUse;
 	return _inventory || spot >= kHelpButton ? kUse : (Verb)_room.hotspots[spot].verb;
 }
 
@@ -175,7 +186,13 @@ int NextBigThingEngine::cursorTile() const {
 	const uint frame = (_time - _cursorStart) / kFrameTime, highlight = frame % 12;
 	if (_refusing)
 		return kRefusingTile;
-	if (_pointing)
+	if (_summary && _spot == kPageEdge) {
+		// Around the page of the goals the arrow points away from it.
+		static const byte directions[3][3] = {{7, 0, 1}, {6, 0, 2}, {5, 4, 3}};
+		const uint row = _mouse.y < 180 ? 0 : _mouse.y < 900 ? 1 : 2, column = _mouse.x < 320 ? 0 : _mouse.x < 1600 ? 1 : 2;
+		return arrowTile((_mouse.x < kWidth / 2) == (_mouse.y < kHeight / 2) ? 1 : 2, directions[row][column], frame);
+	}
+	if (_summary || _pointing)
 		return pulse(frame);
 	if (_held)
 		return kFirstItemTile + itemInfo(_held).picture * kItemCursorColumns +
@@ -212,10 +229,11 @@ void NextBigThingEngine::updatePointer() {
 	CursorMan.showMouse(enabled);
 	if (!enabled)
 		return;
-	const byte spot = _busy ? 0 : _inventory ? inventoryAt(_mouse) : hotspotAt(_mouse);
+	const byte spot = _busy ? 0 : _summary ? goalAt(_mouse) : _inventory ? inventoryAt(_mouse) : hotspotAt(_mouse);
 	if (!_busy && spot != _spot) {
 		const Verb verb = defaultVerb(spot);
-		if (spot && !_held && !_inventory && spot < kHelpButton && (!_spot || _verb != verb))
+		const bool silent = _held || _inventory || spot >= kHelpButton || (_summary && spot != kPageEdge);
+		if (spot && !silent && (!_spot || _verb != verb))
 			playInterfaceSound(0);
 		_spot = spot;
 		_verb = verb;
@@ -229,6 +247,10 @@ void NextBigThingEngine::updatePointer() {
 
 void NextBigThingEngine::click(bool right) {
 	updatePointer();
+	if (_summary) {
+		clickSummary(right);
+		return;
+	}
 	if (right && _held) {
 		_held = 0;
 		return;
@@ -338,6 +360,8 @@ void NextBigThingEngine::draw() {
 		drawInventory();
 	else
 		drawRoom();
+	for (const Goal &goal : _goals)
+		goal.border.draw(_screen, goal.position, goal.frame);
 	for (uint i = 0; i < kButtonCount && !_inventory; ++i) {
 		if (_toolbarFrames[i])
 			_toolbar[i].draw(_screen, Common::Point(), _toolbarFrames[i]);
@@ -355,7 +379,8 @@ void NextBigThingEngine::drawHotspotName() {
 	if (name.empty())
 		return;
 	// The name goes on the side of the cursor that has more room on the screen.
-	const Common::Point place = _inventory || _spot >= kHelpButton ? _mouse : _room.hotspots[_spot].namePoint - _camera;
+	const bool page = _inventory || _summary || _spot >= kHelpButton;
+	const Common::Point place = page ? _mouse : _room.hotspots[_spot].namePoint - _camera;
 	const int width = _font.getStringWidth(name), margin = kCursorSize / 2;
 	const int x = place.x < kWidth / 2 ? _mouse.x + margin : _mouse.x - margin - width;
 	const int y = place.y < kHeight / 2 ? _mouse.y + margin : _mouse.y - margin - _font.getFontHeight();

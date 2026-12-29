@@ -96,9 +96,11 @@ bool NextBigThingEngine::poll(bool interactive) {
 			advance = true;
 			if (interactive && _held)
 				_held = 0;
+			else if (interactive && _summary)
+				closeSummary();
 			else if (interactive && _inventory)
 				toggleInventory();
-		} else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_TAB && interactive) {
+		} else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_TAB && interactive && !_summary) {
 			toggleInventory();
 		}
 		if (!running())
@@ -125,7 +127,7 @@ void NextBigThingEngine::present() {
 
 void NextBigThingEngine::advanceScene(uint elapsed) {
 	updateMusic(elapsed);
-	advanceToolbar();
+	advanceInterface();
 	if (_helpMovie)
 		advanceHelp(elapsed);
 	if (_inventory || _closeup.w)

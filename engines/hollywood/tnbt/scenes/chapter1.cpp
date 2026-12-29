@@ -49,9 +49,17 @@ void NextBigThingEngine::startChapter1(uint boot) {
 }
 
 void NextBigThingEngine::chapter1Goals(byte *goals) const {
-	// Each goal is unknown, to do or done. The player has to find the way to the office, and to get rid of its owner.
-	goals[0] = 1;
-	goals[1] = _state.flags[kChapter1Phase] ? 2 : _state.flags[kVisitedHall] ? 1 : 0;
+	// Each goal is unknown, to do or done.
+	const byte *flags = _state.flags;
+	goals[0] = flags[kVisitedOffice] ? 2 : 1;
+	if (flags[kVisitedHall])
+		goals[1] = flags[kChapter1Phase] ? 2 : 1;
+	if (flags[kTakenKit])
+		goals[2] = flags[kTakenJacket] ? 2 : 1;
+	if (flags[kTalkedToRobot])
+		goals[3] = flags[kChapter1Phase] == 2 ? 2 : 1;
+	if (flags[kVisitedOffice])
+		goals[4] = flags[kReadNotebook] ? 2 : 1;
 }
 
 void NextBigThingEngine::chapter1Hint() {

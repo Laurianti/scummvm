@@ -27,8 +27,10 @@ namespace NextBigThing {
 // In the archive of the interface: the frame around the page, what is transparent in it, and two sizes of borders
 // for the pictures of the goals, twice.
 enum { kMaskChunk = 47, kFrameChunk, kBorderChunk = 51 };
-// In the archive of the items of the chapter: the page, then the picture of each goal, before and after.
-enum { kPageChunk = 6, kGoalChunk, kLinkChunk = 12 };
+// In the archive of the items of the chapter: the page, then the picture of each goal, before and after. The last one
+// tells where they are.
+enum { kPageChunk = 6, kGoalChunk, kLinkChunk = 12, kPageMapChunk };
+enum { kGoalLines = 90 };
 
 void NextBigThingEngine::turnToSepia() {
 	for (int y = 0; y < kHeight; ++y) {
@@ -42,7 +44,7 @@ void NextBigThingEngine::turnToSepia() {
 	}
 }
 
-bool NextBigThingEngine::drawSummary(uint shining) {
+bool NextBigThingEngine::loadSummary() {
 	static const struct {
 		int16 x, y;
 		bool small;
@@ -54,7 +56,8 @@ bool NextBigThingEngine::drawSummary(uint shining) {
 	const uint kMaskHeader = 18;
 	const Common::Path name(Common::String::format("RESOURCE.%c00", 'A' + chapter() - 1));
 	if (!openArchive(interface, "RESOURCE.IFZ") || !openArchive(items, name) || !loadPicture(items, kPageChunk, _closeup) ||
-			!loadPicture(interface, kFrameChunk, frame) || !interface.readChunkRange(kMaskChunk, kMaskHeader, kWidth * kHeight, mask))
+			!loadPicture(interface, kFrameChunk, frame) || !_page.load(items, kPageMapChunk, kWidth, kHeight) ||
+			!interface.readChunkRange(kMaskChunk, kMaskHeader, kWidth * kHeight, mask))
 		return false;
 	byte goals[kGoalCount] = {};
 	chapter1Goals(goals);
@@ -64,15 +67,20 @@ bool NextBigThingEngine::drawSummary(uint shining) {
 		if (goals[links[i][0]] == 2 && goals[links[i][1]] == 2 && link.load(items, kLinkChunk, RoomGraphic::kWideAnimation))
 			link.draw(_closeup, Common::Point(), i);
 	}
+	_goals.clear();
 	for (uint i = 0; i < kGoalCount; ++i) {
-		RoomGraphic picture, border;
+		RoomGraphic picture;
 		if (!goals[i])
 			continue;
+		_goals.push_back(Goal());
+		Goal &goal = _goals.back();
+		goal.number = i + 1;
+		goal.done = goals[i] == 2;
+		goal.position = Common::Point(borders[i].x, borders[i].y);
 		if (!picture.load(items, kGoalChunk + i, RoomGraphic::kWideAnimation) ||
-				!border.load(interface, kBorderChunk + (goals[i] - 1) * 2 + borders[i].small, RoomGraphic::kWideAnimation))
+				!goal.border.load(interface, kBorderChunk + goal.done * 2 + borders[i].small, RoomGraphic::kWideAnimation))
 			return false;
-		picture.draw(_closeup, Common::Point(), goals[i] - 1);
-		border.draw(_closeup, Common::Point(borders[i].x, borders[i].y), shining == i + 1 ? border.frameCount() - 1 : 0);
+		picture.draw(_closeup, Common::Point(), goal.done);
 	}
 
 	// The page is seen through the frame, over the room in sepia. The mask starts from the bottom.
@@ -95,23 +103,53 @@ bool NextBigThingEngine::drawSummary(uint shining) {
 }
 
 void NextBigThingEngine::showGoal(uint goal, uint32 id) {
-	if (!drawSummary(goal)) {
+	if (!loadSummary()) {
 		fail("Cannot load the summary");
 		return;
 	}
+	_spot = goal;
 	playInterfaceSound(1);
 	speak(id);
-	_closeup.free();
+	closeSummary();
 }
 
 void NextBigThingEngine::showSummary() {
-	if (!drawSummary(0)) {
+	if (loadSummary())
+		_summary = true;
+	else
 		fail("Cannot load the summary");
+}
+
+void NextBigThingEngine::closeSummary() {
+	_summary = false;
+	_spot = 0;
+	_goals.clear();
+	_closeup.free();
+}
+
+void NextBigThingEngine::clickSummary(bool right) {
+	if (right || _spot == kPageEdge) {
+		closeSummary();
 		return;
 	}
-	while (running() && !poll(false))
-		tick();
-	_closeup.free();
+	for (const Goal &goal : _goals) {
+		if (goal.number == _spot && goal.done) {
+			// The narrator tells how the player did it.
+			_busy = true;
+			speak(TextStore::textId(0, kGoalLines, goal.number));
+			_busy = false;
+			break;
+		}
+	}
+}
+
+byte NextBigThingEngine::goalAt(Common::Point position) const {
+	const byte spot = _page.at(RoomMap::kHotspot, position);
+	for (const Goal &goal : _goals) {
+		if (goal.number == spot)
+			return spot;
+	}
+	return spot == kPageEdge ? spot : 0;
 }
 
 } // End of namespace NextBigThing

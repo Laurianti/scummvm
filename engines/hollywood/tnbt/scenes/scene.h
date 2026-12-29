@@ -45,9 +45,9 @@ enum MansionItem {
 
 enum Flag {
 	kHintChapter, kLastHint, kHintCount,
-	kChapter1Phase, kVisitedMansion, kVisitedHall, kVisitedVestibule, kVisitedCoatCheck, kVisitedReadingRoom, kVisitedHallway,
+	kChapter1Phase, kVisitedMansion, kVisitedHall, kVisitedVestibule, kVisitedCoatCheck, kVisitedReadingRoom, kVisitedHallway, kVisitedOffice,
 	kTakenKit, kTakenGlasses, kTakenPigment, kTakenVest, kTakenJacket, kTakenTickets, kTakenPencil, kTakenCrank, kTakenCaviar,
-	kTakenNotebook, kAddedGlasses, kAddedPigment, kAddedVest,
+	kTakenNotebook, kReadNotebook, kAddedGlasses, kAddedPigment, kAddedVest,
 	kMetEdgar, kToldStory, kTalkedToRobot, kServedRobot, kPlayedMusic,
 	kSeenTrunk, kTriedTrunk, kTakenCan, kTakenHipFlask, kFilledCan, kSeenHood,
 	kThreatenedDan, kAskedFault, kAskedOffice, kAskedForHelp, kAccusedDan, kAskedAntifreeze,

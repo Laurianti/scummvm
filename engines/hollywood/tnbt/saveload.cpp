@@ -29,7 +29,7 @@ namespace NextBigThing {
 static const byte kSaveVersion = 1;
 
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
-	return canLoadGameStateCurrently() && !_inventory && !_held;
+	return canLoadGameStateCurrently() && !_inventory && !_summary && !_held;
 }
 
 bool NextBigThingEngine::canLoadGameStateCurrently(Common::U32String *) {
@@ -76,6 +76,7 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	}
 	if (stream->err() || stream->eos())
 		return Common::kReadingFailed;
+	closeSummary();
 	_state = state;
 	_held = 0;
 	_effect.stop();
