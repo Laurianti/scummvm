@@ -20,10 +20,8 @@
  */
 
 #include "common/debug.h"
-#include "common/memstream.h"
 #include "hollywood/debug.h"
 #include "hollywood/tnbt/engine.h"
-#include "image/jpeg.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -32,16 +30,7 @@ namespace NextBigThing {
 enum { kBackgroundChunk, kMapChunk, kRouteChunk = 3 };
 
 bool NextBigThingEngine::loadBackground(uint chunk) {
-	Common::Array<byte> data;
-	if (!_archive.readVariableChunk(chunk, data))
-		return false;
-	Common::MemoryReadStream stream(data.data(), data.size());
-	Image::JPEGDecoder decoder;
-	decoder.setOutputPixelFormat(_screen.format);
-	if (!decoder.loadStream(stream))
-		return false;
-	_background.copyFrom(*decoder.getSurface());
-	return _background.w == _room.width && _background.h == _room.height && _background.format == _screen.format;
+	return loadPicture(_archive, chunk, _background) && _background.w == _room.width && _background.h == _room.height;
 }
 
 bool NextBigThingEngine::loadCover(uint chunk) {

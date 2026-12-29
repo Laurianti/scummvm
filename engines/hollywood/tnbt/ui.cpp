@@ -25,6 +25,7 @@
 #include "common/system.h"
 #include "graphics/cursorman.h"
 #include "hollywood/tnbt/engine.h"
+#include "image/jpeg.h"
 #include "image/png.h"
 
 namespace Hollywood {
@@ -44,7 +45,11 @@ bool NextBigThingEngine::loadPicture(ChunkArchive &archive, uint chunk, Graphics
 	if (!archive.readVariableChunk(chunk, data))
 		return false;
 	Common::MemoryReadStream stream(data.data(), data.size());
-	Image::PNGDecoder decoder;
+	Image::PNGDecoder png;
+	Image::JPEGDecoder jpeg;
+	jpeg.setOutputPixelFormat(_screen.format);
+	const bool photo = data.size() > 2 && data[0] == 0xff && data[1] == 0xd8;
+	Image::ImageDecoder &decoder = photo ? (Image::ImageDecoder &)jpeg : (Image::ImageDecoder &)png;
 	if (!decoder.loadStream(stream))
 		return false;
 	picture.convertFrom(*decoder.getSurface(), _screen.format);
@@ -252,13 +257,12 @@ void NextBigThingEngine::click(bool right) {
 		return;
 	}
 	_busy = true;
-	if (spot == kHotspotsButton) {
+	if (spot == kHelpButton) {
+		showHelp();
+	} else if (spot == kHotspotsButton) {
 		showHotspots();
 	} else if (spot == kSummaryButton) {
 		showSummary();
-	} else if (spot >= kHelpButton) {
-		// The other buttons are still to do.
-		refuse();
 	} else if (_inventory) {
 		if (_held)
 			combine(spot);

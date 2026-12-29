@@ -126,6 +126,8 @@ void NextBigThingEngine::present() {
 void NextBigThingEngine::advanceScene(uint elapsed) {
 	updateMusic(elapsed);
 	advanceToolbar();
+	if (_helpMovie)
+		advanceHelp(elapsed);
 	if (_inventory || _closeup.w)
 		return;
 	if (_walk.active()) {

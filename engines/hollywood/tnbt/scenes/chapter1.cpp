@@ -54,6 +54,98 @@ void NextBigThingEngine::chapter1Goals(byte *goals) const {
 	goals[1] = _state.flags[kChapter1Phase] ? 2 : _state.flags[kVisitedHall] ? 1 : 0;
 }
 
+void NextBigThingEngine::chapter1Hint() {
+	const byte *flags = _state.flags;
+	if (flags[kHintChapter] != 1)
+		sayHint(0);
+	switch (flags[kChapter1Phase]) {
+	case 0:
+		if (!flags[kVisitedVestibule]) {
+			hint(1, 4, 1);
+			if (flags[kVisitedMansion])
+				sayHint(5);
+		} else if (!flags[kVisitedCoatCheck]) {
+			setHelpGesture(1);
+			hint(3, 12, 3);
+		} else if (!flags[kTakenKit]) {
+			setHelpGesture(1);
+			hint(4, 15, 4);
+			sayHint(16);
+		} else if (!flags[kTakenGlasses]) {
+			setHelpGesture(1);
+			hint(5, 19, 2);
+		} else if (!flags[kVisitedReadingRoom]) {
+			setHelpGesture(2);
+			if (hint(6, 22, 3) > 1)
+				sayHint(23);
+		} else if (!flags[kTakenPigment]) {
+			setHelpGesture(1);
+			hint(7, 26, 5);
+		} else if (!flags[kTakenVest]) {
+			setHelpGesture(1);
+			hint(8, 29, 5);
+		} else if (!flags[kAddedGlasses] || !flags[kAddedPigment] || !flags[kAddedVest]) {
+			setHelpGesture(1);
+			if (hint(9, 32, !flags[kAddedGlasses] ? 6 : !flags[kAddedPigment] ? 7 : 8) > 1)
+				sayHint(33);
+		} else if (!flags[kTakenJacket]) {
+			setHelpGesture(1);
+			const uint count = countHint(10);
+			if (count > 2)
+				showHintPicture(9);
+			sayHint(count > 1 ? 37 : 36);
+		} else if (!flags[kTakenTickets]) {
+			hint(11, 40, 10);
+		} else {
+			setHelpGesture(2);
+			hint(12, 43, 11, 12);
+		}
+		break;
+	case 1:
+		if (!flags[kVisitedHallway]) {
+			hint(13, 46, 13);
+		} else if (!flags[kTalkedToRobot]) {
+			hint(14, 49, 14);
+		} else if (!flags[kTakenCan] || !flags[kTakenHipFlask]) {
+			setHelpGesture(2);
+			hint(15, 52, 15);
+			sayHint(flags[kTakenCan] ? 54 : 53);
+		} else if (!flags[kFilledCan]) {
+			setHelpGesture(1);
+			hint(16, 57, 16, 17);
+		} else if (!flags[kServedRobot]) {
+			setHelpGesture(1);
+			hint(17, 60, 14, 17);
+		} else if (hint(18, 63, 14) > 2) {
+			sayHint(64);
+		}
+		break;
+	default:
+		if (!flags[kTakenPencil]) {
+			setHelpGesture(1);
+			hint(19, 67, 18);
+		} else if (!flags[kTakenCrank]) {
+			hint(20, 70, 19);
+		} else if (!flags[kPlayedMusic]) {
+			const uint count = countHint(21);
+			if (count > 2)
+				showHintPicture(20);
+			sayHint(73);
+			if (count > 1)
+				sayHint(74);
+		} else if (!flags[kTakenCaviar]) {
+			hint(22, 77, 21);
+		} else if (!flags[kTakenNotebook]) {
+			setHelpGesture(2);
+			hint(23, 80, 22, 23);
+		} else {
+			setHelpGesture(2);
+			hint(24, 83, 24);
+		}
+		break;
+	}
+}
+
 const NextBigThingEngine::ItemInfo &NextBigThingEngine::itemInfo(byte item) const {
 	static const ItemInfo chapter1[] = {
 		{0, 1, 49}, {1, 50, 98}, {2, 99, 147}, {3, 148, 196}, {4, 197, 245}, {5, 246, 294}, {6, 295, 343},

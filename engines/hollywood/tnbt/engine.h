@@ -23,6 +23,7 @@
 #define HOLLYWOOD_TNBT_ENGINE_H
 
 #include "common/hashmap.h"
+#include "common/ptr.h"
 #include "common/random.h"
 #include "engines/engine.h"
 #include "graphics/framelimiter.h"
@@ -34,6 +35,10 @@
 #include "hollywood/tnbt/scenes/scene.h"
 #include "hollywood/tnbt/text.h"
 #include "hollywood/tnbt/walk.h"
+
+namespace Video {
+class BinkDecoder;
+}
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -59,6 +64,7 @@ private:
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 
+	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 
 	struct State {
@@ -139,6 +145,15 @@ private:
 	bool drawSummary(uint shining);
 	void showGoal(uint goal, uint32 id);
 	void showSummary();
+	bool openHelpMovie(const char *name);
+	void showHelpFrame(uint frame);
+	void advanceHelp(uint elapsed);
+	void setHelpGesture(uint gesture);
+	uint countHint(byte step);
+	uint hint(byte step, uint line, uint picture, uint other = 0);
+	void showHintPicture(uint picture);
+	void sayHint(uint line);
+	void showHelp();
 	Common::U32String hotspotName(byte spot) const;
 	byte hotspotAt(Common::Point position) const;
 	Verb defaultVerb(byte spot) const;
@@ -175,6 +190,7 @@ private:
 
 	void startChapter1(uint boot);
 	void chapter1Goals(byte *goals) const;
+	void chapter1Hint();
 	void examineChapter1(byte item);
 	void combineChapter1(byte item);
 	void enterParkingLot();
@@ -199,7 +215,8 @@ private:
 	GameAudio _audio;
 	SoundChannel _music, _ambience, _effect, _footstep, _interface;
 	ChunkArchive _archive, _sprites;
-	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors;
+	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture;
+	Common::SharedPtr<Video::BinkDecoder> _helpMovie;
 	Font _font, _lineFont;
 	Dialogue _dialogue;
 	DialogueChoices _choices;
@@ -227,6 +244,8 @@ private:
 	uint _chapter = 0, _musicDelay = 0, _toolbarTime = 0;
 	byte _toolbarFrames[kButtonCount] = {};
 	byte _speaker = 0, _lastStep = 0;
+	NarratorState _narrator = kNarratorWaits;
+	uint _helpGesture = 0, _helpFrame = 0, _helpTime = 0;
 	DanState _dan = kDanAway;
 	uint _npcFrame = 0, _actorTime = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0;
