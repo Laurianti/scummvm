@@ -42,7 +42,7 @@ bool TextStore::load() {
 }
 
 bool TextStore::isRobot(byte speaker) {
-	return speaker == 7 || speaker == 9 || speaker == 17 || speaker == 18 || (speaker >= 29 && speaker <= 31);
+	return (speaker >= 7 && speaker <= 9) || speaker == 17 || speaker == 18 || (speaker >= 29 && speaker <= 31) || speaker == 33;
 }
 
 int TextStore::find(uint32 id) const {
