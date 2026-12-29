@@ -79,7 +79,7 @@ private:
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
-	enum { kDanActor, kRobotActor = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
+	enum { kDanActor, kRobotActor = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
 	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
@@ -88,6 +88,12 @@ private:
 		kGuardRests, kGuardTurnsAside, kGuardLooksAside, kGuardTurnsBack, kGuardStartles, kGuardTurnsAhead, kGuardLooksAhead, kGuardReturns,
 		kGuardBounces, kGuardBoxes, kGuardTurns, kGuardListens, kGuardLeaves, kGuardRaisesFists, kGuardThreatens, kGuardLowersFists
 	};
+	// FitzRandolph smokes his pipe, and stops when the player sits down next to him.
+	enum HostState {
+		kHostSmokes, kHostTakesPipe, kHostPutsPipeBack, kHostListens, kHostLeansForward, kHostIsNear, kHostLeansBack, kHostDrawsBack,
+		kHostIsPuzzled, kHostRelaxes
+	};
+	enum GuestState { kGuestRises, kGuestSitsDown, kGuestSits, kGuestLeansOver, kGuestLeans, kGuestStraightens, kGuestIsUp };
 	enum FitzState { kFitzIsAway, kFitzWaits, kFitzSmokes, kFitzTakesPipe, kFitzListens, kFitzPutsPipeBack };
 
 	struct State {
@@ -317,6 +323,18 @@ private:
 	void talkToPhil();
 	void setUpPhilDialogue();
 	void philReply(uint menu, uint option);
+	void enterHall();
+	bool playHallEntrance();
+	void drawHall();
+	void advanceHall();
+	bool isHostStill() const;
+	bool isGuestStill() const;
+	void hallAction(byte spot, Verb verb, byte item);
+	void talkToFitz();
+	void leaveFitz();
+	void moveFitz(byte state);
+	void setUpFitzDialogue();
+	void fitzReply(uint menu, uint option);
 	void enterVestibule();
 	void updateVestibule();
 	bool playVestibuleEntrance(uint way, bool &atOnce);

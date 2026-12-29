@@ -93,6 +93,9 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kMansion:
 		enterMansion();
 		break;
+	case kHall:
+		enterHall();
+		break;
 	case kVestibule:
 		enterVestibule();
 		break;
@@ -123,6 +126,8 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kMansion:
 		_state.flags[kVisitedMansion] = 1;
 		return false;
+	case kHall:
+		return playHallEntrance();
 	case kVestibule:
 		return playVestibuleEntrance(way, atOnce);
 	default:
@@ -334,6 +339,9 @@ void NextBigThingEngine::runAction() {
 		case kMansion:
 			mansionAction(action.spot, action.verb, action.item);
 			break;
+		case kHall:
+			hallAction(action.spot, action.verb, action.item);
+			break;
 		case kVestibule:
 			vestibuleAction(action.spot, action.verb, action.item);
 			break;
@@ -379,6 +387,9 @@ void NextBigThingEngine::drawRoom() {
 	case kMansion:
 		drawMansion();
 		break;
+	case kHall:
+		drawHall();
+		break;
 	case kVestibule:
 		drawVestibule();
 		break;
@@ -395,6 +406,9 @@ void NextBigThingEngine::advanceActors() {
 		break;
 	case kMansion:
 		advanceRobot();
+		break;
+	case kHall:
+		advanceHall();
 		break;
 	case kVestibule:
 		advanceVestibule();
@@ -418,6 +432,8 @@ bool NextBigThingEngine::areActorsStill() const {
 		return isDanStill();
 	case kMansion:
 		return isRobotStill();
+	case kHall:
+		return isHostStill() && isGuestStill();
 	case kVestibule:
 		return isGuardStill();
 	default:
@@ -439,6 +455,9 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 		break;
 	case kMansion:
 		_robotWanted = event == 1 ? kRobotListens : kRobotStands;
+		break;
+	case kHall:
+		_actors[kFitz].set(event == 1 ? kHostLeansForward : kHostDrawsBack);
 		break;
 	case kVestibule:
 		_guardWanted[_guard] = event == 1 ? kGuardListens : kGuardThreatens;
