@@ -244,6 +244,11 @@ void NextBigThingEngine::stopInstruments() {
 		_musics[i].fadeOut(2000);
 }
 
+void NextBigThingEngine::pressElevatorButton(uint chunk, uint frame) {
+	playEffect(65);
+	animate(chunk, frame + 1, frame + 6);
+}
+
 void NextBigThingEngine::setUpElevator() {
 	static const AnimationState doorStates[] = {
 		{0, 14, kElevatorIsHalfOpen}, {15, 34, kElevatorIsOpen}, {35, 35, kElevatorIsOpen}, {35, 1, kElevatorIsClosed},

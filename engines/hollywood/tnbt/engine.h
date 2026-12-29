@@ -415,6 +415,7 @@ private:
 	Performance switchInstrument(uint instrument);
 	void slowInstruments();
 	void stopInstruments();
+	void pressElevatorButton(uint chunk, uint frame = 0);
 	void setUpElevator();
 	void comeFromElevator(bool atOnce);
 	void takeElevator();
@@ -818,6 +819,17 @@ private:
 	void openDome();
 	void turnCurtainRing();
 	void lookAtFootbridge();
+	void enterElevatorPanel();
+	bool playElevatorPanelEntrance(uint way);
+	void drawElevatorPanel();
+	void elevatorPanelAction(byte spot, byte item);
+	void attachButton(uint hole, byte button);
+	void sewButton(uint hole, byte button);
+	void pressSewnButton(uint hole);
+	void enterOtherElevatorPanel();
+	bool playOtherElevatorPanelEntrance();
+	void drawOtherElevatorPanel();
+	void otherElevatorPanelAction(byte spot);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

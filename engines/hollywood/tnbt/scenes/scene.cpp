@@ -131,6 +131,8 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kColdRoom: enterColdRoom(); break;
 	case kTrophyRoom: enterTrophyRoom(); break;
 	case kBalcony: enterBalcony(); break;
+	case kElevatorPanel: enterElevatorPanel(); break;
+	case kOtherElevatorPanel: enterOtherElevatorPanel(); break;
 	default:
 		break;
 	}
@@ -187,6 +189,8 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kColdRoom:
 		openColdRoom();
 		return true;
+	case kElevatorPanel: return playElevatorPanelEntrance(way);
+	case kOtherElevatorPanel: return playOtherElevatorPanelEntrance();
 	default:
 		return false;
 	}
@@ -485,6 +489,8 @@ void NextBigThingEngine::runAction() {
 		case kColdRoom: coldRoomAction(action.spot, action.verb, action.item); break;
 		case kTrophyRoom: trophyRoomAction(action.spot, action.verb, action.item); break;
 		case kBalcony: balconyAction(action.spot, action.verb, action.item); break;
+		case kElevatorPanel: elevatorPanelAction(action.spot, action.item); break;
+		case kOtherElevatorPanel: otherElevatorPanelAction(action.spot); break;
 		default:
 			break;
 		}
@@ -551,6 +557,8 @@ void NextBigThingEngine::drawRoom() {
 	case kColdRoom: drawColdRoom(); break;
 	case kTrophyRoom: drawTrophyRoom(); break;
 	case kBalcony: drawBalcony(); break;
+	case kElevatorPanel: drawElevatorPanel(); break;
+	case kOtherElevatorPanel: drawOtherElevatorPanel(); break;
 	default:
 		drawActor(false);
 		break;
