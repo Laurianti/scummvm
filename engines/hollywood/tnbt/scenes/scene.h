@@ -29,7 +29,7 @@ namespace NextBigThing {
 
 enum SceneId {
 	kParkingLot = 101, kMansion, kHall, kVestibule, kCoatCheck, kHallway, kOffice, kBeverleysOffice, kReadingRoom = 110,
-	kStoreroom = 206
+	kParkingLotByDay = 201, kMansionByDay, kPier, kFlysShip, kStoreroom = 206, kBackyard = 208
 };
 
 enum Character {
@@ -75,6 +75,15 @@ enum Flag {
 	kSeenMug, kSeenBeverleysShelves, kSeenBed, kTriedBed, kSeenArmor, kSeenArmorAndBed, kTriedArmor, kSeenRadio, kTriedRadio,
 	kExaminedRecorder, kExaminedPass, kExaminedGlasses, kExaminedFlask, kExaminedCaviar, kExaminedNotebook, kTriedTickets,
 	kUsedRecorder, kUsedGlasses, kUsedCaviar,
+	// Chapter 2. The number is the one of the room.
+	kChapter2Phase, kExaminedBaseballCard200, kExaminedBat200, kExaminedCamera200, kExaminedClaw200,
+	kExaminedLeaf200, kExaminedNoPressPass200, kExaminedRope200, kExaminedSprayCans200, kTookSaltAndLemon200,
+	kUsedNoPressPass200, kTookBat201, kTookSoulExtractor201, kUsedBatWithFalconSpirit201, kUsedBatWithFalconSpirit201_2,
+	kUsedCameraWithFalconSpirit201, kTookClaw202, kTookSaltOrLemon202, kUsedBeltWithTobby202, kTookRope203,
+	kUsedClawWithBlackboard203, kUsedSaltAndLemonWithPoetOfPain203, kUsedSoulExtractorWithPoetOfPain203, kVisitedRoom203,
+	kAsked204_92_23, kAsked204_92_5, kAsked204_92_9, kFlyTests204, kTalkedToProfessorFly204, kTookCamera204,
+	kUsedLeafWithScale204, kVisitedRoom204, kTookBelt206, kUsedSprayCansWithTeletransporterBooth206, kVisitedRoom206,
+	kUsedLeaf208, kUsedSprays208, kVisitedRoom208,
 	kFlagCount
 };
 

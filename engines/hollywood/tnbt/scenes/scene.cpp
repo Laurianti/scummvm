@@ -79,6 +79,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	_zone = 0;
 	for (Actor &actor : _actors)
 		actor = Actor();
+	Common::fill(_sceneValues, _sceneValues + kSceneValueCount, 0);
 	_actorTime = 0;
 	_animation = _companion = -1;
 	_inConversation = _fading = false;
@@ -87,33 +88,15 @@ bool NextBigThingEngine::openRoom(uint id) {
 	_inventory = false;
 	updateSounds();
 	switch (id) {
-	case kParkingLot:
-		enterParkingLot();
-		break;
-	case kMansion:
-		enterMansion();
-		break;
-	case kHall:
-		enterHall();
-		break;
-	case kVestibule:
-		enterVestibule();
-		break;
-	case kCoatCheck:
-		enterCoatCheck();
-		break;
-	case kHallway:
-		enterHallway();
-		break;
-	case kOffice:
-		enterOffice();
-		break;
-	case kBeverleysOffice:
-		enterBeverleysOffice();
-		break;
-	case kReadingRoom:
-		enterReadingRoom();
-		break;
+	case kParkingLot: enterParkingLot(); break;
+	case kMansion: enterMansion(); break;
+	case kHall: enterHall(); break;
+	case kVestibule: enterVestibule(); break;
+	case kCoatCheck: enterCoatCheck(); break;
+	case kHallway: enterHallway(); break;
+	case kOffice: enterOffice(); break;
+	case kBeverleysOffice: enterBeverleysOffice(); break;
+	case kReadingRoom: enterReadingRoom(); break;
 	default:
 		break;
 	}
@@ -121,6 +104,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 }
 
 void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {
+	_way = way;
 	if (openRoom(id) && !playEntrance(way, atOnce))
 		comeIn(way, atOnce);
 }
@@ -146,20 +130,13 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kMansion:
 		_state.flags[kVisitedMansion] = 1;
 		return false;
-	case kHall:
-		return playHallEntrance();
-	case kVestibule:
-		return playVestibuleEntrance(way, atOnce);
-	case kCoatCheck:
-		return playCoatCheckEntrance();
-	case kHallway:
-		return playHallwayEntrance(way, atOnce);
-	case kOffice:
-		return playOfficeEntrance();
-	case kBeverleysOffice:
-		return playBeverleysOfficeEntrance(way, atOnce);
-	case kReadingRoom:
-		return playReadingRoomEntrance(way, atOnce);
+	case kHall: return playHallEntrance();
+	case kVestibule: return playVestibuleEntrance(way, atOnce);
+	case kCoatCheck: return playCoatCheckEntrance();
+	case kHallway: return playHallwayEntrance(way, atOnce);
+	case kOffice: return playOfficeEntrance();
+	case kBeverleysOffice: return playBeverleysOfficeEntrance(way, atOnce);
+	case kReadingRoom: return playReadingRoomEntrance(way, atOnce);
 	default:
 		return false;
 	}
@@ -202,6 +179,10 @@ void NextBigThingEngine::walkInView(Common::Point target, byte facing, bool stop
 		tick();
 	}
 	updatePlace();
+}
+
+void NextBigThingEngine::walkToSpot(byte spot) {
+	walkInView(_room.hotspots[spot].walkPoint, _room.hotspots[spot].facing);
 }
 
 void NextBigThingEngine::walkTo(int x, int y, byte facing) {
@@ -286,7 +267,7 @@ NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
 	return chapter() == 1 ? chapter1Item(item) : chapter2Item(item);
 }
 
-void NextBigThingEngine::showItem(byte item, uint row, uint variant, int next, uint room) {
+void NextBigThingEngine::showItem(byte item, uint row, uint variant, int second, int third, uint room) {
 	// The line starts with the movie, that stays on the last picture until the player has said everything.
 	const ItemInfo &info = itemInfo(item);
 	const uint32 id = TextStore::textId(room ? room : chapter() * 100, row, variant);
@@ -296,8 +277,10 @@ void NextBigThingEngine::showItem(byte item, uint row, uint variant, int next, u
 	finishSpeech();
 	while (_texts.id(++line) / 10 == id / 10 && startLine(line))
 		finishSpeech();
-	if (next >= 0)
-		inventoryLine(row, next);
+	if (second >= 0)
+		inventoryLine(row, second);
+	if (third >= 0)
+		inventoryLine(row, third);
 	_closeup.free();
 }
 
@@ -309,11 +292,15 @@ uint NextBigThingEngine::nextLine(Flag flag, uint count) {
 void NextBigThingEngine::examine(byte item) {
 	if (chapter() == 1)
 		examineChapter1(item);
+	else if (chapter() == 2)
+		examineChapter2(item);
 }
 
 void NextBigThingEngine::combine(byte item) {
 	if (chapter() == 1)
 		combineChapter1(item);
+	else if (chapter() == 2)
+		combineChapter2(item);
 }
 
 void NextBigThingEngine::startAction(byte spot, Verb verb) {
@@ -359,6 +346,7 @@ void NextBigThingEngine::runAction() {
 	const Action action = _action;
 	_action = Action();
 	_busy = true;
+	_atOnce = action.atOnce;
 	_spot = 0;
 	const RoomInfo::Hotspot &hotspot = _room.hotspots[action.spot];
 	if (action.item && !hotspot.itemApproaches.contains(action.item)) {
@@ -367,33 +355,15 @@ void NextBigThingEngine::runAction() {
 		enter(hotspot.exit / 10, hotspot.exit % 10, action.atOnce);
 	} else {
 		switch (_state.room) {
-		case kParkingLot:
-			parkingLotAction(action.spot, action.verb, action.item);
-			break;
-		case kMansion:
-			mansionAction(action.spot, action.verb, action.item);
-			break;
-		case kHall:
-			hallAction(action.spot, action.verb, action.item);
-			break;
-		case kVestibule:
-			vestibuleAction(action.spot, action.verb, action.item);
-			break;
-		case kCoatCheck:
-			coatCheckAction(action.spot, action.verb, action.item);
-			break;
-		case kHallway:
-			hallwayAction(action.spot, action.verb, action.item);
-			break;
-		case kOffice:
-			officeAction(action.spot, action.verb, action.item);
-			break;
-		case kBeverleysOffice:
-			beverleysOfficeAction(action.spot, action.verb, action.item);
-			break;
-		case kReadingRoom:
-			readingRoomAction(action.spot, action.verb);
-			break;
+		case kParkingLot: parkingLotAction(action.spot, action.verb, action.item); break;
+		case kMansion: mansionAction(action.spot, action.verb, action.item); break;
+		case kHall: hallAction(action.spot, action.verb, action.item); break;
+		case kVestibule: vestibuleAction(action.spot, action.verb, action.item); break;
+		case kCoatCheck: coatCheckAction(action.spot, action.verb, action.item); break;
+		case kHallway: hallwayAction(action.spot, action.verb, action.item); break;
+		case kOffice: officeAction(action.spot, action.verb, action.item); break;
+		case kBeverleysOffice: beverleysOfficeAction(action.spot, action.verb, action.item); break;
+		case kReadingRoom: readingRoomAction(action.spot, action.verb); break;
 		default:
 			break;
 		}
@@ -418,12 +388,9 @@ bool NextBigThingEngine::jump() {
 
 bool NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	switch (_state.room) {
-	case kParkingLot:
-		return zone == 6;
-	case kVestibule:
-		return position.y < 850;
-	case kHallway:
-		return position.y < 826;
+	case kParkingLot: return zone == 6;
+	case kVestibule: return position.y < 850;
+	case kHallway: return position.y < 826;
 	default:
 		return false;
 	}
@@ -432,33 +399,15 @@ bool NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 void NextBigThingEngine::drawRoom() {
 	_screen.simpleBlitFrom(_background, Common::Rect(_camera.x, _camera.y, _camera.x + kWidth, _camera.y + kHeight), Common::Point());
 	switch (_state.room) {
-	case kParkingLot:
-		drawParkingLot();
-		break;
-	case kMansion:
-		drawMansion();
-		break;
-	case kHall:
-		drawHall();
-		break;
-	case kVestibule:
-		drawVestibule();
-		break;
-	case kCoatCheck:
-		drawCoatCheck();
-		break;
-	case kHallway:
-		drawHallway();
-		break;
-	case kOffice:
-		drawOffice();
-		break;
-	case kBeverleysOffice:
-		drawBeverleysOffice();
-		break;
-	case kReadingRoom:
-		drawReadingRoom();
-		break;
+	case kParkingLot: drawParkingLot(); break;
+	case kMansion: drawMansion(); break;
+	case kHall: drawHall(); break;
+	case kVestibule: drawVestibule(); break;
+	case kCoatCheck: drawCoatCheck(); break;
+	case kHallway: drawHallway(); break;
+	case kOffice: drawOffice(); break;
+	case kBeverleysOffice: drawBeverleysOffice(); break;
+	case kReadingRoom: drawReadingRoom(); break;
 	default:
 		drawActor(false);
 		break;
@@ -467,24 +416,12 @@ void NextBigThingEngine::drawRoom() {
 
 void NextBigThingEngine::advanceActors() {
 	switch (_state.room) {
-	case kParkingLot:
-		advanceDan();
-		break;
-	case kMansion:
-		advanceRobot();
-		break;
-	case kHall:
-		advanceHall();
-		break;
-	case kVestibule:
-		advanceVestibule();
-		break;
-	case kCoatCheck:
-		advanceEdgar();
-		break;
-	case kHallway:
-		advanceJimmy();
-		break;
+	case kParkingLot: advanceDan(); break;
+	case kMansion: advanceRobot(); break;
+	case kHall: advanceHall(); break;
+	case kVestibule: advanceVestibule(); break;
+	case kCoatCheck: advanceEdgar(); break;
+	case kHallway: advanceJimmy(); break;
 	default:
 		break;
 	}
@@ -500,18 +437,12 @@ void NextBigThingEngine::waitForActor(uint actor, byte state) {
 
 bool NextBigThingEngine::areActorsStill() const {
 	switch (_state.room) {
-	case kParkingLot:
-		return isDanStill();
-	case kMansion:
-		return isRobotStill();
-	case kHall:
-		return isHostStill() && isGuestStill();
-	case kVestibule:
-		return isGuardStill();
-	case kCoatCheck:
-		return !_edgarWanted || _actors[kEdgar].state() == _edgarWanted;
-	case kHallway:
-		return isJimmyStill();
+	case kParkingLot: return isDanStill();
+	case kMansion: return isRobotStill();
+	case kHall: return isHostStill() && isGuestStill();
+	case kVestibule: return isGuardStill();
+	case kCoatCheck: return !_edgarWanted || _actors[kEdgar].state() == _edgarWanted;
+	case kHallway: return isJimmyStill();
 	default:
 		return true;
 	}
@@ -526,18 +457,10 @@ void NextBigThingEngine::waitForActors() {
 
 void NextBigThingEngine::runDialogueEvent(byte event) {
 	switch (_state.room) {
-	case kParkingLot:
-		_actors[kDanActor].set(event == 1 ? kDanTurns : kDanDrinks);
-		break;
-	case kMansion:
-		_robotWanted = event == 1 ? kRobotListens : kRobotStands;
-		break;
-	case kHall:
-		_actors[kFitz].set(event == 1 ? kHostLeansForward : kHostDrawsBack);
-		break;
-	case kVestibule:
-		_guardWanted[_guard] = event == 1 ? kGuardListens : kGuardThreatens;
-		break;
+	case kParkingLot: _actors[kDanActor].set(event == 1 ? kDanTurns : kDanDrinks); break;
+	case kMansion: _robotWanted = event == 1 ? kRobotListens : kRobotStands; break;
+	case kHall: _actors[kFitz].set(event == 1 ? kHostLeansForward : kHostDrawsBack); break;
+	case kVestibule: _guardWanted[_guard] = event == 1 ? kGuardListens : kGuardThreatens; break;
 	default:
 		break;
 	}

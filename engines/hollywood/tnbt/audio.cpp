@@ -134,6 +134,11 @@ void FadingSound::set(float level, float side) {
 	update();
 }
 
+void FadingSound::setSide(float side) {
+	_side = side;
+	update();
+}
+
 void FadingSound::fade(float from, float to, uint duration) {
 	_level = from;
 	_target = to;

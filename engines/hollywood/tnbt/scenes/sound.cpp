@@ -95,6 +95,8 @@ void NextBigThingEngine::playTheme(uint sample, float volume, uint fadeIn, uint3
 void NextBigThingEngine::updateSounds() {
 	if (chapter() == 1)
 		updateChapter1Sounds();
+	else if (chapter() == 2)
+		updateChapter2Sounds();
 }
 
 void NextBigThingEngine::stopSounds() {
@@ -118,8 +120,15 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 	for (Effect &effect : _effects)
 		effect.advance(elapsed);
 	// A movie has its own music.
-	if (_room.id && !_movie && chapter() == 1)
-		advanceChapter1Sounds(elapsed);
+	const uint kStep = 250;
+	for (_soundTime += elapsed; _soundTime >= kStep; _soundTime -= kStep) {
+		if (!_room.id || _movie)
+			continue;
+		if (chapter() == 1)
+			advanceChapter1Sounds(kStep);
+		else if (chapter() == 2)
+			advanceChapter2Sounds(kStep);
+	}
 }
 
 void NextBigThingEngine::playStep(float side, int surface, bool stop) {

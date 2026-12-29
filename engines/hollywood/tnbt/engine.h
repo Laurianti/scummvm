@@ -69,8 +69,9 @@ private:
 	enum { kHotspotNames = 99, kButtonNames = 94 };
 	// Each chapter has a page for its goals. What is around them has a number like theirs.
 	enum { kGoalCount = 35, kPageWidth = 1586, kPreviousPage = 11, kNextPage, kPageEdge };
+	enum { kSceneValueCount = 16 };
 	// The noises and the music go on from a room to another one, on channels of their own.
-	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8, kOwnEffectCount = 4 };
+	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8, kOwnEffectCount = 10 };
 	enum { kNightNoise, kPartyNoise };
 	// A piece that starts from any point.
 	static const uint32 kAnywhere = 0xffffffff;
@@ -81,7 +82,7 @@ private:
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
-	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
+	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount = 8 };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
 	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
@@ -179,6 +180,8 @@ private:
 	void walkTo(int x, int y, byte facing = 0xff);
 	void startWalk(Common::Point target, byte facing, bool stop = true);
 	void walkInView(Common::Point target, byte facing, bool stop = true);
+	void walkToSpot(byte spot);
+	void turnPlayer(byte facing) { walkInView(_state.position, facing); }
 	bool jump();
 	void animate(uint chunk, uint first = 0, int last = -1, int companion = -1);
 	void hold(uint chunk, uint frame, int companion = -1, bool talks = false);
@@ -199,7 +202,7 @@ private:
 	void take(byte item, uint row, uint variant, uint room = 0);
 	void refuse();
 	// The lines are the ones of the inventory, or of a room.
-	void showItem(byte item, uint row, uint variant, int next = -1, uint room = 0);
+	void showItem(byte item, uint row, uint variant, int second = -1, int third = -1, uint room = 0);
 	uint nextLine(Flag flag, uint count);
 	ItemInfo itemInfo(byte item) const;
 	void examine(byte item);
@@ -255,7 +258,7 @@ private:
 	void advanceHelp(uint elapsed);
 	void setHelpGesture(uint gesture);
 	uint countHint(byte step);
-	uint hint(byte step, uint line, uint picture, uint other = 0);
+	uint hint(byte step, uint line, uint picture = 0, uint other = 0);
 	void showHintPicture(uint picture);
 	void sayHint(uint line);
 	void showHelp();
@@ -320,6 +323,16 @@ private:
 	void combineChapter1(byte item);
 	void endChapter1();
 	void startChapter2();
+	void chapter2Goals(byte *goals) const;
+	void chapter2Hint();
+	void updateChapter2Sounds();
+	void advanceChapter2Sounds(uint elapsed);
+	void chapter2MovieCue(const Common::String &name, uint frame);
+	void playPoetTheme(uint32 start);
+	void leaveTheme();
+	void examineChapter2(byte item);
+	void combineChapter2(byte item);
+	void useNoPressPass();
 	void addToKit(Flag part);
 	bool isKitComplete() const;
 	ItemInfo chapter1Item(byte item) const;
@@ -487,7 +500,9 @@ private:
 	Verb _verb = kLook;
 	int _cursor = -1, _animation = -1, _companion = -1;
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
-	uint _chapter = 0, _partyPiece = 0, _interfaceTime = 0, _goalPage = 0, _arrowFrame = 0;
+	uint _chapter = 0, _partyPiece = 0, _interfaceTime = 0, _soundTime = 0, _goalPage = 0, _arrowFrame = 0;
+	// The way that the player has taken to the room.
+	uint _way = 0;
 	ToolbarState _toolbarState = kToolbarHidden;
 	byte _toolbarFrames[kButtonCount] = {}, _toolbarAlpha = 0;
 	byte _speaker = 0, _lastStep = 0;
@@ -504,8 +519,12 @@ private:
 	uint _growlNumber = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
 	byte _event = 0;
+	// What a scene has to remember until the player leaves. Each scene gives its own names to them.
+	int _sceneValues[kSceneValueCount] = {};
 	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false, _choosing = false, _turning = false;
 	bool _toolbarCalled = false, _toolbarEntered = false;
+	// The player has left with a double click.
+	bool _atOnce = false;
 	// The music of the place does not start now.
 	bool _quiet = false;
 	bool _playerHidden = false, _fading = false, _animationTalks = false, _speaking = false, _inConversation = false;

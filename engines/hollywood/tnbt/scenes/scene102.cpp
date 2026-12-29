@@ -272,7 +272,7 @@ void NextBigThingEngine::feedTobby() {
 	playStep(0.33f);
 	animate(kTobbyChunk, 91, 95, kTobbyFrontChunk);
 	hold(kTobbyChunk, 95, kTobbyFrontChunk);
-	showItem(kNotebook, 10, 1, -1, _room.id);
+	showItem(kNotebook, 10, 1, -1, -1, _room.id);
 
 	resumeMusic(kNightMusic, kMusicVolume, 0.5f, 4000);
 	playStep(0.33f);

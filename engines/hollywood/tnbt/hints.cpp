@@ -127,7 +127,7 @@ void NextBigThingEngine::sayHint(uint line) {
 uint NextBigThingEngine::hint(byte step, uint line, uint picture, uint other) {
 	// From the second time on there is a picture. Two pictures take turns.
 	const uint count = countHint(step);
-	if (count > 1)
+	if (count > 1 && picture)
 		showHintPicture(count % 2 && other ? other : picture);
 	sayHint(line);
 	return count;
@@ -140,6 +140,8 @@ void NextBigThingEngine::showHelp() {
 		flags[kLastHint] = 0;
 	if (chapter() == 1)
 		chapter1Hint();
+	else if (chapter() == 2)
+		chapter2Hint();
 	flags[kHintChapter] = chapter();
 	_helpMovie.reset();
 	_hintPicture.free();

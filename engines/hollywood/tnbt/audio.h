@@ -42,6 +42,7 @@ public:
 	explicit FadingSound(float loudness = kQuiet) : _loudness(loudness) {}
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right.
 	void set(float level, float side);
+	void setSide(float side);
 	void fade(float from, float to, uint duration);
 	void fadeTo(float level, uint duration) { fade(_level, level, duration); }
 	// It ends when nobody can hear it.
