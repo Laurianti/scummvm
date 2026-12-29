@@ -66,7 +66,8 @@ Common::Error NextBigThingEngine::run() {
 	if (!loadInterface())
 		return Common::Error(Common::kReadingFailed, "Cannot load the interface");
 	syncSoundSettings();
-	_mouse = _eventMan->getMousePos();
+	// Until the mouse moves nobody knows where it is.
+	_mouse = Common::Point(kWidth / 2, kHeight / 2);
 	_time = _system->getMillis();
 	if (ConfMan.hasKey("save_slot"))
 		_error = loadGameState(ConfMan.getInt("save_slot"));
@@ -127,7 +128,7 @@ void NextBigThingEngine::present() {
 
 void NextBigThingEngine::advanceScene(uint elapsed) {
 	updateMusic(elapsed);
-	advanceInterface();
+	advanceInterface(elapsed);
 	if (_helpMovie)
 		advanceHelp(elapsed);
 	if (_inventory || _closeup.w)

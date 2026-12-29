@@ -64,6 +64,7 @@ private:
 	enum { kGoalCount = 5, kPageEdge = 13 };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
+	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
@@ -145,7 +146,10 @@ private:
 	bool loadInterface();
 	bool loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) const;
 	byte buttonAt(Common::Point position) const;
-	void advanceInterface();
+	void advanceInterface(uint elapsed);
+	void hideToolbar();
+	void advanceToolbar();
+	void drawToolbar();
 	byte inventoryAt(Common::Point position) const;
 	void toggleInventory();
 	void drawInventory();
@@ -176,6 +180,7 @@ private:
 	void updatePointer();
 	void showHotspots();
 	void click(bool right);
+	void pressButton(byte button);
 	int choose();
 	void draw();
 	void drawHotspotName();
@@ -227,7 +232,7 @@ private:
 	GameAudio _audio;
 	SoundChannel _music, _ambience, _effect, _footstep, _interface;
 	ChunkArchive _archive, _sprites;
-	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture;
+	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture, _toolbarLayer;
 	Common::SharedPtr<Video::BinkDecoder> _helpMovie;
 	Font _font, _lineFont;
 	Dialogue _dialogue;
@@ -255,7 +260,8 @@ private:
 	int _cursor = -1, _animation = -1, _companion = -1;
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
 	uint _chapter = 0, _musicDelay = 0, _interfaceTime = 0;
-	byte _toolbarFrames[kButtonCount] = {};
+	ToolbarState _toolbarState = kToolbarHidden;
+	byte _toolbarFrames[kButtonCount] = {}, _toolbarAlpha = 0;
 	byte _speaker = 0, _lastStep = 0;
 	NarratorState _narrator = kNarratorWaits;
 	uint _helpGesture = 0, _helpFrame = 0, _helpTime = 0;
@@ -263,7 +269,8 @@ private:
 	uint _npcFrame = 0, _actorTime = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0;
 	byte _event = 0;
-	bool _busy = false, _inventory = false, _summary = false, _toolbarOpen = false, _refusing = false, _pointing = false;
+	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false;
+	bool _toolbarEntered = false;
 	bool _playerHidden = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };
 

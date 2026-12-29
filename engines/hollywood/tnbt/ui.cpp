@@ -40,6 +40,10 @@ static const uint kBagChunk = 17, kToolbarChunk = 42;
 static const int kBagColumns = 7, kBagSlots = 21, kSlotSize = 192, kSlotPitch = 196;
 static const int kBagX = 276, kBagY = 248;
 
+static Common::Rect toolbarArea() {
+	return Common::Rect(600, 0, 1320, 160);
+}
+
 bool NextBigThingEngine::loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) const {
 	Common::Array<byte> data;
 	if (!archive.readVariableChunk(chunk, data))
@@ -65,6 +69,7 @@ bool NextBigThingEngine::loadInterface() {
 		if (!_toolbar[i].load(archive, kToolbarChunk + i, RoomGraphic::kWideAnimation))
 			return false;
 	}
+	_toolbarLayer.create(toolbarArea().width(), toolbarArea().height(), _screen.format);
 	return _texts.load() && _audio.load();
 }
 
@@ -77,7 +82,7 @@ Common::U32String NextBigThingEngine::hotspotName(byte spot) const {
 }
 
 byte NextBigThingEngine::hotspotAt(Common::Point position) const {
-	if (_toolbarOpen)
+	if (_toolbarState == kToolbarOpen && toolbarArea().contains(position))
 		return buttonAt(position);
 	const byte spot = _map.at(RoomMap::kHotspot, position + _camera);
 	return spot < RoomInfo::kHotspotCount ? spot : 0;
@@ -95,24 +100,92 @@ byte NextBigThingEngine::buttonAt(Common::Point position) const {
 	return 0;
 }
 
-void NextBigThingEngine::advanceInterface() {
-	// The bar comes when the mouse goes to the top of the screen. The button under the mouse shines.
-	const uint kStep = 40, kOpenFrame = 5, kBrightFrame = 12;
-	_toolbarOpen = !_busy && !_inventory && !_summary && Common::Rect(600, 0, 1320, _toolbarOpen ? 160 : 24).contains(_mouse);
-	if (_time - _interfaceTime < kStep)
-		return;
-	_interfaceTime = _time;
-	for (uint i = 0; i < kButtonCount; ++i) {
-		const byte target = !_toolbarOpen ? 0 : _spot == kHelpButton + i ? kBrightFrame : kOpenFrame;
-		if (_toolbarFrames[i] != target)
-			_toolbarFrames[i] += _toolbarFrames[i] < target ? 1 : -1;
+void NextBigThingEngine::hideToolbar() {
+	_toolbarState = kToolbarHidden;
+	_toolbarAlpha = 0;
+	Common::fill(_toolbarFrames, _toolbarFrames + kButtonCount, 0);
+}
+
+void NextBigThingEngine::advanceToolbar() {
+	const uint kOpenFrame = 5, kBrightFrame = 12, kNextFrame = 2, kMiddle = kButtonCount / 2, kFade = 25;
+	const int kTop = 8;
+	const bool allowed = !_busy && !_inventory && !_summary, inside = allowed && toolbarArea().contains(_mouse);
+	switch (_toolbarState) {
+	case kToolbarHidden:
+		// The bar comes when the mouse goes to the top of the screen.
+		if (allowed && _mouse.y < kTop) {
+			_toolbarState = kToolbarOpens;
+			_toolbarAlpha = 255;
+			_toolbarEntered = false;
+		}
+		break;
+	case kToolbarOpens: {
+		// The buttons start one after the other, from the middle.
+		byte frames[kButtonCount];
+		Common::copy(_toolbarFrames, _toolbarFrames + kButtonCount, frames);
+		for (uint i = 0; i < kButtonCount; ++i) {
+			const uint previous = i < kMiddle ? i + 1 : i - 1;
+			if (frames[i] < kOpenFrame && (i == kMiddle || frames[previous] >= kNextFrame))
+				++_toolbarFrames[i];
+		}
+		if (_toolbarFrames[0] == kOpenFrame)
+			_toolbarState = kToolbarOpen;
+		break;
 	}
-	// So does the border of a goal.
-	for (Goal &goal : _goals) {
-		if (goal.number == _spot)
-			goal.frame = MIN<uint>(goal.frame + 1, goal.border.frameCount() - 1);
-		else if (goal.frame)
-			--goal.frame;
+	case kToolbarOpen:
+		// The one under the mouse shines.
+		for (uint i = 0; i < kButtonCount; ++i)
+			_toolbarFrames[i] = inside && _spot == kHelpButton + i ? MIN<uint>(_toolbarFrames[i] + 1, kBrightFrame) : kOpenFrame;
+		_toolbarEntered |= inside;
+		if (!inside && (!allowed || _toolbarEntered || _mouse.y > toolbarArea().bottom))
+			_toolbarState = kToolbarLeaves;
+		break;
+	case kToolbarLeaves:
+		if (inside)
+			_toolbarState = kToolbarReturns;
+		else if (_toolbarAlpha > kFade)
+			_toolbarAlpha -= kFade;
+		else
+			hideToolbar();
+		break;
+	case kToolbarReturns:
+		if (!inside) {
+			_toolbarState = kToolbarLeaves;
+		} else if (_toolbarAlpha + kFade < 255) {
+			_toolbarAlpha += kFade;
+		} else {
+			_toolbarAlpha = 255;
+			_toolbarState = kToolbarOpen;
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+void NextBigThingEngine::drawToolbar() {
+	if (!_toolbarAlpha)
+		return;
+	const Common::Rect area = toolbarArea();
+	_toolbarLayer.clear();
+	for (uint i = 0; i < kButtonCount; ++i) {
+		if (_toolbarFrames[i])
+			_toolbar[i].draw(_toolbarLayer, Common::Point(-area.left, -area.top), _toolbarFrames[i]);
+	}
+	_screen.transBlitFrom(_toolbarLayer, Common::Point(area.left, area.top), 0, false, _toolbarAlpha);
+}
+
+void NextBigThingEngine::advanceInterface(uint elapsed) {
+	const uint kStep = 40;
+	for (_interfaceTime += elapsed; _interfaceTime >= kStep; _interfaceTime -= kStep) {
+		advanceToolbar();
+		// The border of the goal under the mouse shines too.
+		for (Goal &goal : _goals) {
+			if (goal.number == _spot)
+				goal.frame = MIN<uint>(goal.frame + 1, goal.border.frameCount() - 1);
+			else if (goal.frame)
+				--goal.frame;
+		}
 	}
 }
 
@@ -268,24 +341,12 @@ void NextBigThingEngine::click(bool right) {
 		return;
 	}
 	const byte spot = _spot;
-	if (spot >= kHelpButton)
-		Common::fill(_toolbarFrames, _toolbarFrames + kButtonCount, 0);
-	if (spot == kInventoryButton) {
-		toggleInventory();
-		return;
-	}
-	if (spot == kMenuButton) {
-		openMainMenuDialog();
+	if (spot >= kHelpButton) {
+		pressButton(spot);
 		return;
 	}
 	_busy = true;
-	if (spot == kHelpButton) {
-		showHelp();
-	} else if (spot == kHotspotsButton) {
-		showHotspots();
-	} else if (spot == kSummaryButton) {
-		showSummary();
-	} else if (_inventory) {
+	if (_inventory) {
 		if (_held)
 			combine(spot);
 		else if (_verb == kLook)
@@ -303,6 +364,28 @@ void NextBigThingEngine::click(bool right) {
 			walkInView(target, 0xff);
 		}
 	}
+	_busy = false;
+}
+
+void NextBigThingEngine::pressButton(byte button) {
+	hideToolbar();
+	switch (button) {
+	case kInventoryButton:
+		toggleInventory();
+		return;
+	case kMenuButton:
+		openMainMenuDialog();
+		return;
+	default:
+		break;
+	}
+	_busy = true;
+	if (button == kHelpButton)
+		showHelp();
+	else if (button == kHotspotsButton)
+		showHotspots();
+	else
+		showSummary();
 	_busy = false;
 }
 
@@ -362,10 +445,7 @@ void NextBigThingEngine::draw() {
 		drawRoom();
 	for (const Goal &goal : _goals)
 		goal.border.draw(_screen, goal.position, goal.frame);
-	for (uint i = 0; i < kButtonCount && !_inventory; ++i) {
-		if (_toolbarFrames[i])
-			_toolbar[i].draw(_screen, Common::Point(), _toolbarFrames[i]);
-	}
+	drawToolbar();
 	if (!_choices.empty())
 		_choices.draw(_screen, _lineFont, _mouse, speakerColor(playerSpeaker()), _screen.format.RGBToColor(0, 160, 255));
 	else if (_speaking && !_subtitle.empty() && (ConfMan.getBool("subtitles") || ConfMan.getBool("speech_mute")))
