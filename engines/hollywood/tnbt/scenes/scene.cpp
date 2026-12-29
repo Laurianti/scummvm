@@ -93,6 +93,9 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kMansion:
 		enterMansion();
 		break;
+	case kVestibule:
+		enterVestibule();
+		break;
 	default:
 		break;
 	}
@@ -101,7 +104,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 
 void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {
 	RoomInfo::Entrance entrance;
-	if (!openRoom(id) || !_room.findEntrance(way, entrance))
+	if (!openRoom(id) || playEntrance(way, atOnce) || !_room.findEntrance(way, entrance))
 		return;
 	if (atOnce) {
 		placePlayer(entrance.to, entrance.facing);
@@ -109,10 +112,22 @@ void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {
 		placePlayer(entrance.from, entrance.fromFacing, entrance.frame);
 		walkInView(entrance.to, entrance.facing);
 	}
-	if (id == kParkingLot && way == 2)
-		quarrelWithDan();
-	else if (id == kMansion && way == 1)
+}
+
+bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
+	switch (_state.room) {
+	case kParkingLot:
+		if (way == 2)
+			quarrelWithDan();
+		return way == 2;
+	case kMansion:
 		_state.flags[kVisitedMansion] = 1;
+		return false;
+	case kVestibule:
+		return playVestibuleEntrance(way, atOnce);
+	default:
+		return false;
+	}
 }
 
 void NextBigThingEngine::placePlayer(Common::Point position, byte facing, byte frame) {
@@ -319,6 +334,9 @@ void NextBigThingEngine::runAction() {
 		case kMansion:
 			mansionAction(action.spot, action.verb, action.item);
 			break;
+		case kVestibule:
+			vestibuleAction(action.spot, action.verb, action.item);
+			break;
 		default:
 			break;
 		}
@@ -341,8 +359,15 @@ bool NextBigThingEngine::jump() {
 	return true;
 }
 
-bool NextBigThingEngine::isBehind(byte zone) const {
-	return _state.room == kParkingLot && zone == 6;
+bool NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
+	switch (_state.room) {
+	case kParkingLot:
+		return zone == 6;
+	case kVestibule:
+		return position.y < 850;
+	default:
+		return false;
+	}
 }
 
 void NextBigThingEngine::drawRoom() {
@@ -353,6 +378,9 @@ void NextBigThingEngine::drawRoom() {
 		break;
 	case kMansion:
 		drawMansion();
+		break;
+	case kVestibule:
+		drawVestibule();
 		break;
 	default:
 		drawActor(false);
@@ -367,6 +395,9 @@ void NextBigThingEngine::advanceActors() {
 		break;
 	case kMansion:
 		advanceRobot();
+		break;
+	case kVestibule:
+		advanceVestibule();
 		break;
 	default:
 		break;
@@ -387,6 +418,8 @@ bool NextBigThingEngine::areActorsStill() const {
 		return isDanStill();
 	case kMansion:
 		return isRobotStill();
+	case kVestibule:
+		return isGuardStill();
 	default:
 		return true;
 	}
@@ -407,6 +440,9 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 	case kMansion:
 		_robotWanted = event == 1 ? kRobotListens : kRobotStands;
 		break;
+	case kVestibule:
+		_guardWanted[_guard] = event == 1 ? kGuardListens : kGuardThreatens;
+		break;
 	default:
 		break;
 	}
@@ -419,16 +455,16 @@ void NextBigThingEngine::drawActor(bool behind) {
 		// After a double click there are two of them, one that comes and one that goes.
 		const float leaving = _fading ? (float)_walk.stepsLeft() / kFadeSteps : 0;
 		const bool ghostInFront = _ghost.position.y > _state.position.y;
-		const bool ghost = leaving > 0 && isBehind(_ghost.zone) == behind;
+		const bool ghost = leaving > 0 && isBehind(_ghost.position, _ghost.zone) == behind;
 		if (ghost && !ghostInFront)
 			drawPlayer(_ghost, leaving);
-		if (leaving < 1 && isBehind(_zone) == behind)
+		if (leaving < 1 && isBehind(_state.position, _zone) == behind)
 			drawPlayer(playerFigure(), 1 - leaving);
 		if (ghost && ghostInFront)
 			drawPlayer(_ghost, leaving);
 		return;
 	}
-	if (isBehind(_zone) != behind)
+	if (isBehind(_state.position, _zone) != behind)
 		return;
 	// Something else moves together with the player: behind it, or in front.
 	const bool front = _state.room == kMansion;

@@ -93,7 +93,9 @@ public:
 	void playLine(uint position, uint32 id, bool robot);
 	byte mouth(uint32 elapsed) const;
 	uint32 lineDuration() const { return _lineDuration; }
-	void stopSpeech() { _speech.stop(); }
+	void stopSpeech();
+	// Somebody else says a line at the same time.
+	void playOtherLine(uint32 id, bool robot);
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right. Return the duration.
 	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
 		float side = 0.5f, Mode mode = kOnce, uint start = 0);
@@ -113,7 +115,7 @@ private:
 	Common::File _lipSync;
 	Common::Array<byte> _mouth;
 	Common::HashMap<uint32, Voice> _voices;
-	SoundChannel _speech;
+	SoundChannel _speech, _otherSpeech;
 	uint32 _lineDuration = 0;
 };
 

@@ -56,8 +56,8 @@ Common::U32String TextStore::read(uint position) const {
 	return decodeRunawayText(record, kTextSize, position & 0xff);
 }
 
-Common::U32String TextStore::get(uint room, uint group, uint index) const {
-	const int position = find(textId(room, group, index));
+Common::U32String TextStore::get(uint room, uint group, uint index, uint variant) const {
+	const int position = find(textId(room, group, index) + variant);
 	return position < 0 ? Common::U32String() : read(position);
 }
 

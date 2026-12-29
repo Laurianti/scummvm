@@ -95,6 +95,8 @@ struct RoomInfo {
 		Common::Point markerPoint;
 		// Where the hotspot is, to choose on which side of the cursor its name goes.
 		Common::Point namePoint;
+		// The number of its name, or 0 when it is its own, and another name for the same thing.
+		byte name = 0, nameVariant = 0;
 		// For each verb. The other actions on the hotspot are for the items.
 		byte approaches[5] = {};
 		Common::HashMap<byte, byte> itemApproaches;

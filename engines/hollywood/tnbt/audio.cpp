@@ -280,6 +280,19 @@ void GameAudio::playLine(uint position, uint32 id, bool robot) {
 			robot ? kRobotVoice : kOnce);
 }
 
+void GameAudio::playOtherLine(uint32 id, bool robot) {
+	if (_voices.contains(id)) {
+		const uint32 duration = play(voiceArchive(_voices[id].chapter), _voices[id].index, Audio::Mixer::kSpeechSoundType,
+			_otherSpeech, 1, 0.5f, robot ? kRobotVoice : kOnce);
+		_lineDuration = MAX(_lineDuration, duration);
+	}
+}
+
+void GameAudio::stopSpeech() {
+	_speech.stop();
+	_otherSpeech.stop();
+}
+
 byte GameAudio::mouth(uint32 elapsed) const {
 	const uint i = elapsed / 50;
 	return i < _mouth.size() && _mouth[i] <= 16 ? _mouth[i] : 0;

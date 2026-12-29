@@ -42,7 +42,7 @@ public:
 	uint32 id(uint position) const { return position < _ids.size() ? _ids[position] : 0; }
 	Common::U32String read(uint position) const;
 	byte speaker(uint position) const { return _records[position * kRecordSize + kTextSize]; }
-	Common::U32String get(uint room, uint group, uint index) const;
+	Common::U32String get(uint room, uint group, uint index, uint variant = 0) const;
 
 private:
 	enum { kTextSize = 401, kRecordSize = 403 };

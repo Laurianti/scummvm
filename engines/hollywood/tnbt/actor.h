@@ -42,13 +42,16 @@ public:
 	void setFrame(uint frame) { _frame = frame; }
 	uint frame() const { return _frame; }
 	bool isAtEnd() const { return !_states || (int)_frame == _states[_state].last; }
+	// It can stay as it is for some turns. Each question is a turn.
+	void pause(uint turns) { _pause = turns; }
+	bool isPaused() { return _pause && _pause--; }
 	// Show the next frame, or go on to the next state.
 	void advance();
 
 private:
 	const AnimationState *_states = nullptr;
 	byte _state = 0;
-	uint _frame = 0;
+	uint _frame = 0, _pause = 0;
 };
 
 } // End of namespace NextBigThing

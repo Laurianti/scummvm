@@ -79,7 +79,10 @@ Common::U32String NextBigThingEngine::hotspotName(byte spot) const {
 		return _texts.get(0, kButtonNames, spot - kHelpButton);
 	if (_summary)
 		return spot == kPageEdge ? Common::U32String() : _texts.get(0, kHotspotNames, spot);
-	return _texts.get(_inventory ? chapter() * 100 : _room.id, kHotspotNames, spot);
+	if (_inventory)
+		return _texts.get(chapter() * 100, kHotspotNames, spot);
+	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
+	return _texts.get(_room.id, kHotspotNames, hotspot.name ? hotspot.name : spot, hotspot.nameVariant);
 }
 
 byte NextBigThingEngine::hotspotAt(Common::Point position) const {

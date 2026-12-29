@@ -424,8 +424,9 @@ void NextBigThingEngine::addToKit(Flag part) {
 		showItem(kAlienKit, 17, 0);
 	else
 		showItem(kAlienKit, part == kAddedGlasses ? 15 : 16, 1);
-	if (isKitComplete() && _inventory) {
-		toggleInventory();
+	if (isKitComplete()) {
+		if (_inventory)
+			toggleInventory();
 		admireKit();
 	}
 }

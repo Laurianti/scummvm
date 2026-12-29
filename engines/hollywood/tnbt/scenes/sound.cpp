@@ -30,10 +30,13 @@ Effect &NextBigThingEngine::playEffect(uint sample, float side, float volume, Ga
 	uint channel = 0;
 	while (channel + 1 < kEffectCount && _effects[channel].isPlaying())
 		++channel;
-	Effect &effect = _effects[channel];
+	playEffect(_effects[channel], sample, side, volume, mode);
+	return _effects[channel];
+}
+
+void NextBigThingEngine::playEffect(Effect &effect, uint sample, float side, float volume, GameAudio::Mode mode) {
 	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, effect, volume, side, mode);
 	effect.set(volume, side);
-	return effect;
 }
 
 void NextBigThingEngine::playInterfaceSound(uint sample) {
@@ -87,6 +90,8 @@ void NextBigThingEngine::updateSounds() {
 
 void NextBigThingEngine::stopSounds() {
 	for (Effect &effect : _effects)
+		effect.stop();
+	for (Effect &effect : _ownEffects)
 		effect.stop();
 	for (FadingSound &noise : _noises)
 		noise.stop();
@@ -162,6 +167,15 @@ void NextBigThingEngine::speak(uint32 id) {
 	// The answers wait for whoever is moving.
 	if (_inConversation)
 		waitForActors();
+}
+
+void NextBigThingEngine::sayTogether(uint row, uint variant, uint otherRow, uint otherVariant) {
+	const int other = _texts.find(TextStore::textId(_room.id, otherRow, otherVariant));
+	_together = startLine(_texts.find(TextStore::textId(_room.id, row, variant)));
+	if (_together && other >= 0)
+		_audio.playOtherLine(_texts.id(other), TextStore::isRobot(_texts.speaker(other)));
+	finishSpeech();
+	_together = false;
 }
 
 void NextBigThingEngine::finishSpeech() {

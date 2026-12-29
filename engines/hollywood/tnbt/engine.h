@@ -70,7 +70,7 @@ private:
 	// What is around the page of the goals has a number like theirs.
 	enum { kGoalCount = 5, kPageEdge = 13 };
 	// The noises and the music go on from a room to another one, on channels of their own.
-	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8 };
+	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8, kOwnEffectCount = 4 };
 	enum { kNightNoise, kPartyNoise };
 	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord, kThemeMusic, kSceneMusic };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
@@ -79,10 +79,16 @@ private:
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
-	enum { kDanActor, kRobotActor = 0, kActorCount = 4 };
+	enum { kDanActor, kRobotActor = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
 	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
+	// The two robots that guard the stairs look around, and turn to the player when it talks to them.
+	enum GuardState {
+		kGuardRests, kGuardTurnsAside, kGuardLooksAside, kGuardTurnsBack, kGuardStartles, kGuardTurnsAhead, kGuardLooksAhead, kGuardReturns,
+		kGuardBounces, kGuardBoxes, kGuardTurns, kGuardListens, kGuardLeaves, kGuardRaisesFists, kGuardThreatens, kGuardLowersFists
+	};
+	enum FitzState { kFitzIsAway, kFitzWaits, kFitzSmokes, kFitzTakesPipe, kFitzListens, kFitzPutsPipeBack };
 
 	struct State {
 		uint room = kParkingLot;
@@ -146,6 +152,8 @@ private:
 	bool loadCovers();
 	bool openRoom(uint id);
 	void enter(uint id, uint way, bool atOnce = false);
+	// Some entrances are a part of the story. It is true when the player is already in its place.
+	bool playEntrance(uint way, bool &atOnce);
 	void placePlayer(Common::Point position, byte facing, byte frame = 0);
 	void updatePlace();
 	void walkTo(int x, int y, byte facing = 0xff);
@@ -154,7 +162,7 @@ private:
 	bool jump();
 	void animate(uint chunk, uint first = 0, int last = -1, int companion = -1);
 	void hold(uint chunk, uint frame, int companion = -1, bool talks = false);
-	bool isBehind(byte zone) const;
+	bool isBehind(Common::Point position, byte zone) const;
 	void drawRoom();
 	void drawActor(bool behind);
 	void advanceActors();
@@ -258,9 +266,12 @@ private:
 	bool playMovie(const Common::String &name, bool hold = false, uint first = 1, uint last = 0);
 	void movieCue(const Common::String &name, uint frame);
 	Effect &playEffect(uint sample, float side = 0.5f, float volume = 1, GameAudio::Mode mode = GameAudio::kOnce);
+	void playEffect(Effect &effect, uint sample, float side, float volume, GameAudio::Mode mode = GameAudio::kOnce);
 	// On the floor where the player is, or on another one.
 	void playStep(float side, int surface = -1, bool stop = false);
 	void say(uint row, uint variant);
+	// Somebody says the same words together with the player.
+	void sayTogether(uint row, uint variant, uint otherRow, uint otherVariant);
 	void inventoryLine(uint row, uint variant);
 	bool startLine(int line);
 	void speak(uint32 id);
@@ -306,6 +317,23 @@ private:
 	void talkToPhil();
 	void setUpPhilDialogue();
 	void philReply(uint menu, uint option);
+	void enterVestibule();
+	void updateVestibule();
+	bool playVestibuleEntrance(uint way, bool &atOnce);
+	void drawVestibule();
+	void advanceVestibule();
+	void advanceGuard(uint number);
+	void moveGuard(uint number, byte state);
+	bool isGuardStill() const;
+	void vestibuleAction(byte spot, Verb verb, byte item);
+	void pumpkinAction(Verb verb, byte item);
+	void guardAction(uint number, Verb verb, byte item);
+	void ballroomAction(Verb verb, byte item);
+	void callGuard(uint number, uint row, uint variant);
+	void leaveGuard();
+	void talkToGuard(uint number);
+	void setUpGuardDialogue();
+	void guardReply(uint menu, uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
@@ -313,6 +341,8 @@ private:
 	FadingSound _noises[kNoiseCount];
 	Music _musics[kMusicCount];
 	Effect _effects[kEffectCount];
+	// The characters stop their own noises.
+	Effect _ownEffects[kOwnEffectCount];
 	SoundChannel _footstep, _interface;
 	ChunkArchive _archive, _sprites;
 	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture, _toolbarLayer;
@@ -357,6 +387,8 @@ private:
 	uint _actorTime = 0;
 	// The state that the robot goes to, when it can.
 	byte _robotWanted = 0;
+	byte _guardWanted[2] = {}, _guard = 0;
+	bool _fitzCalled = false, _together = false;
 	Effect *_growl = nullptr;
 	uint _growlNumber = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
