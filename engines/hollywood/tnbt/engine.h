@@ -952,6 +952,21 @@ private:
 	void talkToSpencer();
 	void setUpSpencerDialogue();
 	void spencerReply(uint menu, uint option);
+	void enterBallroom();
+	void updateBallroom();
+	bool playBallroomEntrance(uint way, bool atOnce);
+	void finishDance();
+	void showDanceCard();
+	void drawBallroom();
+	void advanceBallroom();
+	void dreamBallroomAction(byte spot, Verb verb, byte item);
+	void iceBucketAction(Verb verb, byte item);
+	void armandoAction(Verb verb, byte item);
+	void orchestraAction(Verb verb, byte item);
+	void talkToArmando();
+	void setUpArmandoDialogue();
+	void armandoReply(uint option);
+	void talkToOrchestra();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
