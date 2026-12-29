@@ -230,7 +230,8 @@ private:
 	void fadeLight(float light, float step);
 	void waitForLight();
 	void dimScreen();
-	void drawAnimation(uint chunk, uint frame, byte alpha = 255);
+	// Something can be nearer or farther than the room, and move by itself.
+	void drawAnimation(uint chunk, uint frame, byte alpha = 255, int shift = 0);
 	Figure playerFigure() const;
 	void drawPlayer(const Figure &figure, float opacity);
 	void drawPlayerPart(const Figure &figure, float opacity, RoomGraphic::Part part, const Common::Rect &bounds);
@@ -517,6 +518,27 @@ private:
 	void setUpCarDialogue();
 	void sitInCar();
 	void wreckCar();
+	void enterPier();
+	void updatePier();
+	bool playPierEntrance(uint way);
+	void showPoet(bool there);
+	void drawPier();
+	bool isPoetStill() const;
+	void advancePoet();
+	void advancePier();
+	void pierAction(byte spot, Verb verb, byte item);
+	void shipAction(Verb verb, byte item);
+	void ropeAction(Verb verb, byte item);
+	void poetAction(Verb verb, byte item);
+	void blackboardAction(Verb verb, byte item);
+	void setUpPoetDialogue();
+	void callPoet();
+	void leavePoet();
+	void recitePoem(uint row, uint variant, bool thinks);
+	void listenToPoem(uint row, uint variant);
+	void askPoet();
+	void poetReply(uint menu, uint option);
+	void talkToPoet();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

@@ -67,6 +67,16 @@ public:
 		}
 	}
 
+	// Or among some other ones.
+	template<uint kCount, class Random>
+	void showOptions(uint menu, uint count, const byte (&among)[kCount], Random &random) {
+		while (count) {
+			Option &option = _menus[menu][among[random.getRandomNumber(kCount - 1)]];
+			count -= !option.visible;
+			option.visible = true;
+		}
+	}
+
 	uint menu() const { return _menu; }
 	const Option &option(uint number) const { return _menus[_menu][number]; }
 	Common::Array<byte> visibleOptions() const;

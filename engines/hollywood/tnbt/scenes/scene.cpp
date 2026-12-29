@@ -106,6 +106,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kBackyard: enterBackyard(); break;
 	case kMansionByDay: enterMansionByDay(); break;
 	case kParkingLotByDay: enterParkingLotByDay(); break;
+	case kPier: enterPier(); break;
 	default:
 		break;
 	}
@@ -148,6 +149,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kReadingRoom: return playReadingRoomEntrance(way, atOnce);
 	case kStoreroom: return playStoreroomEntrance(way, atOnce);
 	case kBackyard: return playBackyardEntrance(way, atOnce);
+	case kPier: return playPierEntrance(way);
 	default:
 		return false;
 	}
@@ -381,6 +383,7 @@ void NextBigThingEngine::runAction() {
 		case kBackyard: backyardAction(action.spot, action.verb, action.item); break;
 		case kMansionByDay: mansionByDayAction(action.spot, action.verb, action.item); break;
 		case kParkingLotByDay: parkingLotByDayAction(action.spot, action.verb, action.item); break;
+		case kPier: pierAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -430,6 +433,7 @@ void NextBigThingEngine::drawRoom() {
 	case kBackyard: drawBackyard(); break;
 	case kMansionByDay: drawMansionByDay(); break;
 	case kParkingLotByDay: drawParkingLotByDay(); break;
+	case kPier: drawPier(); break;
 	default:
 		drawActor(false);
 		break;
@@ -446,6 +450,7 @@ void NextBigThingEngine::advanceActors() {
 	case kHallway: advanceJimmy(); break;
 	case kBackyard: advanceWorker(); break;
 	case kMansionByDay: advanceMansionByDay(); break;
+	case kPier: advancePier(); break;
 	default:
 		break;
 	}
@@ -468,6 +473,7 @@ bool NextBigThingEngine::areActorsStill() const {
 	case kCoatCheck: return !_edgarWanted || _actors[kEdgar].state() == _edgarWanted;
 	case kHallway: return isJimmyStill();
 	case kBackyard: return isWorkerStill();
+	case kPier: return isPoetStill();
 	default:
 		return true;
 	}
