@@ -26,7 +26,7 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-static const byte kSaveVersion = 3;
+static const byte kSaveVersion = 4;
 
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
 	return !_busy && _room.id && !_inventory && !_summary && !_held && !_walk.active();
@@ -61,6 +61,10 @@ Common::Error NextBigThingEngine::saveGameStream(Common::WriteStream *stream, bo
 	for (uint16 room : _state.helpedRooms)
 		stream->writeUint16LE(room);
 	_state.statistics.save(*stream);
+	for (const Music &music : _musics) {
+		stream->writeByte(music.sample());
+		stream->writeUint32LE(music.position());
+	}
 	return stream->err() ? Common::kWritingFailed : Common::kNoError;
 }
 
@@ -86,12 +90,26 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	for (uint count = stream->readByte(); count; --count)
 		state.helpedRooms.push_back(stream->readUint16LE());
 	state.statistics.load(*stream);
+	byte pieces[kMusicCount];
+	uint32 positions[kMusicCount];
+	for (uint i = 0; i < kMusicCount; ++i) {
+		pieces[i] = stream->readByte();
+		positions[i] = stream->readUint32LE();
+	}
 	if (stream->err() || stream->eos())
 		return Common::kReadingFailed;
 	closeSummary();
 	_state = state;
 	_held = 0;
 	_effect.stop();
+	stopSounds();
+	if (!loadChapter(chapter())) {
+		fail("Cannot load a chapter");
+		return _error;
+	}
+	// The music goes on from where it was.
+	for (uint i = 0; i < kMusicCount; ++i)
+		_musics[i].setPiece(pieces[i], 0, positions[i]);
 	if (openRoom(state.room))
 		placePlayer(state.position, state.facing);
 	_loadedGame = true;
