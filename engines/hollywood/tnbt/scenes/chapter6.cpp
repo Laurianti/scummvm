@@ -46,8 +46,11 @@ void NextBigThingEngine::startChapter6() {
 }
 
 void NextBigThingEngine::updateChapter6Sounds() {
+	// The voices and the steps echo in the laboratory and in the caves.
+	static const GameAudio::Echo caves = {1.5f, 0, 0.2f};
 	const bool underground = _state.room <= kCaveBridge;
-	// Between the laboratory and the caves the noise stays the same.
+	_audio.setEcho(underground ? &caves : nullptr);
+	// From one to the other the noise stays the same.
 	if (!underground)
 		_noises[0].stop();
 	else if (!_noises[0].isPlaying() && (_state.room != kLaboratory || _way != 1))

@@ -88,10 +88,11 @@ private:
 
 class GameAudio {
 public:
-	enum Mode { kOnce, kLoop, kRobotVoice, kMuffled, kStep };
+	// The narrator is not in the room, and his voice has no echo.
+	enum Mode { kOnce, kLoop, kRobotVoice, kNarration, kMuffled, kStep };
 
-	// In some chapters the voices and the steps have an echo. How long it takes to fade and to start, in seconds, and how
-	// much it loses of the highest tones.
+	// In some places the voices and the steps have an echo. How long it takes to fade and to start, in seconds, and how much it
+	// loses of the highest tones.
 	struct Echo {
 		float decay, delay, damping;
 	};
@@ -102,7 +103,7 @@ public:
 	// id of its text.
 	bool loadVoices(uint chapter);
 	// A line has its position in the texts and its id.
-	void playLine(uint position, uint32 id, bool robot);
+	void playLine(uint position, uint32 id, Mode mode);
 	// It is louder when the player is far.
 	void setEcho(const Echo *echo) { _echo = echo; }
 	void setDistant(bool distant) { _distant = distant; }
@@ -111,7 +112,7 @@ public:
 	// At the end of a line its echo goes on.
 	void stopSpeech(bool finished);
 	// Somebody else says a line at the same time.
-	void playOtherLine(uint32 id, bool robot);
+	void playOtherLine(uint32 id, Mode mode);
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right. Return the duration.
 	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
 		float side = 0.5f, Mode mode = kOnce, uint start = 0);

@@ -363,14 +363,14 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 		playback = new RobotVoice(sound);
 	else if (mode == kMuffled)
 		playback = new MuffledSound(sound);
-	if (_echo && (type == Audio::Mixer::kSpeechSoundType || mode == kStep))
+	if (_echo && (mode == kStep || (type == Audio::Mixer::kSpeechSoundType && mode != kNarration)))
 		playback = new EchoedSound(playback, *_echo, _distant ? 0.35f : 0.2f);
 	channel.play(_mixer, type, playback, level, &position, 0, 1, SoundChannel::kStereoPan);
 	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms", index, archive.toString().c_str(), duration);
 	return duration;
 }
 
-void GameAudio::playLine(uint position, uint32 id, bool robot) {
+void GameAudio::playLine(uint position, uint32 id, Mode mode) {
 	_mouth.clear();
 	if (_lipSync.seek(position * 8)) {
 		const uint32 offset = _lipSync.readUint32LE(), count = _lipSync.readUint32LE();
@@ -383,13 +383,13 @@ void GameAudio::playLine(uint position, uint32 id, bool robot) {
 	_lineDuration = 0;
 	if (_voices.contains(id))
 		_lineDuration = play(voiceArchive(_voices[id].chapter), _voices[id].index, Audio::Mixer::kSpeechSoundType,
-			_speech[_channel], 1, 0.5f, robot ? kRobotVoice : kOnce);
+			_speech[_channel], 1, 0.5f, mode);
 }
 
-void GameAudio::playOtherLine(uint32 id, bool robot) {
+void GameAudio::playOtherLine(uint32 id, Mode mode) {
 	if (_voices.contains(id)) {
 		const uint32 duration = play(voiceArchive(_voices[id].chapter), _voices[id].index, Audio::Mixer::kSpeechSoundType,
-			_otherSpeech, 1, 0.5f, robot ? kRobotVoice : kOnce);
+			_otherSpeech, 1, 0.5f, mode);
 		_lineDuration = MAX(_lineDuration, duration);
 	}
 }

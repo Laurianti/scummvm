@@ -173,13 +173,19 @@ void NextBigThingEngine::inventoryLine(uint row, uint variant) {
 	speak(TextStore::textId(chapter() * 100, row, variant));
 }
 
+static GameAudio::Mode voiceOf(byte speaker) {
+	if (speaker == TextStore::kNarrator)
+		return GameAudio::kNarration;
+	return TextStore::isRobot(speaker) ? GameAudio::kRobotVoice : GameAudio::kOnce;
+}
+
 bool NextBigThingEngine::startLine(int line) {
 	if (!running() || line < 0)
 		return false;
 	_subtitle = _texts.read(line);
 	_speaker = _texts.speaker(line);
 	_audio.setDistant(isPlayerDistant());
-	_audio.playLine(line, _texts.id(line), TextStore::isRobot(_speaker));
+	_audio.playLine(line, _texts.id(line), voiceOf(_speaker));
 	_speaking = true;
 	_speechStart = gameTime();
 	return true;
@@ -206,7 +212,7 @@ void NextBigThingEngine::sayTogether(uint row, uint variant, uint otherRow, uint
 	const int other = _texts.find(TextStore::textId(_room.texts, otherRow, otherVariant));
 	_together = startLine(_texts.find(TextStore::textId(_room.texts, row, variant)));
 	if (_together && other >= 0)
-		_audio.playOtherLine(_texts.id(other), TextStore::isRobot(_texts.speaker(other)));
+		_audio.playOtherLine(_texts.id(other), voiceOf(_texts.speaker(other)));
 	finishSpeech();
 	_together = false;
 }
