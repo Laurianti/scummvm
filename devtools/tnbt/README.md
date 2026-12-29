@@ -79,6 +79,7 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | write the help                                 | `tables/scenes/hints.cpp`: the hints of each chapter, in their order, and what each one waits for |
 | make the player walk                           | [How the player walks](#how-the-player-walks), then `python walks.py 101 --with mine.txt` for the first step that is wrong |
 | know where the player goes in a scene          | `python files.py routes RESOURCE.A01`, `tables/moves.txt`, `tables/zones.txt` |
+| know how the player comes into a room          | `scenes/rooms.cpp` of the engine in this branch: for every room the entrances, the doors that are always open, the sprites, what hides the player and where a click can take it, all compared with the original |
 | play the music and the noises of a room        | `played/audio.txt`: what starts, stops or changes when the player comes in, and what comes now and then |
 | play voices, sounds and videos                 | `python files.py voices`, `mouths`, `sounds`, `subtitles`; `tables/sounds.txt`, `tables/videos.txt` |
 | know what the engine must offer to the scenes  | `tables/api.h`: the 125 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
