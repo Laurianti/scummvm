@@ -171,6 +171,7 @@ private:
 	bool loadInterface();
 	bool loadPicture(ChunkArchive &archive, uint chunk, Graphics::ManagedSurface &picture) const;
 	byte buttonAt(Common::Point position) const;
+	bool isButtonEnabled(byte button) const;
 	void advanceInterface(uint elapsed);
 	void hideToolbar();
 	void advanceToolbar();

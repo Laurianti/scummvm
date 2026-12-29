@@ -101,6 +101,17 @@ byte NextBigThingEngine::buttonAt(Common::Point position) const {
 	return 0;
 }
 
+bool NextBigThingEngine::isButtonEnabled(byte button) const {
+	switch (button) {
+	case kHelpButton:
+		return _state.difficulty < kMedium;
+	case kHotspotsButton:
+		return _state.difficulty < kHard;
+	default:
+		return true;
+	}
+}
+
 void NextBigThingEngine::hideToolbar() {
 	_toolbarState = kToolbarHidden;
 	_toolbarAlpha = 0;
@@ -108,7 +119,7 @@ void NextBigThingEngine::hideToolbar() {
 }
 
 void NextBigThingEngine::advanceToolbar() {
-	const uint kOpenFrame = 5, kBrightFrame = 12, kNextFrame = 2, kMiddle = kButtonCount / 2, kFade = 25;
+	const uint kOpenFrame = 5, kBrightFrame = 12, kDisabledFrame = 13, kNextFrame = 2, kMiddle = kButtonCount / 2, kFade = 25;
 	const int kTop = 8;
 	const bool allowed = !_busy && !_inventory && !_summary, inside = allowed && toolbarArea().contains(_mouse);
 	switch (_toolbarState) {
@@ -128,15 +139,19 @@ void NextBigThingEngine::advanceToolbar() {
 			const uint previous = i < kMiddle ? i + 1 : i - 1;
 			if (frames[i] < kOpenFrame && (i == kMiddle || frames[previous] >= kNextFrame))
 				++_toolbarFrames[i];
+			if (_toolbarFrames[i] == kOpenFrame && !isButtonEnabled(kHelpButton + i))
+				_toolbarFrames[i] = kDisabledFrame;
 		}
-		if (_toolbarFrames[0] == kOpenFrame)
+		if (_toolbarFrames[0] >= kOpenFrame)
 			_toolbarState = kToolbarOpen;
 		break;
 	}
 	case kToolbarOpen:
 		// The one under the mouse shines.
-		for (uint i = 0; i < kButtonCount; ++i)
-			_toolbarFrames[i] = inside && _spot == kHelpButton + i ? MIN<uint>(_toolbarFrames[i] + 1, kBrightFrame) : kOpenFrame;
+		for (uint i = 0; i < kButtonCount; ++i) {
+			if (isButtonEnabled(kHelpButton + i))
+				_toolbarFrames[i] = inside && _spot == kHelpButton + i ? MIN<uint>(_toolbarFrames[i] + 1, kBrightFrame) : kOpenFrame;
+		}
 		_toolbarEntered |= inside;
 		if (!inside && (!allowed || _toolbarEntered || _mouse.y > toolbarArea().bottom))
 			_toolbarState = kToolbarLeaves;
@@ -378,6 +393,10 @@ void NextBigThingEngine::click(bool right) {
 }
 
 void NextBigThingEngine::pressButton(byte button) {
+	if (!isButtonEnabled(button)) {
+		refuse();
+		return;
+	}
 	hideToolbar();
 	switch (button) {
 	case kInventoryButton:
