@@ -91,7 +91,7 @@ Player = collections.namedtuple("Player", "archive bank direction x y height til
 class Game(actions.Game):
     """The game of actions.py, that keeps in mind how the layers are shown."""
 
-    KEPT = "alphas moves gesture character masks sources images last_read".split()
+    KEPT = "alphas moves gesture character masks sources images last_read painted".split()
 
     def __init__(self, program, folder):
         self.alphas, self.moves = {}, {}        # {address of a layer: how much one sees it}, {the same: how far it is}
@@ -100,6 +100,9 @@ class Game(actions.Game):
         self.masks = {}                         # {number of an alpha layer: (archive, chunk)}
         self.sources, self.images = {}, {}      # {address of an animation, or of a layer: (archive, chunk)}
         self.last_read = None                   # the last (archive, chunk) that was read
+        # {address of a layer: what stays under the next frames: ((animation, frame, left, top), ...)}
+        self.painted = {}
+        self.paints = False                     # while a new frame takes the place of the last one
         super().__init__(program, folder)
 
     def layers_now(self):
@@ -146,6 +149,34 @@ class Game(actions.Game):
         self.images[self.registers[1]] = self.last_read
         return 0
 
+    def library_FillTexture(self):
+        """A layer gets empty: also the picture that filled it goes away."""
+        self.images.pop(self.registers[1], None)
+        self.painted.pop(self.registers[1], None)
+        return super().library_FillTexture()
+
+    def library_DrawFrame(self):
+        """An animation can also paint more frames, one over the other."""
+        this, layer = self.registers[1], self.argument(0)
+        if self.read(this + 0x2C, 1) and not self.argument(1, 1) and self.read(this + 0x28) and (
+                self.read(this + 0x24) == layer):
+            self.painted[layer] = *self.painted.get(layer, ()), (
+                this, self.read(this + 0x1A, 2), signed(self.read(this + 0x1C)), signed(self.read(this + 0x20)))
+        self.paints = True
+        super().library_DrawFrame()
+        self.paints = False
+        return 0
+
+    def library_EraseFrame(self):
+        """The last frame goes away, or one of the others."""
+        this, layer, frame = self.registers[1], self.argument(0), self.argument(1, 2)
+        under = self.painted.get(layer, ())
+        left = tuple(one for one in under if one[:2] != (this, frame))
+        if self.paints or len(left) == len(under):
+            super().library_EraseFrame()
+        else:
+            self.painted[layer] = left
+
     def on_loadAlphaLayer(self):
         chunk, number = self.argument(1), self.argument(2)
         self.masks[number] = self.archives[self.argument(0)], chunk
@@ -155,7 +186,7 @@ class Game(actions.Game):
         layer = self.argument(0)
         if layer == self.names["roomLayer"]:
             self.masks = {}
-        for kept in self.alphas, self.moves, self.images:
+        for kept in self.alphas, self.moves, self.images, self.painted:
             kept.pop(layer, None)
         self.write(layer + 0x14, 1, 1)
         return super().library_CreateLayer()
@@ -231,6 +262,8 @@ class Canvas:
 
     def part(self, left, top, width, height):
         width, height = min(width, self.width), min(height, self.height)
+        # A scene can change its background for one that is as large as the screen.
+        left, top = min(left, self.width - width), min(top, self.height - height)
         return Canvas(width, height, bytearray(b"".join(
             self.pixels[at:at + width * 4]
             for at in range((top * self.width + left) * 4, ((top + height) * self.width + left) * 4, self.width * 4))))
@@ -325,6 +358,8 @@ class Room:
         for layer in self.layers:
             drawings = [self.drawing(animation, layer) for animation in game.sources
                         if game.read(animation + 0x24) == layer and game.read(animation + 0x28)]
+            drawings = [self.drawing(animation, layer, *more) for animation, *more in game.painted.get(layer, ())
+                        if animation in game.sources] + drawings
             layers.append((game.images.get(layer), tuple(drawings)) if game.read(layer + 0x14, 1) else (None, ()))
         player = None
         if game.character and game.alphas.get(game.names["playerLayer"], 255):
@@ -332,13 +367,13 @@ class Room:
         return Look(tuple(layers), game.read(game.names["playerLayer"] + 0x16, 1), player,
                     game.single(game.names["light"]))
 
-    def drawing(self, animation, layer=None):
-        """What there is to draw for an animation."""
+    def drawing(self, animation, layer=None, *painted):
+        """What there is to draw for an animation: the frame, and where it is."""
         game = self.game
         left, top = game.moves.get(layer, (0, 0))
-        return (*game.sources[animation], game.read(animation + 0x1A, 2),
-                left + signed(game.read(animation + 0x1C)), top + signed(game.read(animation + 0x20)),
-                game.alphas.get(layer, 255))
+        frame, x, y = painted or (game.read(animation + 0x1A, 2), signed(game.read(animation + 0x1C)),
+                                  signed(game.read(animation + 0x20)))
+        return (*game.sources[animation], frame, left + x, top + y, game.alphas.get(layer, 255))
 
     def player_now(self):
         game = self.game
