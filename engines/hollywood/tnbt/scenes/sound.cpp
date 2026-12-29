@@ -93,12 +93,13 @@ void NextBigThingEngine::playTheme(uint sample, float volume, uint fadeIn, uint3
 }
 
 void NextBigThingEngine::updateSounds() {
-	if (chapter() == 1)
-		updateChapter1Sounds();
-	else if (chapter() == 2)
-		updateChapter2Sounds();
-	else if (chapter() == 3)
-		updateChapter3Sounds();
+	switch (chapter()) {
+	case 1: updateChapter1Sounds(); break;
+	case 2: updateChapter2Sounds(); break;
+	case 3: updateChapter3Sounds(); break;
+	case 4: updateChapter4Sounds(); break;
+	default: break;
+	}
 }
 
 void NextBigThingEngine::stopSounds() {
@@ -126,12 +127,13 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 	for (_soundTime += elapsed; _soundTime >= kStep; _soundTime -= kStep) {
 		if (!_room.id || _movie)
 			continue;
-		if (chapter() == 1)
-			advanceChapter1Sounds(kStep);
-		else if (chapter() == 2)
-			advanceChapter2Sounds(kStep);
-		else if (chapter() == 3)
-			advanceChapter3Sounds(kStep);
+		switch (chapter()) {
+		case 1: advanceChapter1Sounds(kStep); break;
+		case 2: advanceChapter2Sounds(kStep); break;
+		case 3: advanceChapter3Sounds(kStep); break;
+		case 4: advanceChapter4Sounds(kStep); break;
+		default: break;
+		}
 	}
 }
 

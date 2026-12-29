@@ -82,7 +82,7 @@ Common::U32String NextBigThingEngine::hotspotName(byte spot) const {
 		return goal ? _texts.get(0, kHotspotNames, goal->number) : Common::U32String();
 	}
 	if (_inventory)
-		return _texts.get(chapter() * 100, kHotspotNames, spot);
+		return _texts.get(chapter() * 100, kHotspotNames, spot, itemInfo(spot).nameVariant);
 	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
 	return _texts.get(_room.id, kHotspotNames, hotspot.name ? hotspot.name : spot, hotspot.nameVariant);
 }

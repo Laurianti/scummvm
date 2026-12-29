@@ -31,7 +31,7 @@ enum SceneId {
 	kParkingLot = 101, kMansion, kHall, kVestibule, kCoatCheck, kHallway, kOffice, kBeverleysOffice, kReadingRoom = 110,
 	kParkingLotByDay = 201, kMansionByDay, kPier, kFlysShip, kStoreroom = 206, kBackyard = 208,
 	kBedroom = 301, kOraclesRoom, kCourtyard, kCrypt, kTheater, kAltarRoom = 309, kTheaterBooth,
-	kDiningRoom = 401
+	kDiningRoom = 401, kBalcony, kColdRoom = 404, kTrophyRoom, kLounge, kArmchair = 421
 };
 
 enum Character {
@@ -129,6 +129,14 @@ enum Flag {
 	kUsedSarcophagus305, kUsedTopHatWithDucky305, kWentToTeletransporterBooth305, kWentToVomitorium305, kSeenPyramid309,
 	kSeenSpinningRabbit309, kUsedBatWithPyramid309, kUsedMagicWandWithSpinningTopHat309, kUsedPyramid309,
 	kUsedSpinningRabbit309, kUsedSpinningTopHat309, kUsedTopHatWithPyramid309, kVisitedRoom309,
+	// Chapter 4. The number is the one of the room.
+	kEverLoadedPistol400, kExaminedDarts400, kExaminedDessertCart400, kExaminedGlove400, kExaminedMold400,
+	kExaminedParachute400, kExaminedPenKnife400, kExaminedPistol400, kExaminedSpeech400, kExaminedStrap400, kFilledSyringe400,
+	kLoadedPistol400, kUsedDarts400, kUsedGlove400, kUsedSkiPoleWithMold400, kOpenedSafe401, kTookSpeech401, kUsedCart401,
+	kUsedDessertCartWithSafe401, kUsedParachuteWithSafe401, kUsedStrapWithSafe401, kVisitedRoom401_2,
+	kUsedSkiPoleWithCurtainRing402, kSeenShelves404, kSeenBox405, kTookDarts405, kTookPistol405, kTookSkiPole405, kTookStrap405,
+	kUsedPistolWithBox405, kUsedPulley405, kVisitedRoom405, kAsked406_92_20, kTookMold406, kTookParachute406, kTookPenKnife406,
+	kTookSyringe406, kVisitedRoom421,
 	kFlagCount
 };
 

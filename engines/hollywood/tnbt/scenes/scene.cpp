@@ -342,21 +342,23 @@ uint NextBigThingEngine::nextLine(Flag flag, uint count) {
 }
 
 void NextBigThingEngine::examine(byte item) {
-	if (chapter() == 1)
-		examineChapter1(item);
-	else if (chapter() == 2)
-		examineChapter2(item);
-	else if (chapter() == 3)
-		examineChapter3(item);
+	switch (chapter()) {
+	case 1: examineChapter1(item); break;
+	case 2: examineChapter2(item); break;
+	case 3: examineChapter3(item); break;
+	case 4: examineChapter4(item); break;
+	default: break;
+	}
 }
 
 void NextBigThingEngine::combine(byte item) {
-	if (chapter() == 1)
-		combineChapter1(item);
-	else if (chapter() == 2)
-		combineChapter2(item);
-	else if (chapter() == 3)
-		combineChapter3(item);
+	switch (chapter()) {
+	case 1: combineChapter1(item); break;
+	case 2: combineChapter2(item); break;
+	case 3: combineChapter3(item); break;
+	case 4: combineChapter4(item); break;
+	default: break;
+	}
 }
 
 void NextBigThingEngine::startAction(byte spot, Verb verb) {

@@ -82,6 +82,8 @@ private:
 	enum { kDayMusic, kShipMusic, kStoreroomMusic, kMovieMusic = 7 };
 	// In the temple of chapter 3 the characters have their own music, and another one is for the embraces.
 	enum { kTempleMusic, kCharacterMusic, kLoveMusic, kShellGameMusic = 6 };
+	// In chapter 4 some rooms have their own music, and the robot is the theme. When Liz types one hears her in the music.
+	enum { kZeppelinMusic, kTrophyRoomMusic, kBoxMusic, kStaircaseMusic = 5, kArmchairMusic, kTypingMusic, kLastMusic };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
@@ -131,8 +133,13 @@ private:
 
 	// An item has a picture, and a close-up in the movie of the items of its chapter.
 	struct ItemInfo {
+		ItemInfo(byte picture_, uint16 firstFrame_, uint16 lastFrame_, byte nameVariant_ = 0) :
+			picture(picture_), firstFrame(firstFrame_), lastFrame(lastFrame_), nameVariant(nameVariant_) {}
+
 		byte picture;
 		uint16 firstFrame, lastFrame;
+		// An item can have another name when it changes.
+		byte nameVariant;
 	};
 	// The picture of a goal has a border, that shines under the mouse.
 	struct Goal {
@@ -359,6 +366,14 @@ private:
 	void examineChapter3(byte item);
 	void combineChapter3(byte item);
 	void useNoTickets();
+	void chapter4Goals(byte *goals) const;
+	void chapter4Hint();
+	void updateChapter4Sounds();
+	void advanceChapter4Sounds(uint elapsed);
+	void chapter4MovieCue(const Common::String &name, uint frame);
+	void playArmchairMusic();
+	void examineChapter4(byte item);
+	void combineChapter4(byte item);
 	void addToKit(Flag part);
 	bool isKitComplete() const;
 	ItemInfo chapter1Item(byte item) const;

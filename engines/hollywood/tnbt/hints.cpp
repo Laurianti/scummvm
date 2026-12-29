@@ -138,12 +138,13 @@ void NextBigThingEngine::showHelp() {
 	_helpGesture = _helpTime = 0;
 	if (flags[kHintChapter] != chapter())
 		flags[kLastHint] = 0;
-	if (chapter() == 1)
-		chapter1Hint();
-	else if (chapter() == 2)
-		chapter2Hint();
-	else if (chapter() == 3)
-		chapter3Hint();
+	switch (chapter()) {
+	case 1: chapter1Hint(); break;
+	case 2: chapter2Hint(); break;
+	case 3: chapter3Hint(); break;
+	case 4: chapter4Hint(); break;
+	default: break;
+	}
 	flags[kHintChapter] = chapter();
 	_helpMovie.reset();
 	_hintPicture.free();
