@@ -40,6 +40,8 @@ void NextBigThingEngine::startChapter1(uint boot) {
 	for (uint i = 15; i <= 17; ++i)
 		speak(TextStore::textId(104, 50, i));
 	_closeup.free();
+	// The night starts together with the second movie.
+	updateAmbience(4000);
 	playMovie("VA02");
 	if (!_music.isPlaying())
 		playMusic(5);

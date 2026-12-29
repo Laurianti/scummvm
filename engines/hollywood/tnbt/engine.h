@@ -211,8 +211,11 @@ private:
 	Common::Path soundBank() const { return Common::Path(Common::String::format("RESOURCE.S%02u", chapter())); }
 	void playInterfaceSound(uint sample);
 	void playMusic(uint sample);
+	void playNoise(uint sample, FadingSound &noise, uint fadeIn);
+	void startParty();
+	void advanceSounds(uint elapsed);
 	void updateMusic(uint elapsed);
-	void updateAmbience();
+	void updateAmbience(uint fadeIn = 1);
 	Common::Array<MovieLine> loadMovieLines(const Common::String &name) const;
 	// The last picture can stay on the screen, until the close-up is free.
 	bool playMovie(const Common::String &name, bool hold = false, uint first = 1, uint last = 0);
@@ -251,7 +254,8 @@ private:
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
 	GameAudio _audio;
-	SoundChannel _music, _ambience, _effect, _footstep, _interface;
+	FadingSound _music, _ambience, _partyMusic, _partyNoise;
+	SoundChannel _effect, _footstep, _interface;
 	ChunkArchive _archive, _sprites;
 	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture, _toolbarLayer;
 	Common::SharedPtr<Video::BinkDecoder> _helpMovie;

@@ -30,6 +30,22 @@
 namespace Hollywood {
 namespace NextBigThing {
 
+static const float kMusicVolume = 0.8f, kNoiseVolume = 0.4f;
+
+// A music or a noise of the background, that can come and go little by little.
+class FadingSound : public SoundChannel {
+public:
+	// The volume goes from 0 to 1. A sound that fades out ends.
+	void fade(float from, float to, uint duration);
+	void fadeOut(uint duration) { fade(_level, 0, duration); }
+	void advance(uint elapsed);
+
+private:
+	void setLevel(float level);
+
+	float _level = 0, _target = 0, _speed = 0;
+};
+
 class GameAudio {
 public:
 	explicit GameAudio(Audio::Mixer *mixer) : _mixer(mixer) {}

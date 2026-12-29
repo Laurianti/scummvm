@@ -188,11 +188,15 @@ void NextBigThingEngine::giveTicketsToDan() {
 	animate(kTicketsChunk, 1, 12);
 
 	// Dan goes to the party, and the owner of the office leaves his place to follow him.
+	const uint kFade = 4000;
 	_music.pause(true);
 	playMovie("VA07");
-	_music.pause(false);
+	_partyMusic.fadeOut(kFade);
+	_partyNoise.fadeOut(kFade);
 	_ambience.stop();
-	updateAmbience();
+	updateAmbience(kFade);
+	_music.pause(false);
+	_music.fade(0, kMusicVolume, kFade);
 	_state.flags[kChapter1Phase] = 1;
 	setDan(kDanAway);
 	updateParkingLot();

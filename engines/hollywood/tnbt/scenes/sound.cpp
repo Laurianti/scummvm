@@ -34,7 +34,28 @@ void NextBigThingEngine::playInterfaceSound(uint sample) {
 }
 
 void NextBigThingEngine::playMusic(uint sample) {
-	_audio.play(Common::Path(Common::String::format("RESOURCE.S%02u", _chapter)), sample, Audio::Mixer::kMusicSoundType, _music, 0.8f);
+	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, _music, 0);
+	_music.fade(kMusicVolume, kMusicVolume, 1);
+}
+
+void NextBigThingEngine::playNoise(uint sample, FadingSound &noise, uint fadeIn) {
+	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, noise, 0, 0.5f, true);
+	noise.fade(0, kNoiseVolume, fadeIn);
+}
+
+void NextBigThingEngine::startParty() {
+	// The party starts while Dan goes there.
+	const uint kFirstPiece = 10, kPieces = 6, kFadeIn = 1500;
+	_ambience.stop();
+	playNoise(1, _partyNoise, kFadeIn);
+	_audio.play(soundBank(), kFirstPiece + _random.getRandomNumber(kPieces - 1), Audio::Mixer::kMusicSoundType, _partyMusic, 0);
+	_partyMusic.fade(0, kMusicVolume, kFadeIn);
+}
+
+void NextBigThingEngine::advanceSounds(uint elapsed) {
+	FadingSound *sounds[] = {&_music, &_partyMusic, &_ambience, &_partyNoise};
+	for (FadingSound *sound : sounds)
+		sound->advance(elapsed);
 }
 
 void NextBigThingEngine::updateMusic(uint elapsed) {
@@ -50,11 +71,11 @@ void NextBigThingEngine::updateMusic(uint elapsed) {
 	}
 }
 
-void NextBigThingEngine::updateAmbience() {
+void NextBigThingEngine::updateAmbience(uint fadeIn) {
 	if (_state.room != kParkingLot)
 		_ambience.stop();
 	else if (!_ambience.isPlaying())
-		_audio.play(soundBank(), 0, Audio::Mixer::kSFXSoundType, _ambience, 0.4f, 0.5f, true);
+		playNoise(0, _ambience, fadeIn);
 }
 
 void NextBigThingEngine::playFootstep(bool stop) {

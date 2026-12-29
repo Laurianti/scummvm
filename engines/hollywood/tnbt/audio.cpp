@@ -33,6 +33,26 @@ namespace NextBigThing {
 
 static const uint kEntrySize = 49;
 
+void FadingSound::setLevel(float level) {
+	_level = level;
+	setVolume(_level * Audio::Mixer::kMaxChannelVolume);
+}
+
+void FadingSound::fade(float from, float to, uint duration) {
+	_target = to;
+	_speed = (to - from) / duration;
+	setLevel(from);
+}
+
+void FadingSound::advance(uint elapsed) {
+	if (_level == _target)
+		return;
+	const float level = _level + _speed * elapsed;
+	setLevel(_speed > 0 ? MIN(level, _target) : MAX(level, _target));
+	if (_level <= 0)
+		stop();
+}
+
 bool GameAudio::readEntry(Common::File &file, Entry &entry) {
 	entry.offset = file.readUint32LE();
 	entry.size = file.readUint32LE();
