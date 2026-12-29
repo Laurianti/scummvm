@@ -111,11 +111,6 @@ void NextBigThingEngine::drawParkingLot() {
 
 void NextBigThingEngine::parkingLotAction(byte spot, Verb verb, byte item) {
 	switch (spot) {
-	case kMansionSpot:
-		// The mansion is still to do: the player comes back.
-		placePlayer(Common::Point(1973, 942), 7);
-		walkTo(1797, 926, 5);
-		break;
 	case kDanSpot:
 		danAction(verb, item);
 		break;

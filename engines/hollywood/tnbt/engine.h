@@ -104,6 +104,8 @@ private:
 	struct Action {
 		byte spot = 0, item = 0;
 		Verb verb = kLook;
+		// After a double click on an exit the player is at once in the next room.
+		bool atOnce = false;
 	};
 	// Where the player is, and which of its pictures it shows.
 	struct Figure {
@@ -133,8 +135,9 @@ private:
 	bool loadRoom(uint id);
 	bool loadBackground(uint chunk);
 	bool loadCovers();
-	void enter(uint id, Common::Point position, byte facing);
-	void placePlayer(Common::Point position, byte facing);
+	bool openRoom(uint id);
+	void enter(uint id, uint way, bool atOnce = false);
+	void placePlayer(Common::Point position, byte facing, byte frame = 0);
 	void updatePlace();
 	void walkTo(int x, int y, byte facing = 0xff);
 	void startWalk(Common::Point target, byte facing, bool stop = true);

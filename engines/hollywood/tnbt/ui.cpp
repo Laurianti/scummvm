@@ -387,8 +387,10 @@ void NextBigThingEngine::click(bool right) {
 		_exitSpot = spot;
 	} else if (spot || !twice || !_walk.active() || _action.spot || !jump()) {
 		startAction(spot, spot ? _verb : kGo);
-		if (leaves && twice)
+		if (leaves && twice) {
 			_walk.reset(_state.position);
+			_action.atOnce = true;
+		}
 	}
 }
 

@@ -66,31 +66,46 @@ bool NextBigThingEngine::loadRoom(uint id) {
 		_walkMap.load(_archive, kRouteChunk) && loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
 }
 
-void NextBigThingEngine::enter(uint id, Common::Point position, byte facing) {
+bool NextBigThingEngine::openRoom(uint id) {
 	if (!running())
-		return;
-	debugC(1, kDebugScene, "The Next BIG Thing: room %u, position (%d, %d)", id, position.x, position.y);
+		return false;
+	debugC(1, kDebugScene, "The Next BIG Thing: room %u", id);
 	if (!loadChapter(id / 100) || !loadRoom(id)) {
 		fail("Cannot load a scene");
-		return;
+		return false;
 	}
 	_state.room = id;
+	_zone = 0;
 	_npcFrame = _actorTime = 0;
 	_animation = _companion = -1;
 	_inConversation = _fading = false;
 	_action = Action();
 	_spot = _exitSpot = 0;
 	_inventory = false;
-	placePlayer(position, facing);
 	updateAmbience();
 	if (id == kParkingLot)
 		enterParkingLot();
+	return true;
 }
 
-void NextBigThingEngine::placePlayer(Common::Point position, byte facing) {
+void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {
+	RoomInfo::Entrance entrance;
+	if (!openRoom(id) || !_room.findEntrance(way, entrance))
+		return;
+	if (atOnce) {
+		placePlayer(entrance.to, entrance.facing);
+	} else {
+		placePlayer(entrance.from, entrance.fromFacing, entrance.frame);
+		walkInView(entrance.to, entrance.facing);
+	}
+	if (id == kParkingLot && way == 2)
+		quarrelWithDan();
+}
+
+void NextBigThingEngine::placePlayer(Common::Point position, byte facing, byte frame) {
 	_state.position = position;
 	_state.facing = facing;
-	_walk.reset(position);
+	_walk.reset(position, frame);
 	_idleFrame = _idleTime = 0;
 	updatePlace();
 }
@@ -265,8 +280,11 @@ void NextBigThingEngine::runAction() {
 	_action = Action();
 	_busy = true;
 	_spot = 0;
-	if (action.item && !_room.hotspots[action.spot].itemApproaches.contains(action.item))
+	const RoomInfo::Hotspot &hotspot = _room.hotspots[action.spot];
+	if (action.item && !hotspot.itemApproaches.contains(action.item))
 		refuse();
+	else if (!action.item && action.verb == kGo && hotspot.exit)
+		enter(hotspot.exit / 10, hotspot.exit % 10, action.atOnce);
 	else if (_state.room == kParkingLot)
 		parkingLotAction(action.spot, action.verb, action.item);
 	_busy = false;

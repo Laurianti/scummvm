@@ -25,23 +25,24 @@ namespace Hollywood {
 namespace NextBigThing {
 
 void NextBigThingEngine::startChapter1(uint boot) {
+	const Common::Point start(1267, 957);
 	_state.items = {kTapeRecorder, kPressPass};
+	if (boot == kParkingLot) {
+		if (openRoom(kParkingLot))
+			placePlayer(start, 7);
+		return;
+	}
+	_busy = true;
 	if (boot) {
 		// The number of a room can have the one of a way in after it.
-		const uint kBackFromHall = 1012;
-		enter(boot > 999 ? boot / 10 : boot, Common::Point(1267, 957), 7);
-		if (boot == kBackFromHall) {
-			_busy = true;
-			quarrelWithDan();
-			_busy = false;
-		}
+		enter(boot > 999 ? boot / 10 : boot, boot > 999 ? boot % 10 : 1);
+		_busy = false;
 		return;
 	}
 	if (!loadChapter(1)) {
 		fail("Cannot load the first chapter");
 		return;
 	}
-	_busy = true;
 	// The narrator has a second thought about how to start.
 	playMovie("VA01", true);
 	for (uint i = 15; i <= 17; ++i)
@@ -52,7 +53,8 @@ void NextBigThingEngine::startChapter1(uint boot) {
 	playMovie("VA02");
 	if (!_music.isPlaying())
 		playMusic(5);
-	enter(kParkingLot, Common::Point(1267, 957), 7);
+	if (openRoom(kParkingLot))
+		placePlayer(start, 7);
 	showGoal(1, TextStore::textId(104, 0, 0));
 	_busy = false;
 }

@@ -88,6 +88,8 @@ struct RoomInfo {
 		byte facing = 0xff;
 		// With a double click the player goes out without walking there.
 		bool leavesAtOnce = false;
+		// Where an exit goes when it is always open: the number of the room, and the way into it as the last digit.
+		uint16 exit = 0;
 		Common::Point walkPoint, turnPoint;
 		// Where its cursor goes when all the hotspots are shown.
 		Common::Point markerPoint;
@@ -98,12 +100,19 @@ struct RoomInfo {
 		Common::HashMap<byte, byte> itemApproaches;
 	};
 
+	// The player comes into the room from a point, in the middle of a step, and walks to another one.
+	struct Entrance {
+		Common::Point from, to;
+		byte fromFacing, frame, facing;
+	};
+
 	// Where the player faces when it goes from a zone to the next one, or inside a zone, to the right and to the left.
 	struct Turn {
 		byte from, to, right, left;
 	};
 
 	bool load(uint room);
+	bool findEntrance(uint way, Entrance &entrance) const;
 	// Whether something in front of the player hides it: some things only do it when the player is behind them.
 	bool isCovered(byte cover, Common::Point position, byte zone) const;
 	// The corner of the screen when the player is at a point.
