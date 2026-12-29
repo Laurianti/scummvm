@@ -96,8 +96,8 @@ void NextBigThingEngine::drawPier() {
 		drawAnimation(kPoetChunk, _actors[kPoet].frame() + (state == 9 || state == 12 ? face(_speaking && !isPlayerTalking()) : 0));
 	drawActor(false);
 	// What is nearer goes by faster.
-	drawAnimation(kFarRopesChunk, 0, 255, (744 - _camera.x) / 2);
-	drawAnimation(kNearRopesChunk, 0, 255, -_camera.x);
+	drawAnimation(kFarRopesChunk, 0, 255, Common::Point((744 - _camera.x) / 2, 0));
+	drawAnimation(kNearRopesChunk, 0, 255, Common::Point(-_camera.x, 0));
 }
 
 bool NextBigThingEngine::isPoetStill() const {

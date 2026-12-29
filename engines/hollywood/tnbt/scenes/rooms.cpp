@@ -129,11 +129,10 @@ static const struct {
 };
 
 void RoomInfo::loadScene() {
-	// A close-up has only its picture, and the lines of another room.
-	const bool closeUp = id == kTheaterBooth || id == kArmchair;
-	texts = id == kTheaterBooth ? (uint)kBedroom : id == kArmchair ? (uint)kDiningRoom : id;
+	// A close-up is a part of another room, and has its lines. Two of them have only a picture.
+	texts = id == kTheaterBooth ? (uint)kBedroom : id == kArmchair ? (uint)kDiningRoom : id == kFlowerpot ? (uint)kBallroom : id;
 	background = 0;
-	maps = !closeUp;
+	maps = id != kTheaterBooth && id != kArmchair;
 	routes = 3;
 	hasPlayer = false;
 	covers.clear();

@@ -266,7 +266,7 @@ private:
 	void waitForLight();
 	void dimScreen();
 	// Something can be nearer or farther than the room, and move by itself.
-	void drawAnimation(uint chunk, uint frame, byte alpha = 255, int shift = 0);
+	void drawAnimation(uint chunk, uint frame, byte alpha = 255, Common::Point shift = Common::Point());
 	Figure playerFigure() const;
 	void drawPlayer(const Figure &figure, float opacity);
 	void drawPlayerPart(const Figure &figure, float opacity, RoomGraphic::Part part, const Common::Rect &bounds);
@@ -967,6 +967,13 @@ private:
 	void setUpArmandoDialogue();
 	void armandoReply(uint option);
 	void talkToOrchestra();
+	void enterFlowerpot();
+	void shuffleInstruments();
+	bool playFlowerpotEntrance();
+	void drawFlowerpot();
+	void advanceFlowerpot();
+	void flowerpotAction(byte spot);
+	void wiltFlowers();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
