@@ -105,6 +105,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kStoreroom: enterStoreroom(); break;
 	case kBackyard: enterBackyard(); break;
 	case kMansionByDay: enterMansionByDay(); break;
+	case kParkingLotByDay: enterParkingLotByDay(); break;
 	default:
 		break;
 	}
@@ -250,7 +251,7 @@ void NextBigThingEngine::removeItem(byte item) {
 		_held = 0;
 }
 
-void NextBigThingEngine::take(byte item, uint row, uint variant, uint room) {
+void NextBigThingEngine::take(byte item, uint row, uint variant, uint room, uint32 other) {
 	_held = 0;
 	toggleInventory();
 	wait(500);
@@ -260,6 +261,8 @@ void NextBigThingEngine::take(byte item, uint row, uint variant, uint room) {
 	_spot = item;
 	_cursorStart = _time;
 	speak(TextStore::textId(room ? room : _room.id, row, variant));
+	if (other)
+		speak(other);
 	_spot = 0;
 	wait(500);
 	toggleInventory();
@@ -377,6 +380,7 @@ void NextBigThingEngine::runAction() {
 		case kStoreroom: storeroomAction(action.spot, action.verb, action.item); break;
 		case kBackyard: backyardAction(action.spot, action.verb, action.item); break;
 		case kMansionByDay: mansionByDayAction(action.spot, action.verb, action.item); break;
+		case kParkingLotByDay: parkingLotByDayAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -425,6 +429,7 @@ void NextBigThingEngine::drawRoom() {
 	case kStoreroom: drawStoreroom(); break;
 	case kBackyard: drawBackyard(); break;
 	case kMansionByDay: drawMansionByDay(); break;
+	case kParkingLotByDay: drawParkingLotByDay(); break;
 	default:
 		drawActor(false);
 		break;

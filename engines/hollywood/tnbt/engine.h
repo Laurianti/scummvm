@@ -203,11 +203,12 @@ private:
 	bool hasItem(byte item) const;
 	void addItem(byte item);
 	void removeItem(byte item);
-	void take(byte item, uint row, uint variant, uint room = 0);
+	void take(byte item, uint row, uint variant, uint room = 0, uint32 other = 0);
 	void refuse();
 	// The lines are the ones of the inventory, or of a room.
 	void showItem(byte item, uint row, uint variant, int second = -1, int third = -1, uint room = 0);
 	uint nextLine(Flag flag, uint count);
+	uint pickNew(byte &used, byte among);
 	ItemInfo itemInfo(byte item) const;
 	void examine(byte item);
 	void combine(byte item);
@@ -508,6 +509,14 @@ private:
 	void callTobby();
 	void pullClaw();
 	void leaveTobby();
+	void enterParkingLotByDay();
+	void updateParkingLotByDay();
+	void drawParkingLotByDay();
+	void parkingLotByDayAction(byte spot, Verb verb, byte item);
+	void falconSpiritAction(Verb verb, byte item);
+	void setUpCarDialogue();
+	void sitInCar();
+	void wreckCar();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
