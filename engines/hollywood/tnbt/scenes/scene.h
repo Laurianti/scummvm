@@ -62,6 +62,8 @@ enum Flag {
 	kSeenEdgar, kTriedPoster, kAskedBook, kAskedBoxer, kAskedJacket, kAskedBeverley, kAskedBeverleysOffice, kAskedForWarning,
 	kEdgarThoughts, kWatchedEdgar, kAskedHarrelson, kAskedProducers,
 	kSeenBookshelves, kSeenVest,
+	kVisitedBeverleysOffice, kSeenFilm, kSeenSheep, kSeenPortrait, kTriedPicture, kSeenDoor, kAskedFirstDoor, kAskedAboutBeverley,
+	kQuotedTertullian, kOfferedPunch, kShownRobotPass, kSeenRobot, kConsoledRobot,
 	kExaminedRecorder, kExaminedPass, kExaminedGlasses, kExaminedFlask, kExaminedCaviar, kExaminedNotebook, kTriedTickets,
 	kUsedRecorder, kUsedGlasses, kUsedCaviar,
 	kFlagCount

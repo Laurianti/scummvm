@@ -178,10 +178,16 @@ void NextBigThingEngine::sayTogether(uint row, uint variant, uint otherRow, uint
 	_together = false;
 }
 
-void NextBigThingEngine::finishSpeech() {
+void NextBigThingEngine::sayInterrupted(uint row, uint variant) {
+	if (startLine(_texts.find(TextStore::textId(_room.id, row, variant))))
+		finishSpeech(400);
+}
+
+void NextBigThingEngine::finishSpeech(uint cut) {
 	if (!_speaking)
 		return;
-	const uint32 duration = _audio.lineDuration() ? _audio.lineDuration() : MAX<uint32>(1100, _subtitle.size() * 50);
+	const uint32 length = _audio.lineDuration() ? _audio.lineDuration() : MAX<uint32>(1100, _subtitle.size() * 50);
+	const uint32 duration = length > cut ? length - cut : 0;
 	while (running() && gameTime() - _speechStart < duration) {
 		if (poll(false))
 			break;

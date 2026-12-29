@@ -79,7 +79,7 @@ private:
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
-	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
+	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount };
 	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
 	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
@@ -98,6 +98,12 @@ private:
 	enum EdgarState {
 		kEdgarRests, kEdgarActs, kEdgarStopsActing, kEdgarTurnsHead, kEdgarAsks, kEdgarComes, kEdgarBreaksOff, kEdgarTurns,
 		kEdgarListens, kEdgarGetsShy, kEdgarIsShy, kEdgarRecovers, kEdgarGoesBack
+	};
+	// Jimmy opens the doors of the hallway, when he is awake. In the end he breaks one of them, and stays on the floor.
+	enum JimmyState {
+		kJimmySleeps, kJimmyHears, kJimmyBreathes, kJimmyWakes, kJimmyDozesOff, kJimmyListens, kJimmyChecks, kJimmyTakesCan,
+		kJimmyDrinks, kJimmyGivesCan, kJimmyShakes, kJimmyRests, kJimmyTwitches, kJimmyTurns, kJimmyAnswers, kJimmyTurnsBack,
+		kJimmyRuns, kJimmyIsGone
 	};
 	enum FitzState { kFitzIsAway, kFitzWaits, kFitzSmokes, kFitzTakesPipe, kFitzListens, kFitzPutsPipeBack };
 
@@ -282,12 +288,14 @@ private:
 	// On the floor where the player is, or on another one.
 	void playStep(float side, int surface = -1, bool stop = false);
 	void say(uint row, uint variant);
+	// Somebody interrupts who is speaking, before the last word.
+	void sayInterrupted(uint row, uint variant);
 	// Somebody says the same words together with the player.
 	void sayTogether(uint row, uint variant, uint otherRow, uint otherVariant);
 	void inventoryLine(uint row, uint variant);
 	bool startLine(int line);
 	void speak(uint32 id);
-	void finishSpeech();
+	void finishSpeech(uint cut = 0);
 
 	void startChapter1(uint boot);
 	void chapter1Goals(byte *goals) const;
@@ -354,6 +362,31 @@ private:
 	void talkToEdgar();
 	void setUpEdgarDialogue();
 	void edgarReply(uint menu, uint option);
+	void enterHallway();
+	void updateHallway();
+	bool isBeverleysDoorOpen() const;
+	bool playHallwayEntrance(uint way, bool atOnce);
+	void drawHallway();
+	void advanceJimmy();
+	void playJimmyRun(uint frame);
+	bool isJimmyStill() const;
+	void hallwayAction(byte spot, Verb verb, byte item);
+	void tryDoor(uint chunk);
+	void lookAtDoor();
+	void lookAtPicture(byte spot);
+	void showPortrait(uint eyes);
+	void jimmyAction(Verb verb, byte item);
+	void callJimmy(uint row, uint variant);
+	void wakeJimmy();
+	void leaveJimmy();
+	void offerPunch();
+	void serveJimmy();
+	void checkPlayer(bool opens);
+	void talkToJimmy();
+	void breakDoor();
+	void consoleJimmy();
+	void setUpJimmyDialogue();
+	void jimmyReply(uint menu, uint option);
 	void enterReadingRoom();
 	void updateReadingRoom();
 	bool playReadingRoomEntrance(uint way, bool atOnce);
@@ -430,7 +463,8 @@ private:
 	// The state that the robot goes to, when it can.
 	byte _robotWanted = 0;
 	byte _guardWanted[2] = {}, _guard = 0, _edgarWanted = 0;
-	bool _fitzCalled = false, _together = false;
+	bool _fitzCalled = false, _jimmyCalled = false, _together = false;
+	uint _jimmyBeats = 0;
 	Effect *_growl = nullptr;
 	uint _growlNumber = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
