@@ -34,9 +34,11 @@ void NextBigThingEngine::startChapter1(uint boot) {
 	}
 	_busy = true;
 	if (boot) {
-		// The number of a room can have the one of a way in after it. 200 is the beginning of chapter 2.
+		// The number of a room can have the one of a way in after it. 200 and 300 are the beginnings of chapters 2 and 3.
 		if (boot == 200)
 			startChapter2();
+		else if (boot == 300)
+			startChapter3();
 		else
 			enter(boot > 999 ? boot / 10 : boot, boot > 999 ? boot % 10 : 1);
 		_busy = false;
