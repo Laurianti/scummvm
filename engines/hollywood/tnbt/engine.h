@@ -163,6 +163,7 @@ private:
 	bool loadCovers();
 	bool openRoom(uint id);
 	void enter(uint id, uint way, bool atOnce = false);
+	void comeIn(uint way, bool atOnce);
 	// Some entrances are a part of the story. It is true when the player is already in its place.
 	bool playEntrance(uint way, bool &atOnce);
 	void placePlayer(Common::Point position, byte facing, byte frame = 0);
@@ -187,7 +188,7 @@ private:
 	bool hasItem(byte item) const;
 	void addItem(byte item);
 	void removeItem(byte item);
-	void take(byte item, uint row, uint variant);
+	void take(byte item, uint row, uint variant, uint room = 0);
 	void refuse();
 	// The lines are the ones of the inventory, or of a room.
 	void showItem(byte item, uint row, uint variant, int next = -1, uint room = 0);
@@ -353,6 +354,11 @@ private:
 	void talkToEdgar();
 	void setUpEdgarDialogue();
 	void edgarReply(uint menu, uint option);
+	void enterReadingRoom();
+	void updateReadingRoom();
+	bool playReadingRoomEntrance(uint way, bool atOnce);
+	void drawReadingRoom();
+	void readingRoomAction(byte spot, Verb verb);
 	void enterVestibule();
 	void updateVestibule();
 	bool playVestibuleEntrance(uint way, bool &atOnce);

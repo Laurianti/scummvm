@@ -102,6 +102,9 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kCoatCheck:
 		enterCoatCheck();
 		break;
+	case kReadingRoom:
+		enterReadingRoom();
+		break;
 	default:
 		break;
 	}
@@ -109,8 +112,13 @@ bool NextBigThingEngine::openRoom(uint id) {
 }
 
 void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {
+	if (openRoom(id) && !playEntrance(way, atOnce))
+		comeIn(way, atOnce);
+}
+
+void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 	RoomInfo::Entrance entrance;
-	if (!openRoom(id) || playEntrance(way, atOnce) || !_room.findEntrance(way, entrance))
+	if (!_room.findEntrance(way, entrance))
 		return;
 	if (atOnce) {
 		placePlayer(entrance.to, entrance.facing);
@@ -135,6 +143,8 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 		return playVestibuleEntrance(way, atOnce);
 	case kCoatCheck:
 		return playCoatCheckEntrance();
+	case kReadingRoom:
+		return playReadingRoomEntrance(way, atOnce);
 	default:
 		return false;
 	}
@@ -234,7 +244,7 @@ void NextBigThingEngine::removeItem(byte item) {
 		_held = 0;
 }
 
-void NextBigThingEngine::take(byte item, uint row, uint variant) {
+void NextBigThingEngine::take(byte item, uint row, uint variant, uint room) {
 	_held = 0;
 	toggleInventory();
 	wait(500);
@@ -243,7 +253,7 @@ void NextBigThingEngine::take(byte item, uint row, uint variant) {
 	playInterfaceSound(1);
 	_spot = item;
 	_cursorStart = _time;
-	say(row, variant);
+	speak(TextStore::textId(room ? room : _room.id, row, variant));
 	_spot = 0;
 	wait(500);
 	toggleInventory();
@@ -353,6 +363,9 @@ void NextBigThingEngine::runAction() {
 		case kCoatCheck:
 			coatCheckAction(action.spot, action.verb, action.item);
 			break;
+		case kReadingRoom:
+			readingRoomAction(action.spot, action.verb);
+			break;
 		default:
 			break;
 		}
@@ -403,6 +416,9 @@ void NextBigThingEngine::drawRoom() {
 		break;
 	case kCoatCheck:
 		drawCoatCheck();
+		break;
+	case kReadingRoom:
+		drawReadingRoom();
 		break;
 	default:
 		drawActor(false);
