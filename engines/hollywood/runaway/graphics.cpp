@@ -179,7 +179,7 @@ static bool isShadow(byte mode) {
 
 // Player frames are composed before scaling. Keep the edges and the
 // projected shadow translucent until the finished actor is drawn.
-static void drawSpriteSpan(uint32 *dst, const Graphics::PixelFormat &format, const byte *src, uint count, byte mode) {
+static void drawSpriteSpan(uint32 *dst, const Graphics::PixelFormat &format, const byte *src, uint count, byte mode, byte opacity) {
 	const Graphics::PixelFormat rgb565(2, 5, 6, 5, 0, 11, 5, 0, 0);
 	for (uint i = 0; i < count; ++i, ++dst) {
 		if (isShadow(mode)) {
@@ -209,7 +209,7 @@ static void drawSpriteSpan(uint32 *dst, const Graphics::PixelFormat &format, con
 				*dst = format.ARGBToColor(alpha, r, g, b);
 		} else if (mode == 6 || mode == 7) {
 			// 24-bit colors are stored as blue, green, red and an optional straight alpha.
-			const byte alpha = mode == 6 ? 255 : src[3];
+			const byte alpha = (mode == 6 ? 255 : src[3]) * opacity / 255;
 			if (alpha == 255) {
 				*dst = format.ARGBToColor(alpha, src[2], src[1], src[0]);
 			} else if (alpha) {
@@ -225,7 +225,7 @@ static void drawSpriteSpan(uint32 *dst, const Graphics::PixelFormat &format, con
 }
 
 void RoomGraphic::draw(Graphics::ManagedSurface &surface, Common::Point origin, uint frame, const Graphics::ManagedSurface *background,
-		Part part) const {
+		Part part, byte opacity) const {
 	if (frame >= frameCount() || ((_format == kMask || _format == kGlass) && !background))
 		return;
 	uint at = _offsets[frame];
@@ -247,7 +247,7 @@ void RoomGraphic::draw(Graphics::ManagedSurface &surface, Common::Point origin, 
 			assert(_format == kWideAnimation);
 			if (part != kWhole && isShadow(mode) != (part == kShadow))
 				continue;
-			drawSpriteSpan((uint32 *)surface.getBasePtr(x + first, y), surface.format, pixels + first * stride, last - first, mode);
+			drawSpriteSpan((uint32 *)surface.getBasePtr(x + first, y), surface.format, pixels + first * stride, last - first, mode, opacity);
 			continue;
 		}
 		const uint16 *room = nullptr;

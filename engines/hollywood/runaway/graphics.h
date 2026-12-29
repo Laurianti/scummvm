@@ -45,7 +45,7 @@ public:
 	uint frameCount() const { return _offsets.size(); }
 	// The parts are for 32-bit surfaces, where the shadow can need a color of its own.
 	void draw(Graphics::ManagedSurface &surface, Common::Point origin, uint frame = 0,
-			const Graphics::ManagedSurface *background = nullptr, Part part = kWhole) const;
+			const Graphics::ManagedSurface *background = nullptr, Part part = kWhole, byte opacity = 255) const;
 
 private:
 	bool readFrames(const byte *descriptors, uint frames, uint start);

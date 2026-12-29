@@ -84,12 +84,12 @@ bool NextBigThingEngine::loadGraphic(uint chunk) {
 	return _graphics.contains(chunk) || _graphics[chunk].load(_archive, chunk, RoomGraphic::kWideAnimation);
 }
 
-void NextBigThingEngine::drawAnimation(uint chunk, uint frame) {
+void NextBigThingEngine::drawAnimation(uint chunk, uint frame, byte alpha) {
 	if (!loadGraphic(chunk)) {
 		fail("Cannot read a scene graphic");
 		return;
 	}
-	_graphics[chunk].draw(_screen, Common::Point(-_camera.x, -_camera.y), frame);
+	_graphics[chunk].draw(_screen, Common::Point(-_camera.x, -_camera.y), frame, nullptr, RoomGraphic::kWhole, alpha);
 }
 
 Common::Rect NextBigThingEngine::playerBounds(byte facing, uint frame, RoomGraphic::Part part) const {

@@ -227,7 +227,7 @@ private:
 	void fadeLight(float light, float step);
 	void waitForLight();
 	void dimScreen();
-	void drawAnimation(uint chunk, uint frame);
+	void drawAnimation(uint chunk, uint frame, byte alpha = 255);
 	Figure playerFigure() const;
 	void drawPlayer(const Figure &figure, float opacity);
 	void drawPlayerPart(const Figure &figure, float opacity, RoomGraphic::Part part, const Common::Rect &bounds);
