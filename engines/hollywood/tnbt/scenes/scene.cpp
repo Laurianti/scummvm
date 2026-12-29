@@ -127,6 +127,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kLounge: enterLounge(); break;
 	case kColdRoom: enterColdRoom(); break;
 	case kTrophyRoom: enterTrophyRoom(); break;
+	case kBalcony: enterBalcony(); break;
 	default:
 		break;
 	}
@@ -205,6 +206,16 @@ void NextBigThingEngine::updatePlace() {
 	if (_fading) {
 		const float left = 1 - MIN<uint32>(_time - _fadeTime, kFadeSteps * kFrameTime) / (float)(kFadeSteps * kFrameTime);
 		_camera += Common::Point((_fadeCamera.x - _camera.x) * left, (_fadeCamera.y - _camera.y) * left);
+	}
+}
+
+void NextBigThingEngine::panCamera(Common::Point corner, uint duration) {
+	const Common::Point from = _camera;
+	const uint32 start = gameTime();
+	while (running() && _camera != corner) {
+		const float part = poll(false) ? 1 : MIN((gameTime() - start) / (float)duration, 1.0f);
+		_camera = from + Common::Point((corner.x - from.x) * part, (corner.y - from.y) * part);
+		tick();
 	}
 }
 
@@ -458,6 +469,7 @@ void NextBigThingEngine::runAction() {
 		case kLounge: loungeAction(action.spot, action.verb, action.item); break;
 		case kColdRoom: coldRoomAction(action.spot, action.verb, action.item); break;
 		case kTrophyRoom: trophyRoomAction(action.spot, action.verb, action.item); break;
+		case kBalcony: balconyAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -523,6 +535,7 @@ void NextBigThingEngine::drawRoom() {
 	case kLounge: drawLounge(); break;
 	case kColdRoom: drawColdRoom(); break;
 	case kTrophyRoom: drawTrophyRoom(); break;
+	case kBalcony: drawBalcony(); break;
 	default:
 		drawActor(false);
 		break;

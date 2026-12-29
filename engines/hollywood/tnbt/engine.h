@@ -190,6 +190,8 @@ private:
 	bool playEntrance(uint way, bool &atOnce);
 	void placePlayer(Common::Point position, byte facing, byte frame = 0);
 	void updatePlace();
+	// The screen goes to another corner of the room, while the player stays where it is.
+	void panCamera(Common::Point corner, uint duration);
 	void walkTo(int x, int y, byte facing = 0xff);
 	void startWalk(Common::Point target, byte facing, bool stop = true);
 	void walkInView(Common::Point target, byte facing, bool stop = true);
@@ -608,7 +610,6 @@ private:
 	void goThroughHatch();
 	bool becomeVolunteer();
 	void leaveFly();
-	void panCamera(int x);
 	void explainScale(bool asks);
 	void meetFly();
 	void callFly();
@@ -766,6 +767,14 @@ private:
 	void loweredBoxAction(Verb verb, byte item);
 	void bearAction(Verb verb, byte item);
 	void lookAtFishHead();
+	void enterBalcony();
+	void drawBalcony();
+	void balconyAction(byte spot, Verb verb, byte item);
+	void curtainRingAction(Verb verb, byte item);
+	void useSkiPoleWithCurtainRing();
+	void openDome();
+	void turnCurtainRing();
+	void lookAtFootbridge();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

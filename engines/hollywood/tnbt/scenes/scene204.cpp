@@ -739,27 +739,17 @@ void NextBigThingEngine::leaveFly() {
 	moveVisitor(0);
 }
 
-void NextBigThingEngine::panCamera(int x) {
-	const uint kPanTime = 1000;
-	const int from = _camera.x;
-	const uint32 start = gameTime();
-	while (running() && _camera.x != x) {
-		const uint elapsed = poll(false) ? kPanTime : MIN<uint>(gameTime() - start, kPanTime);
-		_camera.x = from + (x - from) * (int)elapsed / (int)kPanTime;
-		tick();
-	}
-}
-
 void NextBigThingEngine::explainScale(bool asks) {
 	// Everybody looks at the scale, in the corner of the ship.
-	const int x = _camera.x;
-	panCamera(_room.scrolling.right);
+	const uint kPanTime = 1000;
+	const Common::Point corner = _camera;
+	panCamera(Common::Point(_room.scrolling.right, corner.y), kPanTime);
 	if (asks) {
 		say(92, 6);
 		say(93, 6);
 	}
 	say(93, 7);
-	panCamera(x);
+	panCamera(corner, kPanTime);
 	say(92, 8);
 	say(93, 8);
 }
