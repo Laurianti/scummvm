@@ -320,6 +320,8 @@ void NextBigThingEngine::examine(byte item) {
 		examineChapter1(item);
 	else if (chapter() == 2)
 		examineChapter2(item);
+	else if (chapter() == 3)
+		examineChapter3(item);
 }
 
 void NextBigThingEngine::combine(byte item) {
@@ -327,6 +329,8 @@ void NextBigThingEngine::combine(byte item) {
 		combineChapter1(item);
 	else if (chapter() == 2)
 		combineChapter2(item);
+	else if (chapter() == 3)
+		combineChapter3(item);
 }
 
 void NextBigThingEngine::startAction(byte spot, Verb verb) {

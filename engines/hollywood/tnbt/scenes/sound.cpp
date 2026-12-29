@@ -97,6 +97,8 @@ void NextBigThingEngine::updateSounds() {
 		updateChapter1Sounds();
 	else if (chapter() == 2)
 		updateChapter2Sounds();
+	else if (chapter() == 3)
+		updateChapter3Sounds();
 }
 
 void NextBigThingEngine::stopSounds() {
@@ -128,6 +130,8 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 			advanceChapter1Sounds(kStep);
 		else if (chapter() == 2)
 			advanceChapter2Sounds(kStep);
+		else if (chapter() == 3)
+			advanceChapter3Sounds(kStep);
 	}
 }
 

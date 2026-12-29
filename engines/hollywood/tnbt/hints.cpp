@@ -142,6 +142,8 @@ void NextBigThingEngine::showHelp() {
 		chapter1Hint();
 	else if (chapter() == 2)
 		chapter2Hint();
+	else if (chapter() == 3)
+		chapter3Hint();
 	flags[kHintChapter] = chapter();
 	_helpMovie.reset();
 	_hintPicture.free();

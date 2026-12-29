@@ -346,6 +346,14 @@ private:
 	void examineChapter2(byte item);
 	void combineChapter2(byte item);
 	void useNoPressPass();
+	void chapter3Goals(byte *goals) const;
+	void chapter3Hint();
+	void updateChapter3Sounds();
+	void advanceChapter3Sounds(uint elapsed);
+	void chapter3MovieCue(const Common::String &name, uint frame);
+	void examineChapter3(byte item);
+	void combineChapter3(byte item);
+	void useNoTickets();
 	void addToKit(Flag part);
 	bool isKitComplete() const;
 	ItemInfo chapter1Item(byte item) const;

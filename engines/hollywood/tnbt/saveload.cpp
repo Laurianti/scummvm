@@ -26,7 +26,7 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-static const byte kSaveVersion = 6;
+static const byte kSaveVersion = 7;
 
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
 	return !_busy && _room.id && !_inventory && !_summary && !_held && !_walk.active();

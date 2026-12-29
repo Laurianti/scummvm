@@ -109,7 +109,7 @@ byte NextBigThingEngine::buttonAt(Common::Point position) const {
 bool NextBigThingEngine::isButtonEnabled(byte button) const {
 	switch (button) {
 	case kHelpButton:
-		return _state.difficulty < kMedium && chapter() <= 2;
+		return _state.difficulty < kMedium && chapter() <= 3;
 	case kHotspotsButton:
 		return _state.difficulty < kHard;
 	default:
@@ -377,6 +377,8 @@ void NextBigThingEngine::click(bool right) {
 			examine(spot);
 		else if (chapter() == 2 && spot == kNoPressPass)
 			useNoPressPass();
+		else if (chapter() == 3 && spot == kNoTickets)
+			useNoTickets();
 		else
 			_held = spot;
 		_busy = false;

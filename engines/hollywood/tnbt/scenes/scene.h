@@ -103,6 +103,28 @@ enum Flag {
 	kUsedSprayCansWithTeletransporterBooth206, kUsedTeletransporterBooth206, kUsedTrapdoor206, kVisitedRoom206, kAsked208_92_0,
 	kAsked208_92_3, kSeenGraffiti208, kSeenKajdanovski208, kSeenLeaf208, kSeenSprays208, kTalkedToKajdanovski208,
 	kTalkedToKajdanovski208_2, kUsedLeaf208, kUsedSprays208, kVisitedRoom208,
+	// Chapter 3. The number is the one of the room.
+	kExaminedBat300, kExaminedBeetle300, kExaminedCoin300, kExaminedDagger300, kExaminedEmergencySign300, kExaminedMagicWand300,
+	kExaminedNoTickets300, kExaminedPyramid300, kExaminedRemoteControl300, kExaminedStaff300, kExaminedTopHat300,
+	kFoundPassage300, kOpenedBookOfTheDead300, kUsedBat300, kUsedDagger300, kUsedNoTickets300, kAsked301_92_1, kAsked301_92_11,
+	kAsked301_92_13, kAsked301_94_0, kAsked301_94_1, kAsked301_94_3, kEmbraceLine301, kEmbraced301, kReleaseLine301,
+	kSeenBath301, kSeenBed301, kSeenKromHa301, kSeenPlant301, kSeenVase301, kSeenVase301_2, kTookCoin301, kUsedBath301,
+	kUsedBed301, kUsedPlant301, kUsedThingsWithBath301, kUsedThingsWithKromHa301, kUsedVase301, kVisitedRoom301,
+	kAsked302_94_34, kFailedExams302, kFinalAnswers302, kGaveCoin302, kGaveDagger302, kGaveEmergencySign302, kGaveEverything302,
+	kGavePyramid302, kGaveStaff302, kHieroglyph302, kHieroglyph302_2, kHieroglyph302_3, kHieroglyph302_4, kHieroglyph302_5,
+	kHieroglyph302_6, kHieroglyph302_7, kHieroglyph302_8, kOracleNames302, kOraclePose302, kPostponedExam302, kRightAnswers302,
+	kSeenBirdwoman302, kSeenEmergencySign302, kSeenFishbowl302, kSeenOracle302, kSeenSmallObject302, kSeenStatue302,
+	kTookBeetle302, kTookEmergencySign302, kUsedBatWithOracle302, kUsedBirdwoman302, kUsedEmergencySign302, kUsedFishbowl302,
+	kUsedSmallObject302, kUsedThingsWithFishbowl302, kVisitedRoom302, kWentToEmergencyExit302, kSeenEye303, kSeenEye303_2,
+	kSeenGuard303, kSeenPond303, kSeenSnake303, kSeenStatue303, kShownBook303, kTalkedToGuard303, kTookBookOfTheDead303,
+	kTookStaff303, kUsedPond303, kUsedSnake303, kUsedThingsWithPond303, kMummyPlace304, kMummySteps304, kOpenedSarcophagus304,
+	kSeenMummy304, kTookDagger304, kUsedThingsWithSarcophagus304, kVisitedRoom304, kWrongSarcophagi304, kAsked305_92_0,
+	kAsked305_94_1, kAsked305_94_12, kAsked305_94_4, kMetPazzo305, kSeenCarrot305, kSeenDucky305, kSeenPazzo305,
+	kSeenSarcophagus305, kSeenTeletransporterBooth305, kSeenTrick305, kSeenVomitorium305, kTalkedToPazzo305, kTookMagicWand305,
+	kTookPyramid305, kUsedBatWithDucky305, kUsedBatWithPazzo305, kUsedCarrot305, kUsedRemoteControlWithTeletransporterBooth305,
+	kUsedSarcophagus305, kUsedTopHatWithDucky305, kWentToTeletransporterBooth305, kWentToVomitorium305, kSeenPyramid309,
+	kSeenSpinningRabbit309, kUsedBatWithPyramid309, kUsedMagicWandWithSpinningTopHat309, kUsedPyramid309,
+	kUsedSpinningRabbit309, kUsedSpinningTopHat309, kUsedTopHatWithPyramid309, kVisitedRoom309,
 	kFlagCount
 };
 
