@@ -208,7 +208,7 @@ void NextBigThingEngine::quarrelWithDan() {
 void NextBigThingEngine::leanOnCar(bool closer) {
 	if (closer) {
 		animate(kTalkChunk, 27, 32);
-		playFootstep(false);
+		playStep(0.63f);
 		playEffect(41, 0.57f);
 	} else {
 		animate(kTalkChunk, 33, 28);
@@ -247,7 +247,7 @@ void NextBigThingEngine::talkToDan() {
 	}
 	_inConversation = false;
 	animate(kTalkChunk, 7, 1);
-	playFootstep(false);
+	playStep(0.63f);
 }
 
 void NextBigThingEngine::setUpDanDialogue() {

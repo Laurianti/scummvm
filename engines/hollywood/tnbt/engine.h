@@ -240,7 +240,8 @@ private:
 	bool playMovie(const Common::String &name, bool hold = false, uint first = 1, uint last = 0);
 	void movieCue(const Common::String &name, uint frame);
 	void playEffect(uint sample, float side = 0.5f, float volume = 1);
-	void playFootstep(bool stop);
+	// On the floor where the player is, or on another one.
+	void playStep(float side, int surface = -1, bool stop = false);
 	void say(uint row, uint variant);
 	void inventoryLine(uint row, uint variant);
 	bool startLine(int line);

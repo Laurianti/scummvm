@@ -255,7 +255,7 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 				_ghost.zone = zone;
 			_fading = _walk.active();
 		} else if (steps) {
-			playFootstep(!_walk.frame());
+			playStep((float)(_state.position.x - _camera.x) / kWidth, -1, !_walk.frame());
 		}
 		updatePlace();
 	}
