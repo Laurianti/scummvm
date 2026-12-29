@@ -22,21 +22,82 @@
 #ifndef HOLLYWOOD_TNBT_ROOM_H
 #define HOLLYWOOD_TNBT_ROOM_H
 
+#include "common/array.h"
+#include "common/hashmap.h"
 #include "common/rect.h"
 
 namespace Hollywood {
+
+class ChunkArchive;
+
 namespace NextBigThing {
 
-// RESOURCE.TAB describes every room: its size, scrolling, lighting and hotspots.
+// Each pixel of a room belongs to an area. Nine maps give the walking zone, the hotspot, the lights... of the areas.
+class RoomMap {
+public:
+	enum Map { kZone, kHotspot, kLight, kSurface = 6, kHeight, kSlope, kMapCount };
+
+	bool load(ChunkArchive &archive, uint chunk, int width, int height);
+	byte at(Map map, Common::Point position) const;
+	// A scene can close a zone, or give the areas of a hotspot to another one. The routes only know the first zones.
+	void change(Map map, byte from, byte to);
+	byte firstZone(Common::Point position) const;
+
+private:
+	enum { kMapSize = 0x10000 };
+
+	int area(Common::Point position) const;
+
+	int _width = 0, _height = 0;
+	Common::Array<uint16> _areas;
+	Common::Array<byte> _maps, _firstMaps;
+};
+
+// RESOURCE.TAB describes every room: its size, scrolling, perspective, lighting and hotspots.
 struct RoomInfo {
-	enum { kHotspotCount = 32 };
+	enum { kHotspotCount = 32, kLightGroups = 4 };
+
+	// Three points of the floor and their values make a plane.
+	struct Plane {
+		float x = 0, y = 0, z = 1, offset = 0;
+
+		float at(Common::Point position) const { return (position.x * x + position.y * y + offset) / -z; }
+	};
+
+	// The light multiplies the colors of the player, from a corner to the others. The shadow has its own color and strength.
+	struct Light {
+		uint16 corners[4][3];
+		byte shadow[4];
+	};
+	// All the lights at the place of the player.
+	struct PlayerLight {
+		float corners[4][3];
+		float shadow[4];
+	};
+
+	struct Hotspot {
+		byte verbs = 0, verb = 0, facing = 0xff;
+		bool leavesAtOnce = false;
+		Common::Point walkPoint, turnPoint;
+		// Where the hotspot is, to choose on which side of the cursor its name goes.
+		Common::Point namePoint;
+	};
 
 	bool load(uint room);
+	// The corner of the screen when the player is at a point.
+	Common::Point camera(Common::Point position) const;
+	// The size of the player at a point, in thousandths, and how much it leans, in radians.
+	uint playerHeight(const RoomMap &map, Common::Point position) const;
+	float playerSlope(const RoomMap &map, Common::Point position) const;
+	PlayerLight playerLight(const RoomMap &map, Common::Point position) const;
 
 	uint id = 0;
 	int width = 0, height = 0;
-	// Where each hotspot is, to choose on which side of the cursor its name goes.
-	Common::Point namePoints[kHotspotCount];
+	// The screen moves inside the first one while the player moves inside the second one.
+	Common::Rect scrolling, scrollingPlayer;
+	Common::HashMap<byte, Plane> heights, slopes;
+	Common::HashMap<byte, Light> lights[kLightGroups];
+	Hotspot hotspots[kHotspotCount];
 };
 
 } // End of namespace NextBigThing

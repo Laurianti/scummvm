@@ -19,10 +19,8 @@
  *
  */
 
-#include "common/algorithm.h"
 #include "common/config-manager.h"
 #include "common/debug.h"
-#include "common/endian.h"
 #include "common/events.h"
 #include "common/file.h"
 #include "common/fs.h"
@@ -89,7 +87,8 @@ bool NextBigThingEngine::loadRoom(uint room) {
 		return false;
 	const uint chunks = file.readUint32LE() / 4;
 	file.close();
-	if (!_archive.open(name, chunks, true) || !loadBackground(0) || !loadMask(1))
+	if (!_archive.open(name, chunks, true) || !loadBackground(0) ||
+			!_map.load(_archive, 1, _room.width, _room.height))
 		return false;
 	// Only the parking lot has its own graphics so far.
 	return room != kParkingLot || (loadGraphic(4, _foreground) && loadGraphic(8, _liz));
@@ -112,31 +111,6 @@ bool NextBigThingEngine::loadBackground(uint chunk) {
 	return _background.w == _room.width && _background.h == _room.height && _background.format == _screen.format;
 }
 
-bool NextBigThingEngine::loadMask(uint chunk) {
-	const uint kMapsSize = 9 * 0x10000;
-	Common::Array<byte> packed;
-	if (!_archive.readVariableChunk(chunk, packed) || packed.size() % 4 ||
-			!_archive.readVariableChunk(chunk + 1, _maps) || _maps.size() != kMapsSize)
-		return false;
-	_mask.resize(_background.w * _background.h);
-	uint offset = 0;
-	// Some rooms have more rows of areas than the background: like the original, stop at the last row.
-	for (uint i = 0; i < packed.size() && offset < _mask.size(); i += 4) {
-		const uint16 area = READ_LE_UINT16(&packed[i]);
-		const uint length = MIN<uint>(READ_LE_UINT16(&packed[i + 2]), _mask.size() - offset);
-		Common::fill(_mask.begin() + offset, _mask.begin() + offset + length, area);
-		offset += length;
-	}
-	return offset == _mask.size();
-}
-
-byte NextBigThingEngine::hotspotAt(Common::Point position) const {
-	const uint kHotspotMap = 0x10000;
-	if (position.x < 0 || position.x >= _background.w || position.y < 0 || position.y >= _background.h)
-		return 0;
-	return _maps[kHotspotMap + _mask[position.y * _background.w + position.x]];
-}
-
 bool NextBigThingEngine::loadGraphic(uint chunk, RoomGraphic &graphic) {
 	return graphic.load(_archive, chunk, RoomGraphic::kWideAnimation);
 }
@@ -146,7 +120,7 @@ void NextBigThingEngine::processEvents() {
 	while (_eventMan->pollEvent(event)) {
 		if (event.type == Common::EVENT_MOUSEMOVE) {
 			_mouse = event.mouse;
-			_hotspot = hotspotAt(_mouse);
+			_hotspot = _map.at(RoomMap::kHotspot, _mouse);
 		} else if (event.type == Common::EVENT_LBUTTONDOWN && !_gesture) {
 			_gesture = true;
 			_gestureStart = _system->getMillis();
@@ -172,7 +146,7 @@ void NextBigThingEngine::drawHotspotName() {
 	if (name.empty() || _hotspot >= RoomInfo::kHotspotCount)
 		return;
 	// The name goes on the side of the cursor that has more room on the screen.
-	const Common::Point hotspot = _room.namePoints[_hotspot];
+	const Common::Point hotspot = _room.hotspots[_hotspot].namePoint;
 	const int width = _font.getStringWidth(name), margin = kCursorSize / 2;
 	const int x = hotspot.x < kWidth / 2 ? _mouse.x + margin : _mouse.x - margin - width;
 	const int y = hotspot.y < kHeight / 2 ? _mouse.y + margin : _mouse.y - margin - _font.getFontHeight();
