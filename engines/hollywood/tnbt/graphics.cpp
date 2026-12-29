@@ -274,5 +274,29 @@ void NextBigThingEngine::drawPlayer(const Figure &figure, float opacity) {
 	}
 }
 
+void NextBigThingEngine::fadeLight(float light, float step) {
+	_lightWanted = light;
+	_lightStep = step;
+}
+
+void NextBigThingEngine::waitForLight() {
+	while (running() && _light != _lightWanted) {
+		poll(false);
+		tick();
+	}
+}
+
+void NextBigThingEngine::dimScreen() {
+	const uint part = 256 * _light;
+	for (int y = 0; y < kHeight; ++y) {
+		uint32 *pixel = (uint32 *)_screen.getBasePtr(0, y);
+		for (int x = 0; x < kWidth; ++x, ++pixel) {
+			byte r, g, b;
+			_screen.format.colorToRGB(*pixel, r, g, b);
+			*pixel = _screen.format.RGBToColor(r * part / 256, g * part / 256, b * part / 256);
+		}
+	}
+}
+
 } // End of namespace NextBigThing
 } // End of namespace Hollywood

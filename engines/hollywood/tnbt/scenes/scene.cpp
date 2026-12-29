@@ -84,6 +84,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	_animation = _companion = -1;
 	_inConversation = _fading = false;
 	_action = Action();
+	_light = _lightWanted = 1;
 	_spot = _exitSpot = 0;
 	_inventory = false;
 	updateSounds();

@@ -482,6 +482,8 @@ void NextBigThingEngine::draw() {
 		drawInventory();
 	else
 		drawRoom();
+	if (_light < 1)
+		dimScreen();
 	if (_pageFrame.w)
 		drawPage();
 	drawToolbar();

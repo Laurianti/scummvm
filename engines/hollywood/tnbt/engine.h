@@ -223,6 +223,10 @@ private:
 	void leanPlayer(bool right);
 	void drawAnimation(uint chunk, uint frame);
 	Figure playerFigure() const;
+	// All the picture gets darker or lighter, by a step at each frame.
+	void fadeLight(float light, float step);
+	void waitForLight();
+	void dimScreen();
 	void drawPlayer(const Figure &figure, float opacity);
 	void drawPlayerPart(const Figure &figure, float opacity, RoomGraphic::Part part, const Common::Rect &bounds);
 
@@ -518,6 +522,7 @@ private:
 	Effect *_growl = nullptr;
 	uint _growlNumber = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
+	float _light = 1, _lightWanted = 1, _lightStep = 0;
 	byte _event = 0;
 	// What a scene has to remember until the player leaves. Each scene gives its own names to them.
 	int _sceneValues[kSceneValueCount] = {};
