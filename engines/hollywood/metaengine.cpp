@@ -168,6 +168,9 @@ void HollywoodMetaEngine::getSavegameThumbnail(Graphics::Surface &thumb) {
 	if (g_engine && (_game == kRunaway || _game == kRunaway2 || _game == kRunaway3) && static_cast<RunawayMenuEngine *>(g_engine)->copySaveThumbnail(thumb)) {
 		return;
 	}
+	if (g_engine && _game == kNextBigThing && static_cast<NextBigThing::NextBigThingEngine *>(g_engine)->copySaveThumbnail(thumb)) {
+		return;
+	}
 
 	Graphics::createThumbnail(thumb);
 }

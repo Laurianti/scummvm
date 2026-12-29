@@ -44,6 +44,11 @@ public:
 	void initializePath(const Common::FSNode &path) override;
 	Common::Error run() override;
 	bool hasFeature(EngineFeature feature) const override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
+	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
+	bool copySaveThumbnail(Graphics::Surface &thumbnail);
 
 private:
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80 };

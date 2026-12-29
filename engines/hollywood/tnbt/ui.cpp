@@ -247,6 +247,10 @@ void NextBigThingEngine::click(bool right) {
 		toggleInventory();
 		return;
 	}
+	if (spot == kMenuButton) {
+		openMainMenuDialog();
+		return;
+	}
 	_busy = true;
 	if (spot == kHotspotsButton) {
 		showHotspots();

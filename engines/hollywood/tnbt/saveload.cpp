@@ -1,0 +1,87 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "common/stream.h"
+#include "graphics/scaler.h"
+#include "hollywood/tnbt/engine.h"
+
+namespace Hollywood {
+namespace NextBigThing {
+
+static const byte kSaveVersion = 1;
+
+bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
+	return canLoadGameStateCurrently() && !_inventory && !_held;
+}
+
+bool NextBigThingEngine::canLoadGameStateCurrently(Common::U32String *) {
+	return !_busy && _room.id;
+}
+
+bool NextBigThingEngine::copySaveThumbnail(Graphics::Surface &thumbnail) {
+	if (!canSaveGameStateCurrently())
+		return false;
+	drawRoom();
+	return createThumbnail(&thumbnail, &_screen);
+}
+
+Common::Error NextBigThingEngine::saveGameStream(Common::WriteStream *stream, bool) {
+	if (!canSaveGameStateCurrently())
+		return Common::kWritingFailed;
+	stream->writeByte(kSaveVersion);
+	stream->writeUint16LE(_state.room);
+	stream->writeSint16LE(_state.position.x);
+	stream->writeSint16LE(_state.position.y);
+	stream->writeByte(_state.facing);
+	stream->write(_state.flags, kFlagCount);
+	stream->writeByte(_state.items.size());
+	for (byte item : _state.items)
+		stream->writeByte(item);
+	return stream->err() ? Common::kWritingFailed : Common::kNoError;
+}
+
+Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *stream) {
+	if (stream->readByte() != kSaveVersion)
+		return Common::kReadingFailed;
+	State state;
+	state.room = stream->readUint16LE();
+	state.position.x = stream->readSint16LE();
+	state.position.y = stream->readSint16LE();
+	state.facing = stream->readByte();
+	if (stream->read(state.flags, kFlagCount) != kFlagCount || state.facing > 7)
+		return Common::kReadingFailed;
+	for (uint count = stream->readByte(); count; --count) {
+		const byte item = stream->readByte();
+		if (!item || item > kAlienKit)
+			return Common::kReadingFailed;
+		state.items.push_back(item);
+	}
+	if (stream->err() || stream->eos())
+		return Common::kReadingFailed;
+	_state = state;
+	_held = 0;
+	_effect.stop();
+	enter(state.room, state.position, state.facing);
+	return _error;
+}
+
+} // End of namespace NextBigThing
+} // End of namespace Hollywood

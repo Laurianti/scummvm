@@ -42,7 +42,8 @@ void NextBigThingEngine::initializePath(const Common::FSNode &path) {
 }
 
 bool NextBigThingEngine::hasFeature(EngineFeature feature) const {
-	return feature == kSupportsReturnToLauncher || feature == kSupportsSubtitleOptions;
+	return feature == kSupportsReturnToLauncher || feature == kSupportsSubtitleOptions ||
+		feature == kSupportsSavingDuringRuntime || feature == kSupportsLoadingDuringRuntime;
 }
 
 bool NextBigThingEngine::running() const {
@@ -67,7 +68,10 @@ Common::Error NextBigThingEngine::run() {
 	syncSoundSettings();
 	_mouse = _eventMan->getMousePos();
 	_time = _system->getMillis();
-	startChapter1(ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : 0);
+	if (ConfMan.hasKey("save_slot"))
+		_error = loadGameState(ConfMan.getInt("save_slot"));
+	else
+		startChapter1(ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : 0);
 	while (running()) {
 		poll(true);
 		if (running())
