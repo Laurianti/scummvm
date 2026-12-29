@@ -46,6 +46,8 @@ class VideoDecoder;
 namespace Hollywood {
 namespace NextBigThing {
 
+struct WorkPlace;
+
 class NextBigThingEngine : public RunawayMenuEngine {
 public:
 	explicit NextBigThingEngine(OSystem *system);
@@ -329,6 +331,7 @@ private:
 	void combineChapter1(byte item);
 	void endChapter1();
 	void startChapter2();
+	void startChapter3();
 	void chapter2Goals(byte *goals) const;
 	void chapter2Hint();
 	void updateChapter2Sounds();
@@ -343,6 +346,7 @@ private:
 	bool isKitComplete() const;
 	ItemInfo chapter1Item(byte item) const;
 	ItemInfo chapter2Item(byte item) const;
+	ItemInfo chapter3Item(byte item) const;
 	void admireKit();
 	void enterParkingLot();
 	void updateParkingLot();
@@ -474,6 +478,20 @@ private:
 	void newspapersAction(Verb verb, byte item);
 	void restOnSofa();
 	void getUpFromSofa();
+	void enterBackyard();
+	void updateBackyard();
+	bool playBackyardEntrance(uint way, bool atOnce);
+	void drawBackyard();
+	bool isWorkerStill() const;
+	void moveWorker(byte state);
+	void advanceWorker();
+	void cleanWall(const WorkPlace &place);
+	void backyardAction(byte spot, Verb verb, byte item);
+	void kajdanovskiAction(Verb verb, byte item);
+	void graffitiAction(Verb verb, byte item);
+	void setUpBackyardDialogue();
+	void talkToKajdanovski();
+	void backyardReply(uint menu, uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

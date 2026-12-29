@@ -82,6 +82,8 @@ bool NextBigThingEngine::openRoom(uint id) {
 	for (Actor &actor : _actors)
 		actor = Actor();
 	Common::fill(_sceneValues, _sceneValues + kSceneValueCount, 0);
+	for (Effect &effect : _ownEffects)
+		effect.fadeOut(200);
 	_actorTime = 0;
 	_animation = _companion = -1;
 	_light = _lightWanted = 1;
@@ -101,6 +103,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kBeverleysOffice: enterBeverleysOffice(); break;
 	case kReadingRoom: enterReadingRoom(); break;
 	case kStoreroom: enterStoreroom(); break;
+	case kBackyard: enterBackyard(); break;
 	default:
 		break;
 	}
@@ -142,6 +145,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kBeverleysOffice: return playBeverleysOfficeEntrance(way, atOnce);
 	case kReadingRoom: return playReadingRoomEntrance(way, atOnce);
 	case kStoreroom: return playStoreroomEntrance(way, atOnce);
+	case kBackyard: return playBackyardEntrance(way, atOnce);
 	default:
 		return false;
 	}
@@ -269,7 +273,7 @@ void NextBigThingEngine::refuse() {
 }
 
 NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
-	return chapter() == 1 ? chapter1Item(item) : chapter2Item(item);
+	return chapter() == 1 ? chapter1Item(item) : chapter() == 2 ? chapter2Item(item) : chapter3Item(item);
 }
 
 void NextBigThingEngine::showItem(byte item, uint row, uint variant, int second, int third, uint room) {
@@ -370,6 +374,7 @@ void NextBigThingEngine::runAction() {
 		case kBeverleysOffice: beverleysOfficeAction(action.spot, action.verb, action.item); break;
 		case kReadingRoom: readingRoomAction(action.spot, action.verb); break;
 		case kStoreroom: storeroomAction(action.spot, action.verb, action.item); break;
+		case kBackyard: backyardAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -416,6 +421,7 @@ void NextBigThingEngine::drawRoom() {
 	case kBeverleysOffice: drawBeverleysOffice(); break;
 	case kReadingRoom: drawReadingRoom(); break;
 	case kStoreroom: drawStoreroom(); break;
+	case kBackyard: drawBackyard(); break;
 	default:
 		drawActor(false);
 		break;
@@ -430,6 +436,7 @@ void NextBigThingEngine::advanceActors() {
 	case kVestibule: advanceVestibule(); break;
 	case kCoatCheck: advanceEdgar(); break;
 	case kHallway: advanceJimmy(); break;
+	case kBackyard: advanceWorker(); break;
 	default:
 		break;
 	}
@@ -451,6 +458,7 @@ bool NextBigThingEngine::areActorsStill() const {
 	case kVestibule: return isGuardStill();
 	case kCoatCheck: return !_edgarWanted || _actors[kEdgar].state() == _edgarWanted;
 	case kHallway: return isJimmyStill();
+	case kBackyard: return isWorkerStill();
 	default:
 		return true;
 	}
@@ -469,6 +477,10 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 	case kMansion: _robotWanted = event == 1 ? kRobotListens : kRobotStands; break;
 	case kHall: _actors[kFitz].set(event == 1 ? kHostLeansForward : kHostDrawsBack); break;
 	case kVestibule: _guardWanted[_guard] = event == 1 ? kGuardListens : kGuardThreatens; break;
+	case kBackyard:
+		if (event == 2 && _actors[kEdgar].state() == 18)
+			moveWorker(19);
+		break;
 	default:
 		break;
 	}
