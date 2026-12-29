@@ -107,9 +107,11 @@ byte NextBigThingEngine::buttonAt(Common::Point position) const {
 bool NextBigThingEngine::isButtonEnabled(byte button) const {
 	switch (button) {
 	case kHelpButton:
-		return _state.difficulty < kMedium;
+		return _state.difficulty < kMedium && chapter() == 1;
 	case kHotspotsButton:
 		return _state.difficulty < kHard;
+	case kSummaryButton:
+		return chapter() == 1;
 	default:
 		return true;
 	}

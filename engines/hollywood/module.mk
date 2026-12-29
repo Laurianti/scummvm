@@ -414,6 +414,7 @@ MODULE_OBJS = \
 	tnbt/video.o \
 	tnbt/walk.o \
 	tnbt/scenes/chapter1.o \
+	tnbt/scenes/chapter2.o \
 	tnbt/scenes/rooms.o \
 	tnbt/scenes/scene.o \
 	tnbt/scenes/scene101.o \

@@ -305,8 +305,12 @@ private:
 	void playPartyMusic(float volume, float side);
 	void examineChapter1(byte item);
 	void combineChapter1(byte item);
+	void endChapter1();
+	void startChapter2();
 	void addToKit(Flag part);
 	bool isKitComplete() const;
+	ItemInfo chapter1Item(byte item) const;
+	ItemInfo chapter2Item(byte item) const;
 	void admireKit();
 	void enterParkingLot();
 	void updateParkingLot();

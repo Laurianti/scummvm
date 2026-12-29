@@ -254,13 +254,13 @@ void NextBigThingEngine::chapter1Hint() {
 	}
 }
 
-NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
-	static const ItemInfo chapter1[] = {
+NextBigThingEngine::ItemInfo NextBigThingEngine::chapter1Item(byte item) const {
+	static const ItemInfo items[] = {
 		{0, 1, 49}, {1, 50, 98}, {2, 99, 147}, {3, 148, 196}, {4, 197, 245}, {5, 246, 294}, {6, 295, 343},
 		{7, 344, 392}, {8, 393, 441}, {9, 442, 538}, {10, 636, 684}, {11, 685, 733}, {12, 734, 782}, {13, 783, 831}
 	};
-	assert(item && item <= ARRAYSIZE(chapter1));
-	ItemInfo info = chapter1[item - 1];
+	assert(item && item <= ARRAYSIZE(items));
+	ItemInfo info = items[item - 1];
 	const byte *flags = _state.flags;
 	if (item == kNotebook && flags[kReadNotebook]) {
 		info.firstFrame = 539;
@@ -388,6 +388,7 @@ void NextBigThingEngine::combineChapter1(byte item) {
 			// The marks on the paper become words.
 			flags[kReadNotebook] = 1;
 			showItem(kNotebook, 21, 0);
+			endChapter1();
 		}
 		break;
 	case kCrank:
@@ -404,6 +405,22 @@ void NextBigThingEngine::combineChapter1(byte item) {
 		refuse();
 		break;
 	}
+}
+
+void NextBigThingEngine::endChapter1() {
+	// The player goes to the storeroom, behind the mansion. The party is over.
+	_held = 0;
+	toggleInventory();
+	_quiet = true;
+	_noises[kPartyNoise].stop();
+	setNoise(kNightNoise, 0, kNoiseVolume, 0.5f);
+	for (Music &music : _musics)
+		music.leave();
+	showGoal(5, TextStore::textId(100, 21, 1));
+	showGoal(5, TextStore::textId(100, 21, 2));
+	playMovie("VA14");
+	_quiet = false;
+	startChapter2();
 }
 
 bool NextBigThingEngine::isKitComplete() const {

@@ -65,6 +65,8 @@ void NextBigThingEngine::movieCue(const Common::String &name, uint frame) {
 		_musics[kPartyMusic].fade(0, kMusicVolume, kFade);
 	} else if (name == "VA11" && frame == 652) {
 		playMusic(kSceneMusic, 18, 1);
+	} else if (name == "VA14" && frame == 300) {
+		_noises[kNightNoise].fadeOut(500);
 	} else if (name == "VA05" && (frame == 12 || frame == 27 || frame == 51)) {
 		// Edgar tells where he was born.
 		startLine(_texts.find(TextStore::textId(kCoatCheck, 95, frame == 12 ? 10 : frame == 27 ? 11 : 12)));

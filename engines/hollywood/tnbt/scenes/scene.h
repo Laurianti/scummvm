@@ -28,7 +28,8 @@ namespace Hollywood {
 namespace NextBigThing {
 
 enum SceneId {
-	kParkingLot = 101, kMansion, kHall, kVestibule, kCoatCheck, kHallway, kOffice, kBeverleysOffice, kReadingRoom = 110
+	kParkingLot = 101, kMansion, kHall, kVestibule, kCoatCheck, kHallway, kOffice, kBeverleysOffice, kReadingRoom = 110,
+	kStoreroom = 206
 };
 
 enum Character {
@@ -41,6 +42,11 @@ enum Verb { kLook = 1, kUse, kTalk, kGo };
 enum MansionItem {
 	kNoItem, kTapeRecorder, kPressPass, kGlasses, kVest, kPigment, kJacket, kTickets, kCan, kHipFlask, kNotebook, kPencil, kCrank,
 	kCaviar, kAlienKit
+};
+
+enum StoreroomItem {
+	kHat = 1, kBaseballCard, kBelt, kBat, kClaw, kRope, kLizsRecorder, kCamera, kLeaf, kSaltOrLemon, kSaltAndLemon, kSoulExtractor,
+	kSprayCans, kNoPressPass
 };
 
 enum Flag {

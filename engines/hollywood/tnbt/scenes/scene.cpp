@@ -282,6 +282,10 @@ void NextBigThingEngine::refuse() {
 	_refusing = false;
 }
 
+NextBigThingEngine::ItemInfo NextBigThingEngine::itemInfo(byte item) const {
+	return chapter() == 1 ? chapter1Item(item) : chapter2Item(item);
+}
+
 void NextBigThingEngine::showItem(byte item, uint row, uint variant, int next, uint room) {
 	// The line starts with the movie, that stays on the last picture until the player has said everything.
 	const ItemInfo &info = itemInfo(item);
