@@ -209,6 +209,7 @@ void NextBigThingEngine::turnWall() {
 	byte &changed = _state.flags[kChangedRecord];
 	_musics[changed ? kNewRecord : kOldRecord].fadeOut(kMusicFade);
 	changed = !changed;
+	_room.turnWall(changed);
 	if (!loadBackground())
 		fail("Cannot load a scene");
 	updateOffice();
