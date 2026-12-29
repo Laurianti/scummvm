@@ -47,18 +47,25 @@ bool GameAudio::readEntry(Common::File &file, Entry &entry) {
 	return !file.err() && !file.eos();
 }
 
+static Common::Path voiceArchive(uint chapter) {
+	return Common::Path(Common::String::format("DATAA%u.000", chapter));
+}
+
 bool GameAudio::loadVoices(uint chapter) {
-	Common::File file;
-	_voices = Common::Path(Common::String::format("DATAA%u.000", chapter));
-	_voiceIndex.clear();
-	if (!file.open(_voices))
-		return false;
-	const uint32 count = file.readUint32LE();
-	for (uint i = 0; i < count; ++i) {
-		Entry entry;
-		if (!readEntry(file, entry))
+	_voices.clear();
+	const uint chapters[] = {0, chapter};
+	for (uint number : chapters) {
+		Common::File file;
+		if (!file.open(voiceArchive(number)))
 			return false;
-		_voiceIndex[atoi(entry.name.c_str())] = i;
+		const uint32 count = file.readUint32LE();
+		for (uint i = 0; i < count; ++i) {
+			Entry entry;
+			if (!readEntry(file, entry))
+				return false;
+			const Voice voice = {number, i};
+			_voices[atoi(entry.name.c_str())] = voice;
+		}
 	}
 	return true;
 }
@@ -105,8 +112,10 @@ void GameAudio::playLine(uint position, uint32 id) {
 			_lipSync.read(_mouth.data(), count);
 		}
 	}
-	const uint kNoVoice = 0xffff;
-	_lineDuration = play(_voices, _voiceIndex.getValOrDefault(id, kNoVoice), Audio::Mixer::kSpeechSoundType, _speech);
+	_speech.stop();
+	_lineDuration = 0;
+	if (_voices.contains(id))
+		_lineDuration = play(voiceArchive(_voices[id].chapter), _voices[id].index, Audio::Mixer::kSpeechSoundType, _speech);
 }
 
 byte GameAudio::mouth(uint32 elapsed) const {

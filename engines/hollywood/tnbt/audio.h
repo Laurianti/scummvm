@@ -34,7 +34,8 @@ class GameAudio {
 public:
 	explicit GameAudio(Audio::Mixer *mixer) : _mixer(mixer) {}
 	bool load() { return _lipSync.open("RESOURCE.004"); }
-	// The voices of chapter 1 are in DATAA1.000. The name of each one is the id of its text.
+	// The voices of chapter 1 are in DATAA1.000, the ones for every chapter in DATAA0.000. The name of each one is the
+	// id of its text.
 	bool loadVoices(uint chapter);
 	// A line has its position in the texts and its id.
 	void playLine(uint position, uint32 id);
@@ -51,13 +52,15 @@ private:
 		byte type;
 		Common::String name;
 	};
+	struct Voice {
+		uint chapter, index;
+	};
 	static bool readEntry(Common::File &file, Entry &entry);
 
 	Audio::Mixer *_mixer;
 	Common::File _lipSync;
 	Common::Array<byte> _mouth;
-	Common::Path _voices;
-	Common::HashMap<uint32, uint> _voiceIndex;
+	Common::HashMap<uint32, Voice> _voices;
 	SoundChannel _speech;
 	uint32 _lineDuration = 0;
 };
