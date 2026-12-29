@@ -85,6 +85,7 @@ private:
 		// How much help the player has had, and where it has looked for the hotspots.
 		uint16 hints = 0;
 		Common::Array<uint16> helpedRooms;
+		Statistics statistics;
 	};
 
 	// An item has a picture, and a close-up in the movie of the items of its chapter.

@@ -33,7 +33,7 @@ namespace NextBigThing {
 
 NextBigThingEngine::NextBigThingEngine(OSystem *system) : RunawayMenuEngine(system, "tnbt", 0), _random("tnbt"),
 		_limiter(system, 60), _audio(_mixer), _strings(Common::EN_ANY),
-		_menu(_mixer, _strings, _texts, _font, _random) {
+		_menu(_mixer, _strings, _texts, _font, _state.statistics, _random) {
 }
 
 bool NextBigThingEngine::hasFeature(EngineFeature feature) const {
@@ -119,6 +119,7 @@ bool NextBigThingEngine::poll(bool interactive) {
 		case Common::EVENT_LBUTTONDOWN:
 		case Common::EVENT_RBUTTONDOWN:
 			_mouse = event.mouse;
+			_state.statistics.count(Statistics::kClicks);
 			if (interactive)
 				click(event.type == Common::EVENT_RBUTTONDOWN);
 			else
@@ -228,6 +229,8 @@ void NextBigThingEngine::tick() {
 	_limiter.startFrame();
 	const uint32 now = gameTime();
 	advanceScene(MIN<uint32>(now - _time, 100));
+	if (now / 1000 != _time / 1000)
+		_state.statistics.count(Statistics::kSeconds);
 	_time = now;
 	updatePointer();
 	draw();
@@ -244,7 +247,8 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 	if (_inventory || _closeup.w)
 		return;
 	if (_walk.active()) {
-		const uint steps = _walk.advance(elapsed, _state.position, _state.facing);
+		const uint left = _walk.stepsLeft(), steps = _walk.advance(elapsed, _state.position, _state.facing);
+		_state.statistics.count(Statistics::kSteps, left - _walk.stepsLeft());
 		if (_fading) {
 			_ghostWalk.advance(elapsed, _ghost.position, _ghost.facing);
 			_ghost.frame = _ghostWalk.frame();

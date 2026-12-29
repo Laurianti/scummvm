@@ -168,6 +168,7 @@ void NextBigThingEngine::take(byte item, uint row, uint variant) {
 	wait(500);
 	if (!hasItem(item))
 		_state.items.push_back(item);
+	_state.statistics.count(Statistics::kItems);
 	wait(500);
 	playInterfaceSound(1);
 	_spot = item;
@@ -272,6 +273,7 @@ bool NextBigThingEngine::jump() {
 	_fading = true;
 	_fadeTime = _time;
 	_fadeCamera = _camera;
+	_state.statistics.count(Statistics::kSteps, _walk.stepsLeft() - kFadeSteps);
 	_walk.skipTo(kFadeSteps, _state.position, _state.facing);
 	updatePlace();
 	return true;

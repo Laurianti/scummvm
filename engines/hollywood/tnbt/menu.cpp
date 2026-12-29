@@ -374,7 +374,6 @@ bool BigMenu::isAvailable(Control control) const {
 	case kLoad: return _canLoad;
 	case kPrevious: return _page == kSaves && _firstSave > 0;
 	case kNext: return _page == kSaves && _firstSave < lastSavePage();
-	case kShowStatistics: return false;
 	default: return true;
 	}
 }
@@ -428,15 +427,19 @@ bool BigMenu::openPage(Page page, uint chunk) {
 }
 
 RunawayMenu::Command BigMenu::click(bool right) {
-	const uint kTeamChunk = 86;
+	const uint kTeamChunk = 86, kBoardChunk = 87;
 	const Control control = right ? kNoControl : controlAt(_mouse);
 	switch (control) {
 	case kShowCredits:
 		if (_page != kCredits && openPage(kCredits, kTeamChunk))
 			_rollTop = 0;
 		return kNone;
+	case kShowStatistics:
+		if (_page == kStatistics || openPage(kStatistics, kBoardChunk))
+			_statistic = _statistics.next(_texts, _random);
+		return kNone;
 	case kNoControl:
-		if (!right && _page == kCredits)
+		if (!right && (_page == kCredits || _page == kStatistics))
 			return kNone;
 		break;
 	case kYes:
@@ -585,9 +588,10 @@ void BigMenu::drawWindscreen(Graphics::ManagedSurface &screen) {
 		screen.fillRect(rect, screen.format.RGBToColor(0, 0, 0));
 		_noGraphic.draw(screen, up, control == kNo);
 		_yesGraphic.draw(screen, up, control == kYes);
-	} else if (_page == kCredits) {
+	} else if (_page == kCredits || _page == kStatistics) {
 		screen.transBlitFrom(_board, Common::Point(rect.left, rect.top));
-		drawCredits(screen);
+		if (_page == kCredits)
+			drawCredits(screen);
 	} else {
 		// The scene, or the one of the saved game under the mouse.
 		const bool chosen = _page == kSaves && _focusedSave >= 0 && _focusedSave < (int)_saves.size();
@@ -639,6 +643,13 @@ void BigMenu::draw(Graphics::ManagedSurface &screen) {
 	_subtitlesGraphic.draw(screen, Common::Point(), _subtitlesFrame);
 	drawWindscreen(screen);
 
+	if (_page == kStatistics) {
+		const int kTitle = 421, kBottom = 701, kWidth = 705;
+		int bottom = kTitle;
+		if (!_statistic.title.empty())
+			bottom = drawText(screen, Common::Array<Common::U32String>(1, _statistic.title), kTitle, kWidth, false);
+		drawText(screen, _statistic.lines, (bottom + kBottom) / 2, kWidth, true);
+	}
 	Common::Array<Common::U32String> line;
 	if (_page == kName) {
 		line.push_back(menuText(kNameText));

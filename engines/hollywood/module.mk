@@ -406,6 +406,7 @@ MODULE_OBJS = \
 	tnbt/menu.o \
 	tnbt/room.o \
 	tnbt/saveload.o \
+	tnbt/statistics.o \
 	tnbt/summary.o \
 	tnbt/text.o \
 	tnbt/ui.o \

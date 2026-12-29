@@ -26,7 +26,7 @@
 #include "hollywood/runaway/runaway1/menu.h"
 #include "hollywood/tnbt/font.h"
 #include "hollywood/tnbt/room.h"
-#include "hollywood/tnbt/text.h"
+#include "hollywood/tnbt/statistics.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -99,8 +99,8 @@ private:
 class BigMenu : public RunawayMenu {
 public:
 	BigMenu(Audio::Mixer *mixer, const RunawayStrings &strings, const TextStore &texts, const Font &font,
-		Common::RandomSource &random) :
-		RunawayMenu(mixer, strings), _texts(texts), _textFont(font), _random(random) {}
+		Statistics &statistics, Common::RandomSource &random) :
+		RunawayMenu(mixer, strings), _texts(texts), _textFont(font), _statistics(statistics), _random(random) {}
 	bool load(const Graphics::ManagedSurface &cursors);
 	void setPlayer(Difficulty difficulty, uint help, uint hotspots);
 	void draw(Graphics::ManagedSurface &screen) override;
@@ -136,7 +136,9 @@ private:
 
 	const TextStore &_texts;
 	const Font &_textFont;
+	Statistics &_statistics;
 	Common::RandomSource &_random;
+	Statistics::Page _statistic;
 	Graphics::ManagedSurface _pointers, _picture, _board, _roll;
 	Common::Array<byte> _mask;
 	RoomMap _areas;

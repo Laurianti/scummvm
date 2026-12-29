@@ -74,7 +74,7 @@ public:
 	const Settings &settings() const { return _settings; }
 
 protected:
-	enum Page { kOptions, kSaves, kName, kCredits, kChapters };
+	enum Page { kOptions, kSaves, kName, kCredits, kChapters, kStatistics };
 	enum Confirmation { kNoConfirmation, kConfirmExit, kConfirmDelete, kConfirmOverwrite, kConfirmSettings, kConfirmDefaults };
 	enum Control { kNoControl, kPlay, kExit, kLoad, kSave, kDelete, kOpenInventory,
 		kMusicOn, kMusicOff, kAntialiasOn, kAntialiasOff, kScrollFast, kScrollSlow,

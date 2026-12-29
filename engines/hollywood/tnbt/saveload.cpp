@@ -60,6 +60,7 @@ Common::Error NextBigThingEngine::saveGameStream(Common::WriteStream *stream, bo
 	stream->writeByte(_state.helpedRooms.size());
 	for (uint16 room : _state.helpedRooms)
 		stream->writeUint16LE(room);
+	_state.statistics.save(*stream);
 	return stream->err() ? Common::kWritingFailed : Common::kNoError;
 }
 
@@ -84,6 +85,7 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	state.hints = stream->readUint16LE();
 	for (uint count = stream->readByte(); count; --count)
 		state.helpedRooms.push_back(stream->readUint16LE());
+	state.statistics.load(*stream);
 	if (stream->err() || stream->eos())
 		return Common::kReadingFailed;
 	closeSummary();
