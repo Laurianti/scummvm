@@ -147,6 +147,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kBathroom: enterBathroom(); break;
 	case kBallroom: enterBallroom(); break;
 	case kFlowerpot: enterFlowerpot(); break;
+	case kCrocodile: enterCrocodile(); break;
 	default:
 		break;
 	}
@@ -215,6 +216,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kBathroom: return playBathroomEntrance(way, atOnce);
 	case kBallroom: return playBallroomEntrance(way, atOnce);
 	case kFlowerpot: return playFlowerpotEntrance();
+	case kCrocodile: return playCrocodileEntrance(atOnce);
 	default:
 		return false;
 	}
@@ -533,6 +535,7 @@ void NextBigThingEngine::runAction() {
 		case kBathroom: bathroomAction(action.spot, action.verb, action.item); break;
 		case kBallroom: dreamBallroomAction(action.spot, action.verb, action.item); break;
 		case kFlowerpot: flowerpotAction(action.spot); break;
+		case kCrocodile: crocodileAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -570,6 +573,7 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	case kQueeniesStudio: return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
 	case kBathroom: return position.y < 744;
 	case kBallroom: return position.x > 1890 && zone == 3;
+	case kCrocodile: return isBehindDoors(zone);
 	default:
 		return 0;
 	}
@@ -614,6 +618,7 @@ void NextBigThingEngine::drawRoom() {
 	case kBathroom: drawBathroom(); break;
 	case kBallroom: drawBallroom(); break;
 	case kFlowerpot: drawFlowerpot(); break;
+	case kCrocodile: drawCrocodile(); break;
 	default:
 		drawActor(false);
 		break;
@@ -647,6 +652,7 @@ void NextBigThingEngine::advanceActors() {
 	case kBathroom: advanceElevator(); break;
 	case kBallroom: advanceBallroom(); break;
 	case kFlowerpot: advanceFlowerpot(); break;
+	case kCrocodile: advanceCrocodile(); break;
 	default:
 		break;
 	}

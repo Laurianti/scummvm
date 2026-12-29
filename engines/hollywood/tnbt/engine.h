@@ -974,6 +974,19 @@ private:
 	void advanceFlowerpot();
 	void flowerpotAction(byte spot);
 	void wiltFlowers();
+	void enterCrocodile();
+	void updateCrocodile();
+	bool playCrocodileEntrance(bool atOnce);
+	void runFromCrocodile();
+	bool isBehindDoors(byte zone) const;
+	void drawCrocodile();
+	void advanceCrocodile();
+	void crocodileAction(byte spot, Verb verb, byte item);
+	void mouthAction(Verb verb, byte item);
+	void faceFear();
+	void cardTreeAction(Verb verb, byte item);
+	void extinguisherAction(Verb verb, byte item);
+	void parakeetsAction(Verb verb, byte item);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
