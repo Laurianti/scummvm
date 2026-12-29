@@ -238,10 +238,13 @@ void NextBigThingEngine::drawPlayerPart(const Figure &figure, float opacity, Roo
 }
 
 void NextBigThingEngine::drawPlayer(const Figure &figure, float opacity) {
-	uint frames[2] = {figure.frame, 0}, count = 1;
+	// Towards the east and the west there are only the pictures of the steps.
+	const uint kLastStep = 18;
+	const bool side = figure.facing == 2 || figure.facing == 6;
+	uint frames[2] = {side && figure.frame > kLastStep ? (uint)kRestFrame : figure.frame, 0}, count = 1;
 	// At rest, on a side or on the other, a head goes over the body when the player talks or blinks.
 	const uint body = frames[0];
-	if (!_walk.active() && (body == kRestFrame || body == kLeftFrame || body == kRightFrame || body == kGestureFrame)) {
+	if (!_walk.active() && !side && (body == kRestFrame || body == kLeftFrame || body == kRightFrame || body == kGestureFrame)) {
 		const uint head = face(isPlayerTalking() && body != kGestureFrame);
 		if (head)
 			frames[count++] = (body == kRestFrame ? 19 : body) + head;
