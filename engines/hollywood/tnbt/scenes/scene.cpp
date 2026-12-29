@@ -149,6 +149,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kFlowerpot: enterFlowerpot(); break;
 	case kCrocodile: enterCrocodile(); break;
 	case kJungle: enterJungle(); break;
+	case kIceCave: enterIceCave(); break;
 	default:
 		break;
 	}
@@ -219,6 +220,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kFlowerpot: return playFlowerpotEntrance();
 	case kCrocodile: return playCrocodileEntrance(atOnce);
 	case kJungle: return playJungleEntrance();
+	case kIceCave: return playIceCaveEntrance(way);
 	default:
 		return false;
 	}
@@ -538,6 +540,7 @@ void NextBigThingEngine::runAction() {
 		case kBallroom: dreamBallroomAction(action.spot, action.verb, action.item); break;
 		case kFlowerpot: flowerpotAction(action.spot); break;
 		case kCrocodile: crocodileAction(action.spot, action.verb, action.item); break;
+		case kIceCave: iceCaveAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -623,6 +626,7 @@ void NextBigThingEngine::drawRoom() {
 	case kFlowerpot: drawFlowerpot(); break;
 	case kCrocodile: drawCrocodile(); break;
 	case kJungle: drawJungle(); break;
+	case kIceCave: drawIceCave(); break;
 	default:
 		drawActor(false);
 		break;
@@ -658,6 +662,7 @@ void NextBigThingEngine::advanceActors() {
 	case kFlowerpot: advanceFlowerpot(); break;
 	case kCrocodile: advanceCrocodile(); break;
 	case kJungle: advanceJungle(); break;
+	case kIceCave: advanceIceCave(); break;
 	default:
 		break;
 	}

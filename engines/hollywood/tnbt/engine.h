@@ -996,6 +996,20 @@ private:
 	void setUpJungleTobby();
 	void advanceJungleTobby();
 	void talkToWish();
+	void enterIceCave();
+	bool playIceCaveEntrance(uint way);
+	void drawIceCave();
+	void drawMonster(uint number);
+	void advanceIceCave();
+	void advanceIceCaveFly();
+	void moveIceCaveFly(byte state);
+	void iceCaveAction(byte spot, Verb verb, byte item);
+	void iceCaveFlyAction(Verb verb, byte item);
+	void giveToFly(byte item);
+	void monsterAction(byte spot, Verb verb, byte item);
+	void openGlass();
+	void listenToMonsters();
+	void cleanImmaterialMan();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
