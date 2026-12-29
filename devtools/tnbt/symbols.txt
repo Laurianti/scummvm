@@ -478,7 +478,7 @@ F01_incid[50-54]
 # --- talking, dialogues, inventory
 40D7B0 mouthFrame         # (character): the next frame of the mouth while it talks, one more when the eyes blink
 40D740 playerMouthFrame   # (silent): the same for the player
-418870 setLineColor(speaker, blue, green, red)    # the colour of the lines of a speaker
+418870 setLineColor(speaker, red, green, blue)    # the colour of the lines of a speaker
 418260 resetDialogue      # empties the list of the lines to choose from
 418590 prepareChoices     # ? wraps the lines to choose from (up to 20) and counts their rows
 418800 runChoice(*counter, function)    # after eventDelay quarters of a second, calls the function with the event of the chosen line

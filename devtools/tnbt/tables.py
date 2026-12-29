@@ -892,7 +892,7 @@ def print_speakers(functions, out, game, drafts=DRAFTS):
     the voice, and the objects the player talks to when it speaks.
 
     The player is the speaker that turns up with every object. The colours are the ones that the
-    original sets with texts.setLineColor(number, blue, green, red).
+    original sets with texts.setLineColor(number, red, green, blue).
     """
     texts = files.load_texts(game)
     totals = collections.Counter(speaker for _, speaker, _ in texts.values())
@@ -936,7 +936,7 @@ def print_speakers(functions, out, game, drafts=DRAFTS):
             if len(found) == 1:
                 drawn[speaker][found.pop()] += 1
     for speaker in sorted(totals):
-        colour = "  colour (blue, green, red) %d, %d, %d" % colours[speaker] if speaker in colours else ""
+        colour = "  colour (red, green, blue) %d, %d, %d" % colours[speaker] if speaker in colours else ""
         out.write("speaker %2d  %4d texts%s\n" % (speaker, totals[speaker], colour))
         for title, found in (("is", drawn), ("voice effect", effects), ("heard with", heard)):
             names = ", ".join("%s (%d)" % pair for pair in found[speaker].most_common(6))
