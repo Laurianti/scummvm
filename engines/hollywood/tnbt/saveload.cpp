@@ -29,11 +29,11 @@ namespace NextBigThing {
 static const byte kSaveVersion = 1;
 
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
-	return canLoadGameStateCurrently() && !_inventory && !_summary && !_held && !_walk.active();
+	return !_busy && _room.id && !_inventory && !_summary && !_held && !_walk.active();
 }
 
 bool NextBigThingEngine::canLoadGameStateCurrently(Common::U32String *) {
-	return !_busy && _room.id;
+	return _choosing || (!_busy && _room.id);
 }
 
 bool NextBigThingEngine::copySaveThumbnail(Graphics::Surface &thumbnail) {

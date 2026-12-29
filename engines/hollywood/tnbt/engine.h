@@ -31,6 +31,7 @@
 #include "hollywood/tnbt/audio.h"
 #include "hollywood/tnbt/dialogue.h"
 #include "hollywood/tnbt/font.h"
+#include "hollywood/tnbt/menu.h"
 #include "hollywood/tnbt/room.h"
 #include "hollywood/tnbt/scenes/scene.h"
 #include "hollywood/tnbt/text.h"
@@ -77,6 +78,7 @@ private:
 		uint room = kParkingLot;
 		Common::Point position;
 		byte facing = 3;
+		Difficulty difficulty = kEasy;
 		byte flags[kFlagCount] = {};
 		Common::Array<byte> items;
 	};
@@ -121,6 +123,7 @@ private:
 	void present();
 
 	void startGame();
+	bool chooseDifficulty();
 	bool loadChapter(uint chapter);
 	bool loadRoom(uint id);
 	bool loadBackground(uint chunk);
@@ -299,7 +302,7 @@ private:
 	uint _npcFrame = 0, _actorTime = 0;
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0, _pauseTime = 0, _pausedTime = 0;
 	byte _event = 0;
-	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false;
+	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false, _choosing = false;
 	bool _toolbarCalled = false, _toolbarEntered = false;
 	bool _playerHidden = false, _fading = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };

@@ -59,7 +59,7 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 }
 
 void NextBigThingEngine::updateMusic(uint elapsed) {
-	if (_state.room != kParkingLot || _music.isPlaying()) {
+	if (!_room.id || _state.room != kParkingLot || _music.isPlaying()) {
 		_musicDelay = 0;
 	} else if (!_musicDelay) {
 		// After a piece there are from one to two and a half minutes of silence.

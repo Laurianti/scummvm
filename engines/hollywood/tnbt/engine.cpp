@@ -112,7 +112,8 @@ void NextBigThingEngine::startGame() {
 		if (Common::File::exists(Common::Path(Common::String(logo) + ".000")))
 			playMovie(logo);
 	}
-	startChapter1(0);
+	if (chooseDifficulty())
+		startChapter1(0);
 }
 
 bool NextBigThingEngine::poll(bool interactive) {

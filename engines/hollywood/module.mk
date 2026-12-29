@@ -403,6 +403,7 @@ MODULE_OBJS = \
 	tnbt/graphics.o \
 	tnbt/hints.o \
 	tnbt/hotspots.o \
+	tnbt/menu.o \
 	tnbt/room.o \
 	tnbt/saveload.o \
 	tnbt/summary.o \
