@@ -192,7 +192,10 @@ uint32 NextBigThingEngine::speakerColor(byte speaker) const {
 }
 
 void NextBigThingEngine::draw() {
-	drawRoom();
+	if (_closeup.w)
+		_screen.simpleBlitFrom(_closeup);
+	else
+		drawRoom();
 	if (!_choices.empty())
 		_choices.draw(_screen, _lineFont, _mouse, speakerColor(playerSpeaker()), _screen.format.RGBToColor(0, 160, 255));
 	else if (_speaking && !_subtitle.empty() && (ConfMan.getBool("subtitles") || ConfMan.getBool("speech_mute")))

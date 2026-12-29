@@ -60,12 +60,19 @@ private:
 		Common::Array<byte> items;
 	};
 
+	struct MovieLine {
+		int frame = 0;
+		int text = -1;
+	};
+
 	bool running() const;
 	void fail(const char *message);
 	bool poll(bool interactive);
 	void tick();
 	void advanceScene(uint elapsed);
 	void wait(uint duration);
+	void present();
+	void startGame();
 
 	bool loadRoom(uint id);
 	bool loadBackground(uint chunk);
@@ -116,6 +123,9 @@ private:
 	uint32 speakerColor(byte speaker) const;
 
 	uint chapter() const { return _state.room / 100; }
+	Common::Array<MovieLine> loadMovieLines(const Common::String &name) const;
+	// The last picture can stay on the screen, until the close-up is free.
+	bool playMovie(const Common::String &name, bool hold = false);
 	void playEffect(uint sample, float side = 0.5f, float volume = 1);
 	void playFootstep(bool stop);
 	void say(uint row, uint variant);
@@ -144,7 +154,7 @@ private:
 	GameAudio _audio;
 	SoundChannel _effect, _footstep;
 	ChunkArchive _archive, _sprites;
-	Graphics::ManagedSurface _screen, _background, _actor, _cursors;
+	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors;
 	Font _font, _lineFont;
 	Dialogue _dialogue;
 	DialogueChoices _choices;

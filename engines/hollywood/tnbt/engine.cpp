@@ -67,13 +67,30 @@ Common::Error NextBigThingEngine::run() {
 	syncSoundSettings();
 	_mouse = _eventMan->getMousePos();
 	_time = _system->getMillis();
-	enter(ConfMan.hasKey("boot_param") ? ConfMan.getInt("boot_param") : kParkingLot, Common::Point(1267, 957), 7);
+	if (ConfMan.hasKey("boot_param"))
+		enter(ConfMan.getInt("boot_param"), Common::Point(1267, 957), 7);
+	else
+		startGame();
 	while (running()) {
 		poll(true);
 		if (running())
 			tick();
 	}
 	return _error;
+}
+
+void NextBigThingEngine::startGame() {
+	_busy = true;
+	_audio.loadVoices(1);
+	// The narrator has a second thought about how to start.
+	playMovie("VA01", true);
+	for (uint i = 15; i <= 17; ++i)
+		speak(TextStore::textId(104, 50, i));
+	_closeup.free();
+	playMovie("VA02");
+	enter(kParkingLot, Common::Point(1267, 957), 7);
+	speak(TextStore::textId(104, 0, 0));
+	_busy = false;
 }
 
 bool NextBigThingEngine::poll(bool interactive) {
@@ -88,6 +105,8 @@ bool NextBigThingEngine::poll(bool interactive) {
 				click(event.type == Common::EVENT_RBUTTONDOWN);
 			else
 				advance = true;
+		} else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
+			advance = true;
 		}
 		if (!running())
 			break;
@@ -102,8 +121,12 @@ void NextBigThingEngine::tick() {
 	_time = now;
 	updatePointer();
 	draw();
-	_system->copyRectToScreen(_screen.getPixels(), _screen.pitch, 0, 0, kWidth, kHeight);
 	_limiter.delayBeforeSwap();
+	present();
+}
+
+void NextBigThingEngine::present() {
+	_system->copyRectToScreen(_screen.getPixels(), _screen.pitch, 0, 0, kWidth, kHeight);
 	_system->updateScreen();
 }
 

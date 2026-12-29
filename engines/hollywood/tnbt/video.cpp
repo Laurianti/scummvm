@@ -1,0 +1,104 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "common/config-manager.h"
+#include "common/system.h"
+#include "graphics/cursorman.h"
+#include "hollywood/tnbt/engine.h"
+#ifdef USE_BINK
+#include "video/bink_decoder.h"
+#endif
+
+namespace Hollywood {
+namespace NextBigThing {
+
+// Next to each movie there is a file with its lines: the frame where each one starts, and its text or the end of the last one.
+Common::Array<NextBigThingEngine::MovieLine> NextBigThingEngine::loadMovieLines(const Common::String &name) const {
+	Common::Array<MovieLine> lines;
+	Common::File file;
+	if (!file.open(Common::Path(name + ".001")))
+		return lines;
+	while (!file.eos()) {
+		const Common::String kind = file.readLine();
+		if (!kind.hasPrefix("B") && !kind.hasPrefix("E"))
+			continue;
+		MovieLine line;
+		line.frame = atoi(file.readLine().c_str());
+		if (kind.hasPrefix("B")) {
+			file.readLine();
+			const uint room = atoi(file.readLine().c_str()), row = atoi(file.readLine().c_str());
+			line.text = _texts.find(TextStore::textId(room, row, atoi(file.readLine().c_str())));
+		}
+		lines.push_back(line);
+	}
+	return lines;
+}
+
+bool NextBigThingEngine::playMovie(const Common::String &name, bool hold) {
+#ifdef USE_BINK
+	if (!running())
+		return false;
+	Video::BinkDecoder decoder;
+	if (!decoder.loadFile(Common::Path(name + ".000")) || !decoder.setOutputPixelFormat(_screen.format)) {
+		fail("Cannot open a movie");
+		return false;
+	}
+	// The first two tracks are for the speakers on the sides, the third one for the one in the middle.
+	for (uint i = 1; i < decoder.getAudioTrackCount(); ++i)
+		decoder.setAudioTrackMute(i, false);
+	const Common::Array<MovieLine> lines = loadMovieLines(name);
+	const bool subtitles = ConfMan.getBool("subtitles") || ConfMan.getBool("speech_mute");
+	Common::Rect bounds(decoder.getWidth(), decoder.getHeight());
+	bounds.clip(kWidth, kHeight);
+	CursorMan.showMouse(false);
+	uint next = 0;
+	int text = -1;
+	bool skipped = false;
+	while (running() && !skipped && !decoder.endOfVideo()) {
+		skipped = poll(false);
+		if (!decoder.needsUpdate()) {
+			_system->delayMillis(5);
+			continue;
+		}
+		const Graphics::Surface *image = decoder.decodeNextFrame();
+		// Queue the first packet of every audio track before starting the mixer.
+		if (!decoder.isPlaying())
+			decoder.start();
+		for (; next < lines.size() && lines[next].frame <= decoder.getCurFrame() + 1; ++next)
+			text = lines[next].text;
+		if (!image)
+			continue;
+		_screen.copyRectToSurface(*image, 0, 0, bounds);
+		if (hold)
+			_closeup.copyFrom(_screen);
+		if (text >= 0 && subtitles)
+			drawSubtitle(_screen, _lineFont, _texts.read(text), speakerColor(_texts.speaker(text)));
+		present();
+	}
+	_time = _system->getMillis();
+	return !skipped && running();
+#else
+	return false;
+#endif
+}
+
+} // End of namespace NextBigThing
+} // End of namespace Hollywood

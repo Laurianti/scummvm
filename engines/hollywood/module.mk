@@ -404,6 +404,7 @@ MODULE_OBJS = \
 	tnbt/room.o \
 	tnbt/text.o \
 	tnbt/ui.o \
+	tnbt/video.o \
 	tnbt/walk.o \
 	tnbt/scenes/scene.o \
 	tnbt/scenes/scene101.o \
