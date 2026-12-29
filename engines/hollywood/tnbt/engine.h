@@ -108,6 +108,7 @@ private:
 	bool running() const;
 	void fail(const char *message);
 	bool poll(bool interactive);
+	void pressKey(uint action);
 	void tick();
 	void advanceScene(uint elapsed);
 	void wait(uint duration);
@@ -286,7 +287,7 @@ private:
 	uint32 _time = 0, _speechStart = 0, _cursorStart = 0, _eventTime = 0, _fadeTime = 0, _clickTime = 0;
 	byte _event = 0;
 	bool _busy = false, _inventory = false, _summary = false, _refusing = false, _pointing = false;
-	bool _toolbarEntered = false;
+	bool _toolbarCalled = false, _toolbarEntered = false;
 	bool _playerHidden = false, _fading = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };
 

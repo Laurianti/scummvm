@@ -24,6 +24,7 @@
 #include "common/memstream.h"
 #include "common/system.h"
 #include "graphics/cursorman.h"
+#include "hollywood/runaway/menu.h"
 #include "hollywood/tnbt/engine.h"
 #include "image/jpeg.h"
 #include "image/png.h"
@@ -113,7 +114,7 @@ void NextBigThingEngine::advanceToolbar() {
 	switch (_toolbarState) {
 	case kToolbarHidden:
 		// The bar comes when the mouse goes to the top of the screen.
-		if (allowed && _mouse.y < kTop) {
+		if (allowed && (_mouse.y < kTop || _toolbarCalled)) {
 			_toolbarState = kToolbarOpens;
 			_toolbarAlpha = 255;
 			_toolbarEntered = false;
@@ -161,6 +162,7 @@ void NextBigThingEngine::advanceToolbar() {
 	default:
 		break;
 	}
+	_toolbarCalled = false;
 }
 
 void NextBigThingEngine::drawToolbar() {
@@ -418,8 +420,8 @@ int NextBigThingEngine::choose() {
 					_mouse = event.mouse;
 				else if (event.type == Common::EVENT_LBUTTONDOWN)
 					selected = _choices.choiceAt(event.mouse);
-				else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
-					cancel = true;
+				else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START)
+					cancel |= event.customType == RunawayMenuEngine::kCancelAction;
 			}
 		}
 		_choices = DialogueChoices();

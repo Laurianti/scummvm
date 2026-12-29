@@ -233,7 +233,8 @@ int RunawayMenuEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &sc
 
 Common::Array<Common::Keymap *> RunawayMenuEngine::initKeymaps(const Common::String &id) {
 	using namespace Common;
-	const char *title = id == "runaway3" ? "Runaway 3: A Twist of Fate" :
+	const bool tnbt = id == "tnbt", guide = tnbt || id == "runaway3";
+	const char *title = tnbt ? "The Next BIG Thing" : id == "runaway3" ? "Runaway 3: A Twist of Fate" :
 		id == "runaway2" ? "Runaway 2: The Dream of the Turtle" : "Runaway: A Road Adventure";
 	Keymap *keymap = new Keymap(Keymap::kKeymapTypeGame, id.c_str(), title);
 	keymap->setPartialMatchAllowed(false);
@@ -250,30 +251,32 @@ Common::Array<Common::Keymap *> RunawayMenuEngine::initKeymaps(const Common::Str
 	action->addDefaultInputMapping("JOY_B");
 	keymap->addAction(action);
 
-	action = new Action("SCROLL_LEFT", _("Scroll left"));
-	action->setCustomEngineActionEvent(kScrollLeft);
-	action->addDefaultInputMapping("LEFT");
-	keymap->addAction(action);
+	if (!tnbt) {
+		action = new Action("SCROLL_LEFT", _("Scroll left"));
+		action->setCustomEngineActionEvent(kScrollLeft);
+		action->addDefaultInputMapping("LEFT");
+		keymap->addAction(action);
 
-	action = new Action("SCROLL_RIGHT", _("Scroll right"));
-	action->setCustomEngineActionEvent(kScrollRight);
-	action->addDefaultInputMapping("RIGHT");
-	keymap->addAction(action);
+		action = new Action("SCROLL_RIGHT", _("Scroll right"));
+		action->setCustomEngineActionEvent(kScrollRight);
+		action->addDefaultInputMapping("RIGHT");
+		keymap->addAction(action);
 
-	action = new Action("SCROLL_START", _("Scroll to the left edge"));
-	action->setCustomEngineActionEvent(kScrollStart);
-	action->addDefaultInputMapping("HOME");
-	keymap->addAction(action);
+		action = new Action("SCROLL_START", _("Scroll to the left edge"));
+		action->setCustomEngineActionEvent(kScrollStart);
+		action->addDefaultInputMapping("HOME");
+		keymap->addAction(action);
 
-	action = new Action("SCROLL_END", _("Scroll to the right edge"));
-	action->setCustomEngineActionEvent(kScrollEnd);
-	action->addDefaultInputMapping("END");
-	keymap->addAction(action);
+		action = new Action("SCROLL_END", _("Scroll to the right edge"));
+		action->setCustomEngineActionEvent(kScrollEnd);
+		action->addDefaultInputMapping("END");
+		keymap->addAction(action);
+	}
 
 	action = new Action(kStandardActionOpenMainMenu, _("Game menu"));
 	action->setCustomEngineActionEvent(kPauseMenu);
 	action->addDefaultInputMapping("F5");
-	if (id == "runaway3")
+	if (guide)
 		action->addDefaultInputMapping("F4");
 	action->addDefaultInputMapping("JOY_START");
 	keymap->addAction(action);
@@ -286,12 +289,12 @@ Common::Array<Common::Keymap *> RunawayMenuEngine::initKeymaps(const Common::Str
 	action = new Action("INVENTORY", _("Inventory"));
 	action->setCustomEngineActionEvent(kToggleInventory);
 	action->addDefaultInputMapping("i");
-	if (id == "runaway3")
+	if (guide)
 		action->addDefaultInputMapping("TAB");
 	action->addDefaultInputMapping("JOY_Y");
 	keymap->addAction(action);
 
-	if (id == "runaway3") {
+	if (guide) {
 		action = new Action("HINTS", _("Show hints"));
 		action->setCustomEngineActionEvent(kShowHints);
 		action->addDefaultInputMapping("F1");
@@ -314,7 +317,8 @@ Common::Array<Common::Keymap *> RunawayMenuEngine::initKeymaps(const Common::Str
 
 	action = new Action(kStandardActionSkip, _("Skip line"));
 	action->setCustomEngineActionEvent(kSkip);
-	action->addDefaultInputMapping("SPACE");
+	if (!tnbt)
+		action->addDefaultInputMapping("SPACE");
 	action->addDefaultInputMapping("RETURN");
 	action->addDefaultInputMapping("JOY_X");
 	keymap->addAction(action);

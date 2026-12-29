@@ -25,6 +25,7 @@
 #include "common/system.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
+#include "hollywood/runaway/menu.h"
 #include "hollywood/tnbt/engine.h"
 
 namespace Hollywood {
@@ -93,29 +94,69 @@ bool NextBigThingEngine::poll(bool interactive) {
 	Common::Event event;
 	bool advance = false;
 	while (_eventMan->pollEvent(event)) {
-		if (event.type == Common::EVENT_MOUSEMOVE) {
+		switch (event.type) {
+		case Common::EVENT_MOUSEMOVE:
 			_mouse = event.mouse;
-		} else if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_RBUTTONDOWN) {
+			break;
+		case Common::EVENT_LBUTTONDOWN:
+		case Common::EVENT_RBUTTONDOWN:
 			_mouse = event.mouse;
 			if (interactive)
 				click(event.type == Common::EVENT_RBUTTONDOWN);
 			else
 				advance = true;
-		} else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE) {
-			advance = true;
-			if (interactive && _held)
-				_held = 0;
-			else if (interactive && _summary)
-				closeSummary();
-			else if (interactive && _inventory)
-				toggleInventory();
-		} else if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_TAB && interactive && !_summary) {
-			toggleInventory();
+			break;
+		case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
+			if (interactive)
+				pressKey(event.customType);
+			else if (event.customType == RunawayMenuEngine::kCancelAction || event.customType == RunawayMenuEngine::kSkip)
+				advance = true;
+			break;
+		default:
+			break;
 		}
 		if (!running())
 			break;
 	}
 	return advance;
+}
+
+void NextBigThingEngine::pressKey(uint action) {
+	const bool open = _inventory || _summary;
+	switch (action) {
+	case RunawayMenuEngine::kSkip:
+		click(false);
+		break;
+	case RunawayMenuEngine::kCancelAction:
+		if (_summary)
+			closeSummary();
+		else if (_inventory)
+			toggleInventory();
+		else
+			_toolbarCalled = true;
+		break;
+	case RunawayMenuEngine::kToggleInventory:
+		if (!_summary)
+			pressButton(kInventoryButton);
+		break;
+	case RunawayMenuEngine::kShowHints:
+		if (!open)
+			pressButton(kHelpButton);
+		break;
+	case RunawayMenuEngine::kToggleHotspots:
+		if (!open)
+			pressButton(kHotspotsButton);
+		break;
+	case RunawayMenuEngine::kShowAlmanac:
+		if (!open)
+			pressButton(kSummaryButton);
+		break;
+	case RunawayMenuEngine::kPauseMenu:
+		pressButton(kMenuButton);
+		break;
+	default:
+		break;
+	}
 }
 
 void NextBigThingEngine::tick() {

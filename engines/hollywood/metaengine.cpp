@@ -177,7 +177,7 @@ void HollywoodMetaEngine::getSavegameThumbnail(Graphics::Surface &thumb) {
 
 Common::Array<Common::Keymap *> HollywoodMetaEngine::initKeymaps(const char *target) const {
 	const Common::String id = getGameId(target);
-	Common::KeymapArray keymaps = (id == "runaway" || id == "runaway2" || id == "runaway3") ?
+	Common::KeymapArray keymaps = (id == "runaway" || id == "runaway2" || id == "runaway3" || id == "tnbt") ?
 		RunawayMenuEngine::initKeymaps(id) : MetaEngine::initKeymaps(target);
 	if (hotspotsEnabled(target)) {
 		keymaps[0]->addAction(createHotspotAction());
