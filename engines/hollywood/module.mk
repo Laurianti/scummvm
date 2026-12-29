@@ -402,6 +402,7 @@ MODULE_OBJS = \
 	tnbt/font.o \
 	tnbt/graphics.o \
 	tnbt/room.o \
+	tnbt/summary.o \
 	tnbt/text.o \
 	tnbt/ui.o \
 	tnbt/video.o \

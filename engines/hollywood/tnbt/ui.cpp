@@ -118,15 +118,7 @@ void NextBigThingEngine::toggleInventory() {
 		return;
 	// Behind the items the room turns to sepia.
 	drawRoom();
-	for (int y = 0; y < kHeight; ++y) {
-		uint32 *pixel = (uint32 *)_screen.getBasePtr(0, y);
-		for (int x = 0; x < kWidth; ++x, ++pixel) {
-			byte r, g, b;
-			_screen.format.colorToRGB(*pixel, r, g, b);
-			*pixel = _screen.format.RGBToColor(MIN(255.0f, (0.393f * r + 0.769f * g + 0.189f * b) / 1.12f),
-				MIN(255.0f, (0.349f * r + 0.686f * g + 0.168f * b) / 1.2f), MIN(255.0f, (0.272f * r + 0.534f * g + 0.131f * b) / 1.2f));
-		}
-	}
+	turnToSepia();
 	ChunkArchive archive;
 	Graphics::ManagedSurface bag;
 	if (!archive.open("RESOURCE.IFZ", 95, true) || !loadPicture(archive, kBagChunk, bag)) {
@@ -242,7 +234,9 @@ void NextBigThingEngine::click(bool right) {
 		return;
 	}
 	_busy = true;
-	if (spot >= kHelpButton) {
+	if (spot == kSummaryButton) {
+		showSummary();
+	} else if (spot >= kHelpButton) {
 		// The other buttons are still to do.
 		refuse();
 	} else if (_inventory) {

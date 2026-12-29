@@ -49,6 +49,7 @@ private:
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80 };
 	enum { kPlayerSize = 1080, kPlayerFrames = 123 };
 	enum { kHotspotNames = 99, kButtonNames = 94 };
+	enum { kGoalCount = 5 };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 
@@ -128,6 +129,10 @@ private:
 	byte inventoryAt(Common::Point position) const;
 	void toggleInventory();
 	void drawInventory();
+	void turnToSepia();
+	bool drawSummary(uint shining);
+	void showGoal(uint goal, uint32 id);
+	void showSummary();
 	Common::U32String hotspotName(byte spot) const;
 	byte hotspotAt(Common::Point position) const;
 	Verb defaultVerb(byte spot) const;
@@ -160,6 +165,7 @@ private:
 	void finishSpeech();
 
 	void startChapter1(uint boot);
+	void chapter1Goals(byte *goals) const;
 	void examineChapter1(byte item);
 	void combineChapter1(byte item);
 	void enterParkingLot();

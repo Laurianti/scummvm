@@ -44,8 +44,14 @@ void NextBigThingEngine::startChapter1(uint boot) {
 	if (!_music.isPlaying())
 		playMusic(5);
 	enter(kParkingLot, Common::Point(1267, 957), 7);
-	speak(TextStore::textId(104, 0, 0));
+	showGoal(1, TextStore::textId(104, 0, 0));
 	_busy = false;
+}
+
+void NextBigThingEngine::chapter1Goals(byte *goals) const {
+	// Each goal is unknown, to do or done. The player has to find the way to the office, and to get rid of its owner.
+	goals[0] = 1;
+	goals[1] = _state.flags[kChapter1Phase] ? 2 : _state.flags[kVisitedHall] ? 1 : 0;
 }
 
 const NextBigThingEngine::ItemInfo &NextBigThingEngine::itemInfo(byte item) const {
