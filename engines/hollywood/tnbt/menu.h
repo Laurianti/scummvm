@@ -122,6 +122,7 @@ private:
 	Control buttonControl(uint button) const;
 	bool isAvailable(Control control) const;
 	bool isActive(Control control) const;
+	bool openPage(Page page, uint chunk);
 	int lift() const;
 	Common::U32String menuText(uint index) const;
 	uint volumePercent() const { return (_settings.volume * 100 + 128) / 256; }
@@ -129,13 +130,14 @@ private:
 	void setPicture(Graphics::ManagedSurface &picture, const Graphics::Surface &source) const;
 	void drawSavedGames(Graphics::ManagedSurface &screen) const;
 	void drawWindscreen(Graphics::ManagedSurface &screen);
+	void drawCredits(Graphics::ManagedSurface &screen) const;
 	int drawText(Graphics::ManagedSurface &screen, const Common::Array<Common::U32String> &texts, int y, int width,
 		bool middle) const;
 
 	const TextStore &_texts;
 	const Font &_textFont;
 	Common::RandomSource &_random;
-	Graphics::ManagedSurface _pointers, _picture;
+	Graphics::ManagedSurface _pointers, _picture, _board, _roll;
 	Common::Array<byte> _mask;
 	RoomMap _areas;
 	RoomGraphic _frameGraphic, _shadeGraphic, _needleGraphic, _subtitlesGraphic, _noGraphic, _yesGraphic;
@@ -145,6 +147,7 @@ private:
 	uint _phrase = 0;
 	// The saved game in the windscreen, and the volume before the sound was turned off.
 	int _pictured = -1, _soundVolume = kUsualVolume;
+	int _rollTop = 0;
 	byte _lift = 0, _needle = 0, _subtitlesFrame = 0;
 };
 

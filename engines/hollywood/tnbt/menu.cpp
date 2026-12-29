@@ -237,6 +237,10 @@ static Common::Rect windscreen() {
 	return Common::Rect(598, 297, 1322, 705);
 }
 
+static Common::Rect rollArea() {
+	return Common::Rect(627, 300, 1293, 702);
+}
+
 static Graphics::Surface *scalePicture(const Graphics::Surface &source, int width, int height) {
 	// The picture of a saved game has the shape of an old screen, with black bars.
 	const int inside = MIN(source.w * 9 / 16, (int)source.h), top = (source.h - inside) / 2;
@@ -355,6 +359,7 @@ bool BigMenu::isActive(Control control) const {
 	case kSave: return browsing && _browseMode == kBrowseSave;
 	case kLoad: return browsing && _browseMode == kBrowseLoad;
 	case kDelete: return browsing && _browseMode == kBrowseDelete;
+	case kShowCredits: return _page == kCredits;
 	default: return _dragging == control;
 	}
 }
@@ -367,7 +372,6 @@ bool BigMenu::isAvailable(Control control) const {
 	case kLoad: return _canLoad;
 	case kPrevious: return _page == kSaves && _firstSave > 0;
 	case kNext: return _page == kSaves && _firstSave < lastSavePage();
-	case kShowCredits:
 	case kShowStatistics: return false;
 	default: return true;
 	}
@@ -409,10 +413,30 @@ Common::U32String BigMenu::caption() const {
 	return Common::U32String();
 }
 
+bool BigMenu::openPage(Page page, uint chunk) {
+	const uint kRollChunk = 56;
+	ChunkArchive archive;
+	Graphics::ManagedSurface picture;
+	if (!NextBigThingEngine::openArchive(archive, kMenuArchive) || !NextBigThingEngine::loadPicture(archive, chunk, picture) ||
+			(page == kCredits && !NextBigThingEngine::loadPicture(archive, kRollChunk, _roll)))
+		return false;
+	_board.copyFrom(picture.getSubArea(windscreen()));
+	_page = page;
+	return true;
+}
+
 RunawayMenu::Command BigMenu::click(bool right) {
+	const uint kTeamChunk = 86;
 	const Control control = right ? kNoControl : controlAt(_mouse);
 	switch (control) {
+	case kShowCredits:
+		if (_page != kCredits && openPage(kCredits, kTeamChunk))
+			_rollTop = 0;
+		return kNone;
 	case kNoControl:
+		if (!right && _page == kCredits)
+			return kNone;
+		break;
 	case kYes:
 	case kNo:
 	case kAcceptName:
@@ -472,7 +496,7 @@ void BigMenu::tick(uint32 now) {
 }
 
 void BigMenu::step() {
-	const int kNeedleStep = 4;
+	const int kRollStep = 3, kNeedleStep = 4;
 	const int hovered = _confirmation == kNoConfirmation ? buttonAt(_mouse) : -1;
 	for (int i = 0; i < kButtonCount; ++i) {
 		const Control control = buttonControl(i);
@@ -491,6 +515,11 @@ void BigMenu::step() {
 	_needle = stepTo(_needle, volumePercent(), kNeedleStep);
 	_subtitlesFrame = stepTo(_subtitlesFrame, _settings.subtitles ? 0 : kSubtitlesOffFrame);
 	_lift = stepTo(_lift, _page == kSaves || _page == kName ? kLiftSteps : 0);
+	_rollTop += kRollStep;
+	if (_rollTop + rollArea().height() > _roll.h)
+		_rollTop = 0;
+	if (_page != kCredits)
+		_roll.free();
 }
 
 int BigMenu::lift() const {
@@ -527,6 +556,24 @@ void BigMenu::drawSavedGames(Graphics::ManagedSurface &screen) const {
 	}
 }
 
+void BigMenu::drawCredits(Graphics::ManagedSurface &screen) const {
+	// The first and the last rows fade.
+	const int kFadeStep = 11;
+	const Common::Rect area = rollArea();
+	Graphics::ManagedSurface part(area.width(), area.height(), _roll.format);
+	part.simpleBlitFrom(_roll, Common::Rect(0, _rollTop, area.width(), _rollTop + area.height()), Common::Point());
+	for (int y = 0; y < part.h; ++y) {
+		const int visible = MIN(MIN(y, part.h - 1 - y) * kFadeStep, 255);
+		uint32 *pixel = (uint32 *)part.getBasePtr(0, y);
+		for (int x = 0; x < part.w && visible < 255; ++x, ++pixel) {
+			byte a, r, g, b;
+			part.format.colorToARGB(*pixel, a, r, g, b);
+			*pixel = part.format.ARGBToColor(a * visible / 255, r, g, b);
+		}
+	}
+	screen.transBlitFrom(part, Common::Point(area.left, area.top));
+}
+
 void BigMenu::drawWindscreen(Graphics::ManagedSurface &screen) {
 	const Common::Point up(0, -lift());
 	Common::Rect rect = windscreen();
@@ -536,6 +583,9 @@ void BigMenu::drawWindscreen(Graphics::ManagedSurface &screen) {
 		screen.fillRect(rect, screen.format.RGBToColor(0, 0, 0));
 		_noGraphic.draw(screen, up, control == kNo);
 		_yesGraphic.draw(screen, up, control == kYes);
+	} else if (_page == kCredits) {
+		screen.transBlitFrom(_board, Common::Point(rect.left, rect.top));
+		drawCredits(screen);
 	} else {
 		// The scene, or the one of the saved game under the mouse.
 		const bool chosen = _page == kSaves && _focusedSave >= 0 && _focusedSave < (int)_saves.size();
