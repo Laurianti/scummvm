@@ -462,8 +462,15 @@ int NextBigThingEngine::choose() {
 }
 
 uint32 NextBigThingEngine::speakerColor(byte speaker) const {
-	static const byte colors[][3] = {{255, 192, 0}, {144, 246, 255}, {255, 255, 255}};
-	const byte *color = colors[speaker >= TextStore::kNarrator && speaker <= TextStore::kDanSpeaker ? speaker - TextStore::kNarrator : 2];
+	static const byte colors[TextStore::kSpeakerCount][3] = {
+		{255, 255, 255}, {255, 0, 0}, {255, 192, 0}, {144, 246, 255}, {255, 255, 255}, {255, 120, 0}, {206, 255, 100},
+		{164, 255, 166}, {191, 155, 204}, {255, 241, 99}, {71, 255, 197}, {163, 255, 44}, {205, 125, 255},
+		{164, 255, 166}, {255, 44, 0}, {255, 44, 44}, {255, 0, 0}, {222, 161, 245}, {219, 254, 99}, {255, 120, 0},
+		{255, 64, 0}, {255, 44, 44}, {205, 125, 255}, {206, 255, 100}, {255, 120, 0}, {255, 77, 173}, {191, 140, 255},
+		{255, 44, 84}, {163, 255, 44}, {163, 255, 44}, {166, 255, 106}, {135, 149, 255}, {224, 0, 0}, {106, 255, 109},
+		{255, 77, 173}, {144, 246, 255}, {191, 140, 255}, {255, 44, 84}, {203, 148, 148}, {191, 155, 204}
+	};
+	const byte *color = colors[speaker < TextStore::kSpeakerCount ? speaker : 0];
 	return _screen.format.RGBToColor(color[0], color[1], color[2]);
 }
 
@@ -478,7 +485,7 @@ void NextBigThingEngine::draw() {
 		goal.border.draw(_screen, goal.position, goal.frame);
 	drawToolbar();
 	if (!_choices.empty())
-		_choices.draw(_screen, _lineFont, _mouse, speakerColor(playerSpeaker()), _screen.format.RGBToColor(0, 160, 255));
+		_choices.draw(_screen, _lineFont, _mouse, speakerColor(playerSpeaker()), _screen.format.RGBToColor(255, 160, 0));
 	else if (_speaking && !_subtitle.empty() && (ConfMan.getBool("subtitles") || ConfMan.getBool("speech_mute")))
 		drawSubtitle(_screen, _lineFont, _subtitle, speakerColor(_speaker));
 	else if (!_busy)

@@ -32,7 +32,7 @@ namespace NextBigThing {
 class TextStore {
 public:
 	// Who says a line. The others are in the texts too, but no code needs their names yet.
-	enum Speaker { kNarrator = 2, kLizSpeaker, kDanSpeaker };
+	enum Speaker { kNarrator = 2, kLizSpeaker, kDanSpeaker, kSpeakerCount = 40 };
 
 	bool load();
 	static uint32 textId(uint room, uint group, uint index) { return room * 100000 + group * 1000 + index * 10; }
