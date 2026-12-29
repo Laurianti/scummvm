@@ -77,7 +77,7 @@ struct RoomInfo {
 	};
 
 	// What the player does before an action.
-	enum Approach { kTurn, kWalk, kWalkFreely, kWalkAway };
+	enum Approach { kTurn, kWalk, kWalkFreely, kWalkAway, kStay = 0xff };
 
 	struct Hotspot {
 		// The verbs are a pair, and the first one that the cursor shows.

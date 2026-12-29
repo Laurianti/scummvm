@@ -77,6 +77,10 @@ Common::Error NextBigThingEngine::run() {
 		poll(true);
 		if (running())
 			tick();
+		if (_inventory || _summary)
+			continue;
+		if (_action.spot && !_walk.active())
+			runAction();
 	}
 	return _error;
 }

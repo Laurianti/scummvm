@@ -345,26 +345,18 @@ void NextBigThingEngine::click(bool right) {
 		pressButton(spot);
 		return;
 	}
-	_busy = true;
 	if (_inventory) {
+		_busy = true;
 		if (_held)
 			combine(spot);
 		else if (_verb == kLook)
 			examine(spot);
 		else
 			_held = spot;
-	} else {
-		_spot = 0;
-		restPlayer();
-		if (spot) {
-			doAction(spot, _verb);
-		} else if (_state.room == kParkingLot) {
-			Common::Point target = _mouse + _camera;
-			WalkMap::projectToFloor(_map, Common::Rect(471, 0, 2020, _room.height), target);
-			walkInView(target, 0xff);
-		}
+		_busy = false;
+		return;
 	}
-	_busy = false;
+	startAction(spot, spot ? _verb : kGo);
 }
 
 void NextBigThingEngine::pressButton(byte button) {

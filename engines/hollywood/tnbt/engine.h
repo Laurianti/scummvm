@@ -89,6 +89,11 @@ private:
 		Common::Point position;
 		RoomGraphic border;
 	};
+	// What the player does when it gets to a hotspot.
+	struct Action {
+		byte spot = 0, item = 0;
+		Verb verb = kLook;
+	};
 	struct MovieLine {
 		int frame = 0;
 		int text = -1;
@@ -109,15 +114,16 @@ private:
 	void enter(uint id, Common::Point position, byte facing);
 	void placePlayer(Common::Point position, byte facing);
 	void updatePlace();
-	void turnTo(Common::Point target);
 	void walkTo(int x, int y, byte facing = 0xff);
+	void startWalk(Common::Point target, byte facing, bool stop = true);
 	void walkInView(Common::Point target, byte facing, bool stop = true);
 	void animate(uint chunk, uint first = 0, int last = -1, int companion = -1);
 	void hold(uint chunk, uint frame, int companion = -1, bool talks = false);
 	bool isPlayerCovered() const;
 	void drawRoom();
 	void drawActor();
-	void doAction(byte spot, Verb verb);
+	void startAction(byte spot, Verb verb);
+	void runAction();
 	bool hasItem(byte item) const;
 	void take(byte item, uint row, uint variant);
 	void refuse();
@@ -242,6 +248,7 @@ private:
 	RoomMap _map, _page;
 	WalkMap _walkMap;
 	WalkPath _walk;
+	Action _action;
 	Character _character = kLiz;
 	uint _spriteBank = 0;
 	// Something of the background that hides the player.

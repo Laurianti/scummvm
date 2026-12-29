@@ -74,6 +74,7 @@ void NextBigThingEngine::enter(uint id, Common::Point position, byte facing) {
 	_npcFrame = _actorTime = 0;
 	_animation = _companion = -1;
 	_inConversation = false;
+	_action = Action();
 	_spot = 0;
 	_inventory = false;
 	placePlayer(position, facing);
@@ -97,13 +98,17 @@ void NextBigThingEngine::updatePlace() {
 	_camera = _room.camera(_state.position);
 }
 
-void NextBigThingEngine::walkInView(Common::Point target, byte facing, bool stop) {
+void NextBigThingEngine::startWalk(Common::Point target, byte facing, bool stop) {
 	// How long the steps of each player are, clockwise from north.
 	static const byte strides[][8] = {{11, 28, 48, 28, 11, 28, 48, 28}, {8, 19, 33, 19, 8, 19, 33, 19}};
-	if (!running())
-		return;
 	_walkMap.findPath(_map, _state.position, _zone, target, _walk.waypoints());
 	_walk.start(_room, _map, strides[_character], _state.facing, facing, stop);
+}
+
+void NextBigThingEngine::walkInView(Common::Point target, byte facing, bool stop) {
+	if (!running())
+		return;
+	startWalk(target, facing, stop);
 	while (running() && _walk.active()) {
 		if (poll(false))
 			_walk.finish(_state.position, _state.facing);
@@ -114,10 +119,6 @@ void NextBigThingEngine::walkInView(Common::Point target, byte facing, bool stop
 
 void NextBigThingEngine::walkTo(int x, int y, byte facing) {
 	walkInView(Common::Point(x, y), facing);
-}
-
-void NextBigThingEngine::turnTo(Common::Point target) {
-	walkInView(_state.position, WalkPath::facingTo(_state.position, target, false));
 }
 
 void NextBigThingEngine::animate(uint chunk, uint first, int last, int companion) {
@@ -210,26 +211,51 @@ void NextBigThingEngine::combine(byte item) {
 		combineChapter1(item);
 }
 
-void NextBigThingEngine::doAction(byte spot, Verb verb) {
-	const byte item = _held;
-	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
-	if (item && !hotspot.itemApproaches.contains(item)) {
-		refuse();
+void NextBigThingEngine::startAction(byte spot, Verb verb) {
+	// The action comes when the player gets there. Meanwhile another click can change everything.
+	const bool wandering = !_action.spot;
+	_action = Action();
+	_busy = true;
+	restPlayer();
+	_busy = false;
+	if (!spot) {
+		Common::Point target = _mouse + _camera;
+		if (_state.room == kParkingLot)
+			WalkMap::projectToFloor(_map, Common::Rect(471, 0, 2020, _room.height), target);
+		if (!wandering || !_walk.goesTo(target))
+			startWalk(target, 0xff);
 		return;
 	}
-	switch (item ? hotspot.itemApproaches.getValOrDefault(item, RoomInfo::kTurn) : hotspot.approaches[verb]) {
+	_action.spot = spot;
+	_action.verb = verb;
+	_action.item = _held;
+	const RoomInfo::Hotspot &hotspot = _room.hotspots[spot];
+	switch (_held ? hotspot.itemApproaches.getValOrDefault(_held, RoomInfo::kStay) : hotspot.approaches[verb]) {
 	case RoomInfo::kWalk:
-		walkInView(hotspot.walkPoint, hotspot.facing);
+		startWalk(hotspot.walkPoint, hotspot.facing);
 		break;
 	case RoomInfo::kWalkAway:
-		walkInView(hotspot.walkPoint, 0xff, false);
+		startWalk(hotspot.walkPoint, 0xff, false);
+		break;
+	case RoomInfo::kStay:
+		startWalk(_state.position, 0xff);
 		break;
 	default:
-		turnTo(hotspot.turnPoint);
+		startWalk(_state.position, WalkPath::facingTo(_state.position, hotspot.turnPoint, false));
 		break;
 	}
-	if (_state.room == kParkingLot)
-		parkingLotAction(spot, verb, item);
+}
+
+void NextBigThingEngine::runAction() {
+	const Action action = _action;
+	_action = Action();
+	_busy = true;
+	_spot = 0;
+	if (action.item && !_room.hotspots[action.spot].itemApproaches.contains(action.item))
+		refuse();
+	else if (_state.room == kParkingLot)
+		parkingLotAction(action.spot, action.verb, action.item);
+	_busy = false;
 }
 
 bool NextBigThingEngine::isPlayerCovered() const {

@@ -29,7 +29,7 @@ namespace NextBigThing {
 static const byte kSaveVersion = 1;
 
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
-	return canLoadGameStateCurrently() && !_inventory && !_summary && !_held;
+	return canLoadGameStateCurrently() && !_inventory && !_summary && !_held && !_walk.active();
 }
 
 bool NextBigThingEngine::canLoadGameStateCurrently(Common::U32String *) {

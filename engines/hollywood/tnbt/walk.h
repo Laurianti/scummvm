@@ -84,6 +84,7 @@ public:
 	// Advance the walk and return the number of foot contacts.
 	uint advance(uint elapsed, Common::Point &position, byte &facing);
 	bool active() const { return _index < _steps.size(); }
+	bool goesTo(Common::Point target) const { return active() && _steps.back().position == target; }
 	byte frame() const { return _frame; }
 	// The sides are only for walking.
 	static byte facingTo(Common::Point position, Common::Point target, bool sides);
