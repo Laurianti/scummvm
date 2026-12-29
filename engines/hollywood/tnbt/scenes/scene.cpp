@@ -50,6 +50,7 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 	if (_chapter == chapter)
 		return true;
 	_chapter = chapter;
+	stopSounds();
 	ChunkArchive archive;
 	const Common::Path name(Common::String::format("RESOURCE.%c00", 'A' + chapter - 1));
 	return _audio.loadVoices(chapter) && (!Common::File::exists(name) || (openArchive(archive, name) &&
@@ -82,7 +83,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	_action = Action();
 	_spot = _exitSpot = 0;
 	_inventory = false;
-	updateAmbience();
+	updateSounds();
 	if (id == kParkingLot)
 		enterParkingLot();
 	return true;

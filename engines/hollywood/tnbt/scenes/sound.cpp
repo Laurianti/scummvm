@@ -33,49 +33,60 @@ void NextBigThingEngine::playInterfaceSound(uint sample) {
 	_audio.play("RESOURCE.S00", sample, Audio::Mixer::kSFXSoundType, _interface, kInterfaceVolume * kQuiet);
 }
 
-void NextBigThingEngine::playMusic(uint sample) {
-	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, _music, 0);
-	_music.fade(kMusicVolume, kMusicVolume, 1);
+void NextBigThingEngine::playNoise(uint channel, uint sample, float volume, float side, uint fadeIn) {
+	FadingSound &noise = _noises[channel];
+	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, noise, 0, side, true);
+	noise.set(fadeIn ? 0 : volume, side);
+	if (fadeIn)
+		noise.fade(0, volume, fadeIn);
 }
 
-void NextBigThingEngine::playNoise(uint sample, FadingSound &noise, uint fadeIn) {
-	_audio.play(soundBank(), sample, Audio::Mixer::kSFXSoundType, noise, 0, 0.5f, true);
-	noise.fade(0, kNoiseVolume, fadeIn);
+void NextBigThingEngine::setNoise(uint channel, uint sample, float volume, float side) {
+	if (!volume)
+		_noises[channel].stop();
+	else if (_noises[channel].isPlaying())
+		_noises[channel].set(volume, side);
+	else
+		playNoise(channel, sample, volume, side);
 }
 
-void NextBigThingEngine::startParty() {
-	// The party starts while Dan goes there.
-	const uint kFirstPiece = 10, kPieces = 6, kFadeIn = 1500;
-	_ambience.stop();
-	playNoise(1, _partyNoise, kFadeIn);
-	_audio.play(soundBank(), kFirstPiece + _random.getRandomNumber(kPieces - 1), Audio::Mixer::kMusicSoundType, _partyMusic, 0);
-	_partyMusic.fade(0, kMusicVolume, kFadeIn);
+void NextBigThingEngine::playMusic(uint channel, uint sample, float volume, float side, uint fadeIn, uint32 position) {
+	Music &music = _musics[channel];
+	_audio.play(soundBank(), sample, Audio::Mixer::kMusicSoundType, music, 0, side, false, position);
+	music.setPiece(sample, position, 0);
+	music.set(fadeIn ? 0 : volume, side);
+	if (fadeIn)
+		music.fade(0, volume, fadeIn);
 }
 
-void NextBigThingEngine::advanceSounds(uint elapsed) {
-	FadingSound *sounds[] = {&_music, &_partyMusic, &_ambience, &_partyNoise};
-	for (FadingSound *sound : sounds)
-		sound->advance(elapsed);
+void NextBigThingEngine::resumeMusic(uint channel, float volume, float side) {
+	const Music &music = _musics[channel];
+	if (!music.isPlaying() && music.position())
+		playMusic(channel, music.sample(), volume, side, kMusicFade, music.position());
 }
 
-void NextBigThingEngine::updateMusic(uint elapsed) {
-	if (!_room.id || _state.room != kParkingLot || _music.isPlaying()) {
-		_musicDelay = 0;
-	} else if (!_musicDelay) {
-		// After a piece there are from one to two and a half minutes of silence.
-		_musicDelay = (2 + _random.getRandomNumber(3)) * 30000;
-	} else {
-		_musicDelay -= MIN(elapsed, _musicDelay);
-		if (!_musicDelay)
-			playMusic(5 + _random.getRandomBit());
+void NextBigThingEngine::updateSounds() {
+	if (chapter() == 1)
+		updateChapter1Sounds();
+}
+
+void NextBigThingEngine::stopSounds() {
+	for (FadingSound &noise : _noises)
+		noise.stop();
+	for (Music &music : _musics) {
+		music.stop();
+		music.setPiece(0, 0, 0);
 	}
 }
 
-void NextBigThingEngine::updateAmbience(uint fadeIn) {
-	if (_state.room != kParkingLot)
-		_ambience.stop();
-	else if (!_ambience.isPlaying())
-		playNoise(0, _ambience, fadeIn);
+void NextBigThingEngine::advanceSounds(uint elapsed) {
+	for (FadingSound &noise : _noises)
+		noise.advance(elapsed);
+	for (Music &music : _musics)
+		music.advance(elapsed);
+	// A movie has its own music.
+	if (_room.id && !_movie && chapter() == 1)
+		advanceChapter1Sounds(elapsed);
 }
 
 void NextBigThingEngine::playFootstep(bool stop) {

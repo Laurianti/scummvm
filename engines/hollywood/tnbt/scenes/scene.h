@@ -48,7 +48,7 @@ enum Flag {
 	kChapter1Phase, kVisitedMansion, kVisitedHall, kVisitedVestibule, kVisitedCoatCheck, kVisitedReadingRoom, kVisitedHallway, kVisitedOffice,
 	kTakenKit, kTakenGlasses, kTakenPigment, kTakenVest, kTakenJacket, kTakenTickets, kTakenPencil, kTakenCrank, kTakenCaviar,
 	kTakenNotebook, kReadNotebook, kAddedGlasses, kAddedPigment, kAddedVest,
-	kMetEdgar, kToldStory, kTalkedToRobot, kServedRobot, kPlayedMusic, kQuarrelled,
+	kMetEdgar, kToldStory, kTalkedToRobot, kServedRobot, kPlayedMusic, kChangedRecord, kQuarrelled,
 	kSeenTrunk, kTriedTrunk, kTakenCan, kTakenHipFlask, kFilledCan, kSeenHood,
 	kThreatenedDan, kAskedFault, kAskedOffice, kAskedForHelp, kAccusedDan, kAskedAntifreeze,
 	kStoppedGuessing, kDiscussedMonsters, kAskedPunishment,

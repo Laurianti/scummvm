@@ -25,6 +25,7 @@
 #include "common/array.h"
 #include "common/file.h"
 #include "common/hashmap.h"
+#include "common/random.h"
 #include "hollywood/sound.h"
 
 namespace Hollywood {
@@ -33,19 +34,42 @@ namespace NextBigThing {
 static const float kMusicVolume = 0.8f, kNoiseVolume = 0.4f, kStepVolume = 0.7f, kInterfaceVolume = 0.7f;
 // Only the voices and the effects have all their volume.
 static const float kQuiet = 0.7f;
+static const uint kMusicFade = 2000;
 
 // A music or a noise of the background, that can come and go little by little.
 class FadingSound : public SoundChannel {
 public:
-	// The volume goes from 0 to 1. A sound that fades out ends.
+	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right.
+	void set(float level, float side);
 	void fade(float from, float to, uint duration);
-	void fadeOut(uint duration) { fade(_level, 0, duration); }
+	void fadeTo(float level, uint duration) { fade(_level, level, duration); }
+	// It ends when nobody can hear it.
+	void fadeOut(uint duration);
 	void advance(uint elapsed);
 
 private:
-	void setLevel(float level);
+	void update();
 
-	float _level = 0, _target = 0, _speed = 0;
+	float _level = 0, _target = 0, _speed = 0, _side = 0.5f;
+	bool _ends = false;
+};
+
+// A music can stop, and go on from there when the player is back.
+class Music : public FadingSound {
+public:
+	// The times are in milliseconds.
+	void setPiece(uint sample, uint32 start, uint32 position);
+	uint sample() const { return _sample; }
+	// Where it is, or where it has stopped.
+	uint32 position() const { return isPlaying() ? _start + elapsed() : _position; }
+	void leave();
+	// Whether it is time for another piece: there is some silence after each one.
+	bool isOver(uint elapsed, Common::RandomSource &random);
+
+private:
+	uint _sample = 0;
+	uint32 _start = 0, _position = 0, _silence = 0;
+	bool _heard = false;
 };
 
 class GameAudio {
@@ -62,7 +86,7 @@ public:
 	void stopSpeech() { _speech.stop(); }
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right. Return the duration.
 	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
-		float side = 0.5f, bool loop = false);
+		float side = 0.5f, bool loop = false, uint start = 0);
 
 private:
 	struct Entry {

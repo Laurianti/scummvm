@@ -68,6 +68,10 @@ private:
 	enum { kHotspotNames = 99, kButtonNames = 94 };
 	// What is around the page of the goals has a number like theirs.
 	enum { kGoalCount = 5, kPageEdge = 13 };
+	// The noises and the music go on from a room to another one, on channels of their own.
+	enum { kNoiseCount = 3, kMusicCount = 9 };
+	enum { kNightNoise, kPartyNoise };
+	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
@@ -223,12 +227,14 @@ private:
 	uint chapter() const { return _state.room / 100; }
 	Common::Path soundBank() const { return Common::Path(Common::String::format("RESOURCE.S%02u", chapter())); }
 	void playInterfaceSound(uint sample);
-	void playMusic(uint sample);
-	void playNoise(uint sample, FadingSound &noise, uint fadeIn);
-	void startParty();
+	void playNoise(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0);
+	// A silent noise stops, and the other ones go on or start.
+	void setNoise(uint channel, uint sample, float volume, float side);
+	void playMusic(uint channel, uint sample, float volume, float side = 0.5f, uint fadeIn = 0, uint32 position = 0);
+	void resumeMusic(uint channel, float volume, float side = 0.5f);
+	void updateSounds();
+	void stopSounds();
 	void advanceSounds(uint elapsed);
-	void updateMusic(uint elapsed);
-	void updateAmbience(uint fadeIn = 1);
 	Common::Array<MovieLine> loadMovieLines(const Common::String &name) const;
 	// The last picture can stay on the screen, until the close-up is free.
 	bool playMovie(const Common::String &name, bool hold = false, uint first = 1, uint last = 0);
@@ -244,6 +250,9 @@ private:
 	void startChapter1(uint boot);
 	void chapter1Goals(byte *goals) const;
 	void chapter1Hint();
+	void updateChapter1Sounds();
+	void advanceChapter1Sounds(uint elapsed);
+	void playPartyMusic(float volume, float side);
 	void examineChapter1(byte item);
 	void combineChapter1(byte item);
 	void enterParkingLot();
@@ -268,7 +277,8 @@ private:
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
 	GameAudio _audio;
-	FadingSound _music, _ambience, _partyMusic, _partyNoise;
+	FadingSound _noises[kNoiseCount];
+	Music _musics[kMusicCount];
 	SoundChannel _effect, _footstep, _interface;
 	ChunkArchive _archive, _sprites;
 	Graphics::ManagedSurface _screen, _background, _closeup, _actor, _cursors, _bag, _itemCursors, _hintPicture, _toolbarLayer;
@@ -303,7 +313,7 @@ private:
 	Verb _verb = kLook;
 	int _cursor = -1, _animation = -1, _companion = -1;
 	uint _frame = 0, _idleFrame = 0, _idleTime = 0;
-	uint _chapter = 0, _musicDelay = 0, _interfaceTime = 0;
+	uint _chapter = 0, _partyPiece = 0, _interfaceTime = 0;
 	ToolbarState _toolbarState = kToolbarHidden;
 	byte _toolbarFrames[kButtonCount] = {}, _toolbarAlpha = 0;
 	byte _speaker = 0, _lastStep = 0;

@@ -49,14 +49,96 @@ void NextBigThingEngine::startChapter1(uint boot) {
 		speak(TextStore::textId(104, 50, i));
 	_closeup.free();
 	// The night starts together with the second movie.
-	updateAmbience(4000);
+	playNoise(kNightNoise, 0, kNoiseVolume, 0.5f, 4000);
 	playMovie("VA02");
-	if (!_music.isPlaying())
-		playMusic(5);
+	if (!_musics[kNightMusic].isPlaying())
+		playMusic(kNightMusic, 5, kMusicVolume);
 	if (openRoom(kParkingLot))
 		placePlayer(start, 7);
 	showGoal(1, TextStore::textId(104, 0, 0));
 	_busy = false;
+}
+
+// How loud the night, the people and the music of the party are in each room, and where they come from. In the rooms with
+// a negative number the night stays as it is.
+static const struct PartyPlace {
+	uint16 room;
+	float night, nightSide, people, music, side;
+} partyPlaces[] = {
+	{kParkingLot, 0.4f, 0.5f, 0, 0, 0.5f}, {kMansion, 0.4f, 0.5f, 0, 0.2f, 0.5f}, {kHall, -1, 0, 0.4f, 0.8f, 0.2f},
+	{kVestibule, 0, 0, 0.4f, 0.8f, 0.5f}, {kCoatCheck, 0.2f, 0, 0.2f, 0.4f, 1}, {kHallway, -1, 0, 0.2f, 0.4f, 0.4f},
+	{kOffice, 0.2f, 0, 0, 0, 1}, {kBeverleysOffice, 0.2f, 0, 0, 0, 1}, {kReadingRoom, 0.2f, 0, 0.2f, 0.4f, 1}
+};
+
+static const float kRecordVolume = 0.7f;
+
+static const PartyPlace *findPartyPlace(uint room) {
+	for (const PartyPlace &place : partyPlaces) {
+		if (place.room == room)
+			return &place;
+	}
+	return nullptr;
+}
+
+void NextBigThingEngine::updateChapter1Sounds() {
+	const PartyPlace *place = findPartyPlace(_state.room);
+	if (!place)
+		return;
+	const uint record = _state.flags[kChangedRecord] ? kNewRecord : kOldRecord;
+	switch (_state.room) {
+	case kParkingLot:
+	case kMansion:
+		resumeMusic(kNightMusic, kMusicVolume);
+		break;
+	case kVestibule:
+		_musics[kNightMusic].leave();
+		break;
+	case kHallway:
+		_musics[record].leave();
+		break;
+	case kOffice:
+	case kBeverleysOffice:
+		resumeMusic(record, kRecordVolume);
+		break;
+	default:
+		break;
+	}
+	if (place->night >= 0)
+		setNoise(kNightNoise, 0, place->night, place->nightSide);
+	setNoise(kPartyNoise, 1, place->people, place->side);
+	// Where one cannot hear the party its music goes on all the same.
+	Music &music = _musics[kPartyMusic];
+	if (!music.isPlaying())
+		resumeMusic(kPartyMusic, place->music, place->side);
+	else if (place->music)
+		music.set(place->music, place->side);
+	else
+		music.fadeTo(0, kMusicFade);
+}
+
+void NextBigThingEngine::advanceChapter1Sounds(uint elapsed) {
+	const PartyPlace *place = findPartyPlace(_state.room);
+	if (!place)
+		return;
+	const uint record = _state.flags[kChangedRecord] ? kNewRecord : kOldRecord;
+	if (_state.room == kParkingLot || _state.room == kMansion) {
+		if (_musics[kNightMusic].isOver(elapsed, _random))
+			playMusic(kNightMusic, 5 + _random.getRandomBit(), kMusicVolume, 0.5f, kMusicFade);
+	} else if (_state.room == kOffice || _state.room == kBeverleysOffice) {
+		if (_musics[record].isOver(elapsed, _random))
+			playMusic(record, record == kOldRecord ? 20 : 21, kRecordVolume, 0.5f, kMusicFade);
+	}
+	if (place->music && !_musics[kPartyMusic].isPlaying())
+		playPartyMusic(place->music, place->side);
+}
+
+void NextBigThingEngine::playPartyMusic(float volume, float side) {
+	// The pieces come in one of these orders.
+	static const byte orders[][6] = {{10, 11, 13, 14, 12, 15}, {14, 10, 11, 13, 12, 15}, {13, 12, 10, 14, 11, 15}};
+	const uint pieces = ARRAYSIZE(orders[0]);
+	_partyPiece = _partyPiece % pieces ? _partyPiece : _random.getRandomNumber(ARRAYSIZE(orders) - 1) * pieces;
+	playMusic(kPartyMusic, orders[_partyPiece / pieces][_partyPiece % pieces], volume, side);
+	++_partyPiece;
 }
 
 void NextBigThingEngine::chapter1Goals(byte *goals) const {

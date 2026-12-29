@@ -53,10 +53,17 @@ Common::Array<NextBigThingEngine::MovieLine> NextBigThingEngine::loadMovieLines(
 }
 
 void NextBigThingEngine::movieCue(const Common::String &name, uint frame) {
-	if (name == "VA02" && frame == 3095)
-		playMusic(5);
-	else if (name == "VA07" && frame == 232)
-		startParty();
+	const uint kFade = 1500;
+	if (name == "VA02" && frame == 3095) {
+		playMusic(kNightMusic, 5, kMusicVolume);
+	} else if (name == "VA07" && frame == 232) {
+		// Dan arrives at the party.
+		_noises[kNightNoise].stop();
+		playNoise(kPartyNoise, 1, kNoiseVolume, 0.5f, kFade);
+		if (!_musics[kPartyMusic].isPlaying())
+			playPartyMusic(0, 0.5f);
+		_musics[kPartyMusic].fade(0, kMusicVolume, kFade);
+	}
 }
 
 bool NextBigThingEngine::playMovie(const Common::String &name, bool hold, uint first, uint last) {

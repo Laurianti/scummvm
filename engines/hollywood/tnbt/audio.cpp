@@ -38,24 +38,79 @@ static float speakerLevel(float part) {
 	return part > 0.5f ? 0.6f + 0.4f * part : 1.6f * part;
 }
 
-void FadingSound::setLevel(float level) {
-	_level = level;
-	setVolume(speakerLevel(_level * kQuiet / 2) * Audio::Mixer::kMaxChannelVolume);
+// The channel finds the two levels again from the position of the sound. Return the loudest one.
+static byte placeSound(float volume, float side, Common::Point &position) {
+	const float left = speakerLevel(volume * (1 - side)), right = speakerLevel(volume * side), loudest = MAX(left, right);
+	const float angle = loudest > 0 ? (right * right / (left * left + right * right) - 0.5f) * M_PI : 0;
+	position = Common::Point(1000 * sinf(angle), 1000 * cosf(angle));
+	return loudest * Audio::Mixer::kMaxChannelVolume;
+}
+
+void FadingSound::update() {
+	Common::Point position;
+	const byte volume = placeSound(_level * kQuiet, _side, position);
+	setPosition(position, volume);
+}
+
+void FadingSound::set(float level, float side) {
+	_level = _target = level;
+	_side = side;
+	_ends = false;
+	update();
 }
 
 void FadingSound::fade(float from, float to, uint duration) {
+	_level = from;
 	_target = to;
 	_speed = (to - from) / duration;
-	setLevel(from);
+	_ends = false;
+	update();
+}
+
+void FadingSound::fadeOut(uint duration) {
+	fadeTo(0, duration);
+	_ends = true;
 }
 
 void FadingSound::advance(uint elapsed) {
-	if (_level == _target)
-		return;
-	const float level = _level + _speed * elapsed;
-	setLevel(_speed > 0 ? MIN(level, _target) : MAX(level, _target));
-	if (_level <= 0)
+	if (_level != _target) {
+		const float level = _level + _speed * elapsed;
+		_level = _speed > 0 ? MIN(level, _target) : MAX(level, _target);
+		update();
+	} else if (_ends) {
 		stop();
+		_ends = false;
+	}
+}
+
+void Music::setPiece(uint sample, uint32 start, uint32 position) {
+	_sample = sample;
+	_start = start;
+	_position = position;
+	_silence = 0;
+	_heard = false;
+}
+
+void Music::leave() {
+	if (isPlaying()) {
+		_position = position();
+		fadeOut(kMusicFade);
+	}
+}
+
+bool Music::isOver(uint elapsed, Common::RandomSource &random) {
+	if (isPlaying()) {
+		_heard = true;
+		return false;
+	}
+	if (_heard) {
+		_heard = false;
+		_position = 0;
+		// From one to two and a half minutes.
+		_silence = (2 + random.getRandomNumber(3)) * 30000;
+	}
+	_silence -= MIN<uint32>(elapsed, _silence);
+	return !_silence;
 }
 
 bool GameAudio::readEntry(Common::File &file, Entry &entry) {
@@ -96,7 +151,7 @@ bool GameAudio::loadVoices(uint chapter) {
 }
 
 uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume,
-		float side, bool loop) {
+		float side, bool loop, uint start) {
 	channel.stop();
 	Common::ScopedPtr<Common::File> file(new Common::File);
 	Entry entry;
@@ -118,14 +173,14 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 	if (!sound)
 		return 0;
 	const uint32 duration = sound->getLength().msecs();
-	// The channel finds the two levels again from the position of the sound.
-	const float left = speakerLevel(volume * (1 - side)), right = speakerLevel(volume * side), loudest = MAX(left, right);
-	const float angle = loudest > 0 ? (right * right / (left * left + right * right) - 0.5f) * M_PI : 0;
-	const Common::Point position(1000 * sinf(angle), 1000 * cosf(angle));
+	if (start)
+		sound->seek(Audio::Timestamp(start % MAX<uint32>(duration, 1)));
+	Common::Point position;
+	const byte level = placeSound(volume, side, position);
 	Audio::AudioStream *playback = sound;
 	if (loop)
 		playback = new Audio::LoopingAudioStream(sound, 0);
-	channel.play(_mixer, type, playback, loudest * Audio::Mixer::kMaxChannelVolume, &position, 0, 1, SoundChannel::kStereoPan);
+	channel.play(_mixer, type, playback, level, &position, 0, 1, SoundChannel::kStereoPan);
 	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms", index, archive.toString().c_str(), duration);
 	return duration;
 }

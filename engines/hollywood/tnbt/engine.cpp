@@ -240,7 +240,6 @@ void NextBigThingEngine::tick() {
 
 void NextBigThingEngine::advanceScene(uint elapsed) {
 	advanceSounds(elapsed);
-	updateMusic(elapsed);
 	advanceInterface(elapsed);
 	if (_helpMovie)
 		advanceHelp(elapsed);
