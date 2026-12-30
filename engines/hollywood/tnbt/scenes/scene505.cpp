@@ -388,12 +388,15 @@ void NextBigThingEngine::canvasAction(Verb verb, byte item) {
 	} else if (item) {
 		say(20, 1);
 	} else if (verb != kLook) {
-		if (!flags[kTalkedToQueenie505])
+		byte &used = flags[kUsedCanvas505];
+		if (!flags[kTalkedToQueenie505]) {
 			say(20, 1);
-		else if (!painted)
+		} else if (!painted) {
 			say(20, nextLine(kUsedCanvas505, 2));
-		else
-			say(20, _random.getRandomNumber(99) < 75 ? 2 : 1);
+		} else {
+			say(20, used < 3 || _random.getRandomNumber(99) < 75 ? 2 : 1);
+			used = 3;
+		}
 	} else if (!seen) {
 		findStudio();
 	} else if (!painted) {
