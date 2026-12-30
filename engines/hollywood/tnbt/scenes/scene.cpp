@@ -54,6 +54,8 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 	if (_itemArchive == name)
 		return true;
 	_itemArchive = name;
+	// Every chapter has its own items: the one in the hand is not there any more.
+	_held = 0;
 	_character = chapter == 1 || chapter == 4 || chapter == 5 ? kLiz : kDan;
 	static const GameAudio::Echo temple = {0.5f, 0.1f, 0.3f}, dream = {1, 0.1f, 0.1f};
 	_audio.setEcho(chapter == 3 ? &temple : chapter == 5 ? &dream : nullptr);
