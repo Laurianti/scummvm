@@ -157,6 +157,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kLastScene: enterLastScene(); break;
 	case kTreeRings: enterTreeRings(); break;
 	case kOtherJungle: enterOtherJungle(); break;
+	case kMachineHall: enterMachineHall(); break;
 	default:
 		break;
 	}
@@ -236,6 +237,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kLastScene: return playLastSceneEntrance();
 	case kTreeRings: return playTreeRingsEntrance();
 	case kOtherJungle: return playOtherJungleEntrance(way, atOnce);
+	case kMachineHall: return playMachineHallEntrance(atOnce);
 	default:
 		return false;
 	}
@@ -563,6 +565,7 @@ void NextBigThingEngine::runAction() {
 		case kLastScene: lastSceneAction(action.spot, action.verb, action.item); break;
 		case kTreeRings: throwKnife(); break;
 		case kOtherJungle: otherJungleAction(action.spot, action.verb, action.item); break;
+		case kMachineHall: machineHallAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -603,6 +606,7 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	case kCrocodile: return isBehindDoors(zone);
 	case kJungle: return position.y < 879;
 	case kOtherJungle: return position.y < 879;
+	case kMachineHall: return position.y < 948 && position.x < 200;
 	default:
 		return 0;
 	}
@@ -657,6 +661,7 @@ void NextBigThingEngine::drawRoom() {
 	case kLastScene: drawLastScene(); break;
 	case kTreeRings: drawTreeRings(); break;
 	case kOtherJungle: drawOtherJungle(); break;
+	case kMachineHall: drawMachineHall(); break;
 	default:
 		drawActor(false);
 		break;
@@ -700,6 +705,7 @@ void NextBigThingEngine::advanceActors() {
 	case kLastScene: advanceLastScene(); break;
 	case kTreeRings: advanceTreeRings(); break;
 	case kOtherJungle: advanceOtherJungle(); break;
+	case kMachineHall: advanceMachineHall(); break;
 	default:
 		break;
 	}

@@ -1093,6 +1093,18 @@ private:
 	void talkToJungleDan();
 	void setUpJungleDanDialogue();
 	void jungleDanReply(uint menu, uint option);
+	void enterMachineHall();
+	void updateMachineHall();
+	bool playMachineHallEntrance(bool atOnce);
+	void drawMachineHall();
+	void advanceMachineHall();
+	void advanceDrums(uint beat);
+	void machineHallAction(byte spot, Verb verb, byte item);
+	void drummerAction(Verb verb, byte item);
+	void talkToDrummer();
+	void gramophoneAction(Verb verb, byte item);
+	void scratchRecord();
+	void carAction(Verb verb, byte item);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
