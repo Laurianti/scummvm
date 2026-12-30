@@ -857,7 +857,7 @@ scene_A01.cpp:140 lookLamp101
    ones: every action must give the same result.
 
 As `tables.py` writes them, 3243 of the 3257 functions of the scenes do what the original does, and
-none does something else. The 14 left do not run here: `-v` tells why. 31,386 of the 33,252
+none does something else. The 14 left do not run here: `-v` tells why. 30,748 of the 32,599
 statements have run, and the 4,515 actions of the third step have the same results.
 
 ### What it does not see

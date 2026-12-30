@@ -741,7 +741,8 @@ class Writer:
 
     def short_call(self, name, nodes):
         """Write what a shorter call stands for."""
-        parse = lambda text: Parser(self.method._replace(text=text))
+        # Everything is in the line of the call.
+        parse = lambda text: Parser(self.method._replace(text=text.replace("\n", " "), line=self.line - 1))
         timer = self.scenes.timers.get(self.method.address, ("name", "playerTimer"))
         if name == "playSound":
             values = {"NUMBER": nodes[0], "SIDE": nodes[1], "VOLUME": (nodes[2:] or [("number", "1.0f")])[0]}
