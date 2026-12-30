@@ -162,8 +162,11 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kMachineHall: enterMachineHall(); break;
 	case kOtherFilmSet: enterOtherFilmSet(); break;
 	case kPianoRoom: enterPianoRoom(); break;
-	default:
+	case kTheaterBooth:
 		break;
+	default:
+		fail("There is no such scene");
+		return false;
 	}
 	return true;
 }

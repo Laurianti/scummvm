@@ -71,6 +71,9 @@ void RoomMap::change(Map map, byte from, byte to) {
 }
 
 bool RoomMap::contains(Map map, byte value) const {
+	// The close-ups have no maps.
+	if (_maps.empty())
+		return false;
 	const auto first = _maps.begin() + map * kMapSize, last = first + kMapSize;
 	return Common::find(first, last, value) != last;
 }

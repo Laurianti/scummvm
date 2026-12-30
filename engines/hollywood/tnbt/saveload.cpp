@@ -28,8 +28,24 @@ namespace NextBigThing {
 
 static const byte kSaveVersion = 8;
 
+static bool isSaveRoom(uint room) {
+	switch (room) {
+	case kTheaterBooth:
+	case kArmchair:
+	case kJungle:
+	case kProducersOffice:
+		// The player goes there only for a talk.
+		return false;
+	case kTreeRings:
+		// Liz always has a knife in her hand.
+		return false;
+	default:
+		return room != 0;
+	}
+}
+
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
-	return !_busy && _room.id && !_inventory && !_summary && !_held && !_walk.active();
+	return !_busy && isSaveRoom(_room.id) && !_inventory && !_summary && !_held && !_walk.active();
 }
 
 bool NextBigThingEngine::canLoadGameStateCurrently(Common::U32String *) {
@@ -81,15 +97,17 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 			state.difficulty > kHard)
 		return Common::kReadingFailed;
 	// A damaged saved game must not end the one that is going on.
-	static const byte itemCounts[] = {0, kAlienKit, kNoPressPass, kDagger, kSpeech, kCourage, kSteamGun};
+	static const byte lastItems[] = {0, kAlienKit, kNoPressPass, kDagger, kSpeech, kCourage, kSteamGun};
 	const uint chapter = state.room / 100;
 	RoomInfo room;
-	if (!chapter || chapter >= ARRAYSIZE(itemCounts) || !room.load(state.room) ||
+	if (!chapter || chapter >= ARRAYSIZE(lastItems) || !isSaveRoom(state.room) || !room.load(state.room) ||
 			(room.hasPlayer && !Common::Rect(room.width, room.height).contains(state.position)))
 		return Common::kReadingFailed;
+	// The second dream has other items than the first one.
+	const byte lastItem = chapter == 5 && state.room >= kOtherElevatorPanel ? (byte)kDreamJacket : lastItems[chapter];
 	for (uint count = stream->readByte(); count; --count) {
 		const byte item = stream->readByte();
-		if (!item || item > itemCounts[chapter])
+		if (!item || item > lastItem || Common::find(state.items.begin(), state.items.end(), item) != state.items.end())
 			return Common::kReadingFailed;
 		state.items.push_back(item);
 	}
