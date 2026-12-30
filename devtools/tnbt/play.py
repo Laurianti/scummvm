@@ -1662,10 +1662,13 @@ class Visitor(Player):
 
     def visit(self, start):
         """Do everything, from the start of a chapter. Return why it could not."""
-        reason = self.play(start)
-        # An action can end the game: the others start again from the room.
-        while self.pending and self.mark:
-            reason = self.resume(self.mark)
+        try:
+            reason = self.play(start)
+            # An action can end the game: the others start again from the room.
+            while self.pending and self.mark:
+                reason = self.resume(self.mark)
+        except Endless as error:
+            return "with this story the original %s" % error
         return reason if self.pending else ""
 
     def decide(self):
