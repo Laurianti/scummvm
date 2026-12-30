@@ -209,12 +209,19 @@ class Viewer(play.Visitor):
 
     def __init__(self, game, code, story, items, at_once=False):
         super().__init__(game, code, story, items, [])
-        self.at_once = at_once
+        self.at_once, self.drawn = at_once, False
 
     def is_there(self):
         """Whether what is on the layers comes from the archive of the room."""
         archive = files.room_archive(self.code // 10)
         return self.room() == self.code // 10 and any(name == archive for name, _ in self.game.images.values())
+
+    def decide(self):
+        # When a scene waits for the first click, it has not drawn yet all that moves in the room.
+        if self.entries and not self.drawn and self.room() == self.code // 10:
+            self.drawn = True
+        else:
+            super().decide()
 
     def look_around(self):
         if self.at_once and self.is_there():
@@ -377,9 +384,12 @@ class Room:
 
     def player_now(self):
         game = self.game
-        if game.read(game.names["playerIsAnimation"], 1):
-            return self.drawing(game.gesture) if game.gesture in game.sources else None
         x, y, height = (game.get("gameEngine.Sprite.camAct." + field) for field in ("x", "y", "height"))
+        # In some rooms nobody walks: there the player is only an animation of the room, if there is one.
+        archive = game.images.get(self.layers[0], (None,))[0]
+        stands = not (x or y) and game.sources.get(game.gesture, (None,))[0] == archive
+        if game.read(game.names["playerIsAnimation"], 1) or stands:
+            return self.drawing(game.gesture) if game.gesture in game.sources else None
         chapter, character, variant = game.character
         bank = (character * 2 + variant) * files.SPRITE_BANK
         return Player("RESOURCE.SP%d" % chapter, bank, game.get("gameEngine.Sprite.camAct.direction", 1), x, y, height,
