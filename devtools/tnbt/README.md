@@ -679,6 +679,9 @@ library makes the voice go through two filters:
 
 `bAudioFXOclusion` is for what is behind a wall, like Tobby in its house in room 102: only the lower tones pass.
 
+`bAudioFXFiltroBP` is for the voice that comes from a record in room 514: only the tones around 2000 Hz pass. With s
+the complex frequency divided by 2π × 2000, the filter is 1.25 s / (s² + 1.25 s + 1).
+
 ## walks.py
 
 ```
