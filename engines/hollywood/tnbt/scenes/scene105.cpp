@@ -226,8 +226,8 @@ void NextBigThingEngine::posterAction(Verb verb, byte item) {
 	case kNoItem:
 		break;
 	case kAlienKit:
-		// The color of the skin is what makes the difference.
-		say(13, !parts ? 0 : isKitComplete() ? 3 : flags[kAddedPigment] ? 2 : 1);
+		// The more things are in the kit, the more it is like the one of the poster.
+		say(13, parts);
 		return;
 	case kTapeRecorder:
 		say(14, 0);
