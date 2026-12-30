@@ -61,8 +61,8 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 	_audio.setEcho(chapter == 3 ? &temple : chapter == 5 ? &dream : nullptr);
 	stopSounds();
 	ChunkArchive archive;
-	if (!_audio.loadVoices(chapter) || (Common::File::exists(name) && (!openArchive(archive, name) ||
-			!loadPicture(archive, kCursorChunk, _itemCursors) || !_itemIcons.load(archive, kIconChunk, RoomGraphic::kWideAnimation))))
+	if (!_audio.loadVoices(chapter) || !openArchive(archive, name) || !loadPicture(archive, kCursorChunk, _itemCursors) ||
+			!_itemIcons.load(archive, kIconChunk, RoomGraphic::kWideAnimation))
 		return false;
 	_itemArchive = name;
 	return true;
