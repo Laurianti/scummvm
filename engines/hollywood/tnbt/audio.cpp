@@ -416,7 +416,8 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 	if (_echo && (mode == kStep || (type == Audio::Mixer::kSpeechSoundType && mode != kNarration)))
 		playback = new EchoedSound(playback, *_echo, _distant ? 0.35f : 0.2f);
 	channel.play(_mixer, type, playback, level, &position, 0, 1, SoundChannel::kStereoPan);
-	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms", index, archive.toString().c_str(), duration);
+	debugC(2, kDebugResources, "The Next BIG Thing: sound %u of %s, %u ms, volume %.2f, side %.2f", index, archive.toString().c_str(),
+		duration, volume, side);
 	return duration;
 }
 
