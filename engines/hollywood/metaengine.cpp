@@ -84,12 +84,12 @@ private:
 
 Common::Error HollywoodMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
 	if (!strcmp(desc->gameId, "tnbt")) {
-#ifdef USE_JPEG
+#if defined(USE_BINK) && defined(USE_MAD) && defined(USE_JPEG) && defined(USE_PNG)
 		_game = kNextBigThing;
 		*engine = new NextBigThing::NextBigThingEngine(syst);
 		return Common::kNoError;
 #else
-		return Common::Error(Common::kUnsupportedGameidError, _s("The Next BIG Thing requires JPEG support."));
+		return Common::Error(Common::kUnsupportedGameidError, _s("The Next BIG Thing requires Bink video, MP3 audio, JPEG and PNG support."));
 #endif
 	}
 	if (!strcmp(desc->gameId, "runaway3")) {
