@@ -496,12 +496,7 @@ def play_twice(task):
     game = Game(program, folder)
     player = ChapterPlayer(game, chapters, original.steps)
     scenes = Scenes(game, scenes_folder, drafts)
-    for address in addresses:
-        try:
-            function = Function(scenes, scenes.methods[address])
-        except NotUnderstood:
-            continue        # the original stays there
-        game.replace(address, function, program.calling_convention(address)[0] or 0)
+    scenes.take_over(addresses)
     try:
         player.play(chapters[0] * 1000)
         player.check_steps()

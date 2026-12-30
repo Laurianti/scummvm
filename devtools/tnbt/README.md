@@ -1,9 +1,9 @@
 # Tools for The Next BIG Thing
 
-The game keeps the logic of its scenes inside its program, not in script files. These nine
+The game keeps the logic of its scenes inside its program, not in script files. These ten
 scripts take out of the program and of the data files everything that can be taken out
 automatically, so that writing a scene starts from named functions and tables instead of a
-disassembly. The last six also run the code of the original, without its library of pictures: they
+disassembly. The last seven also run the code of the original, without its library of pictures: they
 tell what an action has to do, how the characters move and walk, how a room has to look, and whether a
 function that you have changed still does what the original does.
 
@@ -13,6 +13,7 @@ function that you have changed still does what the original does.
 | `tables.py` | the drafts and the data files | one C++ file for each room, and 30 tables           |
 | `files.py`  | the data files                | rooms, texts, voices, sounds, routes, pictures      |
 | `play.py`   | the program and the data files | what the original does for every action, a walkthrough, the story after each goal |
+| `situations.py` | the scene files and the program | what the original does in the situations that one game does not meet, and the code that it never runs |
 | `animations.py` | the scene files and the program | where the animations of each room are drawn, how they move and what each action shows, for the classes of the engine |
 | `audio.py`  | the scene files and the program | the music, the noises and the sounds of the steps of each room |
 | `walks.py`  | the program and the data files | every step of some walks in each room, to compare them with the ones of the engine |
@@ -21,13 +22,14 @@ function that you have changed still does what the original does.
 
 They only work with The Next BIG Thing.
 
-## In nine commands
+## In ten commands
 
 ```
 python lift.py scene all          the drafts of the 49 rooms and of the 6 chapters, in out/
 python tables.py all -o tables    the scene files and every table, in tables/
 python files.py rooms             the rooms, their objects and what the player can do
 python play.py game               plays the original from the start to the credits, in played/
+python situations.py              adds the situations that this game has not met, in played/rooms/
 python animations.py              the animations of the rooms and of the actions, in played/animations/
 python audio.py                   what one hears in each room, in played/audio.txt
 python walks.py                   the player walks in every room, step by step, in played/walks/
@@ -35,7 +37,8 @@ python picture.py                 how each room looks, in played/pictures/
 python compare.py                 runs the scene files and the original side by side
 ```
 
-`play.py` and `compare.py` take a minute or two each, the others about half a minute. You need:
+`play.py` and `compare.py` take a minute or two each, `situations.py` about five, the others about
+half a minute. You need:
 
 - the game without copy protection, which is the GOG release: the program of the Steam release
   is encrypted;
@@ -84,7 +87,8 @@ leaves `cache`, `out`, `tables` and `played` out of git.
 | play voices, sounds and videos                 | `python files.py voices`, `mouths`, `sounds`, `subtitles`; `tables/sounds.txt`, `tables/videos.txt` |
 | know what the engine must offer to the scenes  | `tables/api.h`: the 125 functions that the scenes call, with what is known of each; `tables/needs.txt` for one scene |
 | write less                                     | `tables/shapes.txt`: the functions that are the same in many scenes; `tables/unreached.txt`: the ones that nothing calls |
-| test a room                                    | `played/rooms/room101.txt`: what came out of every action in a whole game; `tables/tests.txt`: every action with the lines it can say |
+| test a room                                    | `played/rooms/room101.txt`: what comes out of every action, in a whole game and in the situations that it does not meet; `tables/tests.txt`: every action with the lines it can say |
+| know what I do not have to write               | `played/never.txt`: the lines of code that the original never runs |
 | check my reading of a function                 | `python lift.py func 401000`: the draft of the original function |
 | give another name to a function or a variable  | add a line to `symbols.txt` and run the first two commands again |
 
@@ -482,7 +486,7 @@ end, and writes in `played`:
   they are when the goal has just been reached. A command of the debugger that calls them lets you
   start from there.
 - `rooms/room101.txt`, `rooms/items100.txt`...: everything that came out of the 4402 actions that it
-  tried, to compare with what your scene does.
+  tried, to compare with what your scene does. [`situations.py`](#situationspy) adds what this game does not meet.
 
 ### What it does not tell
 
@@ -494,6 +498,45 @@ end, and writes in `played`:
 - How to solve three puzzles where one has to see or to hear something: the exam of room 302, the
   sarcophagi of room 304 and the dance of room 508. There `play.py` reads the answer from the
   variables, and the walkthrough only says that the right object changes every time.
+
+## situations.py
+
+One game does not do everything: the player uses an item without looking at it, asks a question before another one,
+never comes in by some door. `situations.py` looks for what is left out.
+
+```
+python situations.py            all the rooms
+python situations.py 101 104    some rooms; 100 is for the items of chapter 1
+```
+
+First it plays the game twice, on the original and with the scene files in its place: so it knows which lines of code
+run. Then in every room:
+
+- It does the actions of `RESOURCE.TAB` that the game has not done: 485 of 2209.
+- For every line of code that has not run it reads what the line waits for: the conditions around it, and the ones
+  around the calls that lead there. It takes the moment of the game that is the nearest to them, changes the few
+  variables that are missing, and does the action again. The same for what happens while the player comes in.
+- When a line waits for something else it tries that too: other random numbers, another way into the room, a double
+  click on the exit, Escape in a dialogue.
+
+What the original does then goes to `played/rooms`, after the results of the game, with the words `made up`. An
+invented example:
+
+```
+use LAMP: function 401000
+    // 1, 3 times, with kUsedLamp101 = 0
+    say(2, 0); // 3: "It gives a warm light."
+    _state.flags[kUsedLamp101] = 1; // was 0
+    // 2, made up, with kUsedLamp101 = 2, kTookBulb101 = 1
+    say(2, 3); // 3: "It does not work any more."
+```
+
+- The variables only get values that the code of the original can give them. But perhaps not all of them together: a
+  result like this can be one that no player ever sees.
+- Of the lines of code behind the actions and the ways into the rooms one game runs 88%. With these situations it is 96%.
+- `never.txt` lists the others, when the player would notice them: about a hundred lines. Where it says `never` the
+  original never gives a variable the value that the line waits for: the line is not worth writing, and often there is a
+  mistake.
 
 ## animations.py
 
@@ -886,6 +929,10 @@ Do not write these as they are:
   `kUsedBaleOfHay505` and looks at `kTookSewingKit505`. The BAG of room 517 has the same counter as
   the boxes around it, `kUsedCactus517`. To find more of them, look for `// nothing` in
   `played/rooms`.
+- **Some lines wait for something that never happens.** The counter of the MANSION of room 202 changes only when it is
+  not 0 any more, so the player always gives the first answer. The one of the GROUND of room 402 goes to 1 every time.
+  The TOP HAT with DUCKY, in room 305, counts with the variable of another action. The CHAIR of room 607 waits for a
+  variable that is 1 and 2 at once. `played/never.txt` has all of them.
 - **Room 104 loses two lines.** In `lookBallroom104` an `else` is missing: from the second phase on the first
   line starts, and the next one takes its place at once. The first time that the player comes in,
   `room104WayIn1` leaves out the line of FitzRandolph if he is still looking away at the end of the walk.

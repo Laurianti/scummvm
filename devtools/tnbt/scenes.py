@@ -1408,6 +1408,20 @@ class Scenes:
         self.reached = collections.defaultdict(set)         # {file: the lines that have run}
         self.scope = self.make_scope()
 
+    def take_over(self, addresses=None):
+        """Put the functions of the scene files in the place of the original ones: all of them, or the ones at some
+        addresses. Where one cannot be read the original stays. Return {name: its lines, as (file, line)}."""
+        lines = {}
+        for address in self.methods if addresses is None else addresses:
+            method = self.methods[address]
+            try:
+                function = Function(self, method)
+            except NotUnderstood:
+                continue
+            self.game.replace(address, function, self.program.calling_convention(address)[0] or 0)
+            lines[method.name] = {(method.file, line) for line in function.lines}
+        return lines
+
     # ----- names
 
     def function(self, name):

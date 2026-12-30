@@ -893,7 +893,7 @@ class Step:
         self.room, self.action = room, action
         self.way = way                  # without an action: the way into the room, or None for what happened later
         self.function = 0               # the address of the function of the action
-        self.state = ()                 # [(address, value)]: the variables of the story that it looked at, before it
+        self.state = ()                 # [(address or name, value)]: what it looked at of the story, before it
         self.events = []                # [(kind, text)]: what the game did, see Game.note
         self.changes = []               # [(address, old value, new value)]: the variables of the story
         self.gained, self.lost, self.items = [], [], []  # items: the last ones are all that the player has after it
@@ -903,6 +903,7 @@ class Step:
         self.before = []                # all the story before it, as story_values() gives it
         self.leads = 0                  # the code of the room where it ends
         self.after = frozenset()        # see Shortener
+        self.made_up = False            # the story was not the one of the game: see situations.py
 
 
 class Player:
@@ -939,7 +940,8 @@ class Player:
         """Called after every step."""
 
     def pick(self, page, options):
-        """Choose a line of a dialogue: options is [(number, line, menu that follows)]. Return its number."""
+        """Choose a line of a dialogue: options is [(number, line, menu that follows)]. Return its number, or None to
+        press Escape."""
 
     # ----- running the game
 
@@ -1211,6 +1213,11 @@ class Player:
             # Another puzzle, the exam of the oracle: one sees which picture has kept its place, and says what it is.
             options = [one for one in options if game.get("C02_incid[%d]" % (31 + one[0]), 1) == one[1][2]] or options
         chosen = self.pick(page, options)
+        if chosen is None:
+            game.set("escapePressed", 1, 1)
+            game.set("choiceMade", 1, 1)
+            game.note("choose", "// the player presses Escape")
+            return
         line = next(line for option, line, _ in options if option == chosen)
         self.choices.append(line)
         game.set("chosenRow", rows[chosen], 1)
@@ -1763,8 +1770,9 @@ def write_results(out, game, steps):
         result = tuple(text for _, text in step.events), tuple(step.changes)
         shown.setdefault(result, []).append(step)
     for number, (result, alike) in enumerate(shown.items(), 1):
-        state = ", ".join("%s = %d" % (game.story_name(place), value) for place, value in alike[0].state)
-        times = ", %d times" % len(alike) if len(alike) > 1 else ""
+        state = ", ".join("%s = %d" % (place if isinstance(place, str) else game.story_name(place), value)
+                          for place, value in alike[0].state)
+        times = ", made up" if alike[0].made_up else ", %d times" % len(alike) if len(alike) > 1 else ""
         out.write("    // %d%s%s\n" % (number, times, ", with " + state if state else ""))
         for text in result[0]:
             out.write("    %s\n" % text)
@@ -1774,17 +1782,21 @@ def write_results(out, game, steps):
             out.write("    // nothing\n")
 
 
+def page_of(step):
+    """The room where write_rooms() tells a step. What the player does with the items is under 100, 200..."""
+    return files.inventory_room(step.room) if step.action and step.action.kind in ("look at", "join") else step.room
+
+
 def write_rooms(folder, game, steps):
     """One file for each room, and one for the items of each chapter, with all that was done there."""
     texts = game.program.text_records
     pages = collections.defaultdict(lambda: collections.defaultdict(list))
     for step in steps:
         if step.action:
-            page = files.inventory_room(step.room) if step.action.kind in ("look at", "join") else step.room
             order = {"do": 1, "with": 2, "look at": 1, "join": 2}[step.action.kind]
-            pages[page][(1, step.action.thing, order, step.action.what)].append(step)
+            pages[page_of(step)][(1, step.action.thing, order, step.action.what)].append(step)
         else:
-            pages[step.room][(0, 9 if step.way is None else step.way)].append(step)
+            pages[page_of(step)][(0, 9 if step.way is None else step.way)].append(step)
     os.makedirs(folder, exist_ok=True)
     for page, groups in pages.items():
         inventory = page == files.inventory_room(page)
