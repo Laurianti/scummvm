@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/config-manager.h"
 #include "common/events.h"
 #include "common/translation.h"
 #include "graphics/cursorman.h"
@@ -339,6 +340,14 @@ void BigMenu::captureThumbnail(const Graphics::ManagedSurface &screen) {
 		button.enable(true);
 }
 
+static bool isMuted() {
+	return ConfMan.hasKey("mute") && ConfMan.getBool("mute");
+}
+
+uint BigMenu::volumePercent() const {
+	return isMuted() ? 0 : (_settings.volume * 100 + 128) / 256;
+}
+
 Common::U32String BigMenu::menuText(uint index) const {
 	return _texts.get(0, kMenuTexts, index);
 }
@@ -420,7 +429,7 @@ Common::U32String BigMenu::caption() const {
 			return menuText(leaving ? 30 + _phrase % 11 : (uint)kNoText);
 		return menuText(leaving ? kExitText : kDeleteText);
 	}
-	if (control == kMute && !_settings.volume)
+	if (control == kMute && !volumePercent())
 		return _texts.read(_texts.find(TextStore::textId(0, kMenuTexts, kSoundText) + 1));
 	const int button = buttonAt(_mouse);
 	if (button >= 0 && dashboard[button].text)
@@ -477,9 +486,12 @@ RunawayMenu::Command BigMenu::click(bool right) {
 		_dragging = control;
 		return kNone;
 	case kMute:
-		if (_settings.volume)
-			_soundVolume = _settings.volume;
-		_settings.volume = _settings.volume ? 0 : _soundVolume;
+		// The music, the voices and the noises have a volume each, and it stays as it is.
+		if (isMuted() || _settings.volume) {
+			g_engine->flipMute();
+			return kNone;
+		}
+		_settings.volume = kUsualVolume;
 		return kSettingsChanged;
 	case kExit:
 		_phrase = _random.getRandomNumber(164);
@@ -527,9 +539,12 @@ void BigMenu::step() {
 		// The volume changes while its button is held.
 		if (_dragging == control && _buttons[i].isLit() && (control == kQuieter || control == kLouder)) {
 			const int percent = CLIP<int>(volumePercent() + (control == kLouder ? 1 : -1), 0, 100);
+			if (isMuted()) {
+				if (!percent)
+					continue;
+				g_engine->flipMute();
+			}
 			_settings.volume = percent * 256 / 100;
-			if (!percent)
-				_soundVolume = kUsualVolume;
 		}
 	}
 	_mutedButton.advance(hovered >= 0 && buttonControl(hovered) == kMute);
@@ -637,7 +652,7 @@ void BigMenu::draw(Graphics::ManagedSurface &screen) {
 		drawSavedGames(screen);
 	_shadeGraphic.draw(screen, Common::Point());
 	for (uint i = 0; i < kButtonCount; ++i)
-		(buttonControl(i) == kMute && !_settings.volume ? _mutedButton : _buttons[i]).draw(screen);
+		(buttonControl(i) == kMute && !volumePercent() ? _mutedButton : _buttons[i]).draw(screen);
 	_needleGraphic.draw(screen, Common::Point(), _needle);
 	_subtitlesGraphic.draw(screen, Common::Point(), _subtitlesFrame);
 	drawWindscreen(screen);

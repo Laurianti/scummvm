@@ -129,7 +129,7 @@ private:
 	bool openPage(Page page, uint chunk);
 	int lift() const;
 	Common::U32String menuText(uint index) const;
-	uint volumePercent() const { return (_settings.volume * 100 + 128) / 256; }
+	uint volumePercent() const;
 	void step();
 	void setPicture(Graphics::ManagedSurface &picture, const Graphics::Surface &source) const;
 	void drawSavedGames(Graphics::ManagedSurface &screen) const;
@@ -150,8 +150,8 @@ private:
 	PlayerPanel _player;
 	Difficulty _difficulty = kEasy;
 	uint _help = 100, _hotspots = 100, _phrase = 0;
-	// The saved game in the windscreen, and the volume before the sound was turned off.
-	int _pictured = -1, _soundVolume = kUsualVolume;
+	// The saved game in the windscreen.
+	int _pictured = -1;
 	int _rollTop = 0;
 	byte _lift = 0, _needle = 0, _subtitlesFrame = 0;
 };
