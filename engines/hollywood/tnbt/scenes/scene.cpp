@@ -169,9 +169,9 @@ bool NextBigThingEngine::openRoom(uint id) {
 		break;
 	default:
 		fail("There is no such scene");
-		return false;
+		break;
 	}
-	return true;
+	return _error.getCode() == Common::kNoError;
 }
 
 void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {

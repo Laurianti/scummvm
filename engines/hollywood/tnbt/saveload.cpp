@@ -138,7 +138,9 @@ bool NextBigThingEngine::resumeGame(const SavedGame &game) {
 	if (!openRoom(_state.room))
 		return false;
 	placePlayer(game.state.position, game.state.facing);
-	return true;
+	// The animations and the pictures of the player come from their files when they are drawn the first time.
+	drawRoom();
+	return _error.getCode() == Common::kNoError;
 }
 
 Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *stream) {
@@ -154,9 +156,10 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	_loadedGame = resumeGame(game);
 	if (_loadedGame)
 		return Common::kNoError;
-	// Some of its files are not there: the game that was going on continues from the same place.
+	// Some of its files are not there. The game that was going on continues from the same place.
 	_error = Common::kNoError;
 	if (!playing) {
+		stopSounds();
 		_state = previous.state;
 		_room = RoomInfo();
 	} else if (!resumeGame(previous)) {
