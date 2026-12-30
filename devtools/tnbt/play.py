@@ -105,6 +105,7 @@ class Game(Machine):
         self.records = {}                # {id of a text: its place in the memory of the texts}
         self.areas, self.sounds, self.chunks = {}, {}, {}        # what has been read from the disk
         self.loaded = None               # the room that is in memory
+        self.leaving = False             # the player goes out to come in again: see Visitor.enter()
         self.read_areas = None           # the archive and the chunk of its areas
         self.frames = self.ticks = self.random = 0       # the turns of the game, the clock, the random numbers
         self.draws = self.stalls = self.checked = 0      # to find out that the code is stuck
@@ -389,7 +390,7 @@ class Game(Machine):
         number, target = self.argument(0, 2), self.argument(1)
         room = self.program.rooms[number]
         if target == self.names["room"]:
-            self.loaded, self.read_areas = number, None
+            self.loaded, self.read_areas, self.leaving = number, None, False
         for offset, value in zip((0, 2, 4, 8, 12, 16, 20, 24, 28, 32),
                                  (room["width"], room["height"]) + tuple(room["scroll"]) + tuple(room["player"])):
             self.write(target + offset, value, 2)
@@ -551,6 +552,10 @@ class Game(Machine):
         name = {THE_END: "the end", MENU: "the menu"}.get(code)
         self.note("go", "goToRoom(%d); // %s" % (code, name) if name
                   else "goToRoom(kRoom%d, %d);" % (code // 10, code % 10))
+
+    def on_isInRoom(self):
+        """A room goes on until this is false."""
+        return int(self.argument(0) // 10 == self.room() and not self.leaving and not self.get("loadingGame", 1))
 
     def on_drawScene(self):
         """The camera follows the player, unless the scene holds it still."""
@@ -1654,11 +1659,9 @@ class Visitor(Player):
         self.pending = list(actions)                     # [(kind, object, verb or item)]
         self.results = []                                # [(action, steps)]
         self.current, self.mark, self.entries = None, None, 0
-        self.start = None                                # the code of the start of the chapter, until the room is read again
 
     def visit(self, start):
         """Do everything, from the start of a chapter. Return why it could not."""
-        self.start = start
         reason = self.play(start)
         # An action can end the game: the others start again from the room.
         while self.pending and self.mark:
@@ -1670,18 +1673,11 @@ class Visitor(Player):
         if not self.mark:
             if not self.entries:
                 self.set_story()
-                if self.start and self.code and self.room() == self.code // 10:
-                    # The chapter starts in this room. The game has to read it again to show the story.
-                    if self.start == 6000 and game.get("F00_incid[20]", 1) == 3:
-                        game.set("F00_incid[20]", 1, 1)         # the chapter cannot start from its last part
-                    game.call(game.names["goToRoom"], self.start, 0, this=game.names["engine"])
-                    self.start = None
-                    return
             if self.code and (not self.entries or self.room() != self.code // 10):
                 if self.entries == self.ENTRIES:
                     raise Finished("this story takes the player to room %d" % self.room())
                 self.entries += 1
-                game.call(game.names["goToRoom"], self.code, 0, this=game.names["engine"])
+                self.enter()
                 return
             self.entries = 1
             self.mark = game.snapshot()
@@ -1690,6 +1686,12 @@ class Visitor(Player):
                 raise Finished("everything is done")
             self.prepare(self.pending.pop(0))
         self.begin(self.action(*self.current))
+
+    def enter(self):
+        """Go to the room, also from the room itself: a chapter can start there, before the story was set."""
+        game = self.game
+        game.leaving = True
+        game.call(game.names["goToRoom"], self.code, game.get("skipWalkIn", 1), this=game.names["engine"])
 
     def set_story(self):
         game = self.game
