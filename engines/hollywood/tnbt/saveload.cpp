@@ -102,6 +102,8 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	_state = state;
 	_held = 0;
 	_way = 0;
+	// The pictures of the player can be the ones of another chapter.
+	_descriptors.clear();
 	stopSounds();
 	_musics[kLastMusic].stop();
 	if (!loadChapter(chapter())) {
