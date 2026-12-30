@@ -187,6 +187,7 @@ enum Flag {
 	kAsked605_92_15, kAsked605_92_20, kAsked605_92_21, kAsked605_92_22, kAsked605_92_30, kTookPipe605, kVisitedRoom605,
 	kAsked607_92_0, kAsked607_92_20, kAsked607_92_40, kAsked607_92_50, kAsked607_92_60, kSeenChair607, kSeenEvaMorte607,
 	kSeenGrimReaper607, kSeenJacket607, kTalkedToGrimReaper607, kTookBigThing607, kTookNote607, kUsedJacket607, kVisitedRoom607,
+	kSeenEvaMorte608, kSeenGrimReaper608, kSeenLiz608, kTalkedToEvaMorte608, kTalkedToGrimReaper608, kTalkedToLiz608,
 	kVisitedRoom608,
 	// Chapter 5. The number is the one of the room.
 	kExaminedCactusButton500, kExaminedCourage500, kExaminedDanceCard500, kExaminedFirstButton500, kExaminedHelmet500,

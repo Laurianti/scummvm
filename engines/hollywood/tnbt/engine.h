@@ -1069,6 +1069,12 @@ private:
 	void talkAtDoor();
 	void setUpDoorDialogue();
 	void doorReply(uint menu, uint option);
+	void enterLastScene();
+	bool playLastSceneEntrance();
+	void drawLastScene();
+	void advanceLastScene();
+	void lastSceneAction(byte spot, Verb verb, byte item);
+	void giveTicketsAway();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

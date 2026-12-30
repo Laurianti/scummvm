@@ -154,6 +154,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kCaveBridge: enterCaveBridge(); break;
 	case kStudio: enterStudio(); break;
 	case kCorridor: enterCorridor(); break;
+	case kLastScene: enterLastScene(); break;
 	default:
 		break;
 	}
@@ -230,6 +231,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kIceCave: return playIceCaveEntrance(way);
 	case kStudio: return playStudioEntrance(atOnce);
 	case kCorridor: return playCorridorEntrance(way, atOnce);
+	case kLastScene: return playLastSceneEntrance();
 	default:
 		return false;
 	}
@@ -554,6 +556,7 @@ void NextBigThingEngine::runAction() {
 		case kCaveBridge: caveBridgeAction(action.spot, action.verb, action.item); break;
 		case kStudio: studioAction(action.spot, action.verb, action.item); break;
 		case kCorridor: corridorAction(action.spot, action.verb, action.item); break;
+		case kLastScene: lastSceneAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -644,6 +647,7 @@ void NextBigThingEngine::drawRoom() {
 	case kCaveBridge: drawCaveBridge(); break;
 	case kStudio: drawStudio(); break;
 	case kCorridor: drawCorridor(); break;
+	case kLastScene: drawLastScene(); break;
 	default:
 		drawActor(false);
 		break;
@@ -684,6 +688,7 @@ void NextBigThingEngine::advanceActors() {
 	case kCaveBridge: advanceCaveBridge(); break;
 	case kStudio: advanceStudio(); break;
 	case kCorridor: advanceCorridor(); break;
+	case kLastScene: advanceLastScene(); break;
 	default:
 		break;
 	}
