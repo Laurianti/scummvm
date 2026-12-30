@@ -1111,8 +1111,12 @@ class Writer:
 
     def value(self, node):
         kind = node[0]
+        if kind == "number" and "." in node[1]:
+            # 1.8f is the number that is left of it in four bytes.
+            single = node[1].endswith("f")
+            return repr(struct.unpack("<f", struct.pack("<f", float(node[1][:-1])))[0]) if single else node[1], FLOAT
         if kind == "number":
-            return (node[1].rstrip("f"), FLOAT) if "." in node[1] else (str(int(node[1], 0)), INT)
+            return str(int(node[1], 0)), INT
         if kind == "string":
             return "TEXT(%r)" % node[1], INT
         if kind in ("unary", "binary", "call"):
