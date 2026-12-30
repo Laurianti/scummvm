@@ -586,7 +586,7 @@ void NextBigThingEngine::combineChapter5(byte item) {
 	const auto together = [&](byte one, byte other) { return (item == one && _held == other) || (item == other && _held == one); };
 	if (together(kSewingKit, kFirstButton) || together(kSewingKit, kSecondButton)) {
 		inventoryLine(15, 0);
-	} else if (together(kSewingKit, kThirdButton)) {
+	} else if (together(kSewingKit, kThirdButton) || (item == kDanceCard && _held == kSewingKit)) {
 		inventoryLine(16, 0);
 	} else if (together(kTeddyBear, kCactusButton)) {
 		inventoryLine(21, 0);
