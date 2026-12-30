@@ -476,12 +476,12 @@ use KEY with DOOR: function 401500
 credits. Then it looks for the few actions that are needed, follows them from the start to the
 end, and writes in `played`:
 
-- `walkthrough.txt`: these actions, 271 with the ones to go from a room to another, with the lines
+- `walkthrough.txt`: these actions, 269 with the ones to go from a room to another, with the lines
   to choose in the dialogues, the items that come and go and the 35 goals.
 - `stories.cpp`: a function for each goal, that puts the variables, the items and the player where
   they are when the goal has just been reached. A command of the debugger that calls them lets you
   start from there.
-- `rooms/room101.txt`, `rooms/items100.txt`...: everything that came out of the 4406 actions that it
+- `rooms/room101.txt`, `rooms/items100.txt`...: everything that came out of the 4402 actions that it
   tried, to compare with what your scene does.
 
 ### What it does not tell

@@ -64,11 +64,11 @@ class Game(Machine):
 
     # The functions of the engine that only draw, play or wait: the scenes do not look at what they do.
     SILENT = """InitSpriteCapitulo clearLayerList clearObjectName closeHelp closeVideo decodeAreas
-        deleteResourceFile drawControl drawInventoryItems drawPlayer drawPlayerSprite drawScene endInventoryScreen
+        deleteResourceFile drawControl drawInventoryItems drawPlayer drawPlayerSprite endInventoryScreen
         freeItemIcons freeRoomLayers handleInterface initControl listLayers loadAlphaLayer loadInventoryScreen
         loadPlayerGestures logMouse logNumber logNumbers logString logText openHelp operator_delete placeObjectName
         presentFrame processMessages redrawPlayer refreshScreen renderInterface reportStackFailure scrollTo
-        scrollToPlayer setPlayerMouth swprintf_s updateCursor updatePlayer waitCloseUpLine waitHelpLine
+        setPlayerMouth swprintf_s updateCursor updatePlayer waitCloseUpLine waitHelpLine
         waitInventory waitItemLine""".split()
     # How many bytes the functions of Windows and of DirectX take off the stack.
     WINDOWS = {"GetTickCount": 0, "SetRect": 20, "PtInRect": 12, "IntersectRect": 12, "CopyRect": 8, "OffsetRect": 12,
@@ -76,6 +76,7 @@ class Game(Machine):
     # Rooms 206 and 516 count more changes of the maps than they list, and the original takes the others from what is
     # left on the stack: {where changeMaps returns to: how many are listed}.
     SHORT_LISTS = {0x4664C8: 1, 0x4C5D11: 1}
+    HELD_STILL = 0x52CCA1       # this is 1 from stopFollowingPlayer to followPlayer
     STEPS = 6           # how many turns of the game a walk takes
     MUSIC = 2000        # how many turns a music lasts
     # How many milliseconds there are between two times when a timer is due. Then there are the eight of the scenes.
@@ -551,6 +552,14 @@ class Game(Machine):
         self.note("go", "goToRoom(%d); // %s" % (code, name) if name
                   else "goToRoom(kRoom%d, %d);" % (code // 10, code % 10))
 
+    def on_drawScene(self):
+        """The camera follows the player, unless the scene holds it still."""
+        if self.argument(1, 1) and not self.read(self.HELD_STILL, 1):
+            place = self.names["gameEngine.Sprite.camAct"]
+            step = [self.read(place + offset) for offset in range(0, 20, 4)]
+            self.call(self.names["scrollToPlayer"], *step, 0, this=self.names["room"])
+        return 0
+
     def on_endRoom(self):
         self.set("roomLayers", 0, 1)
 
@@ -792,6 +801,7 @@ class Game(Machine):
             name = self.sound_name(number) if kind == 2 else ""
             call = "SND_Reproducir(%d, %d, %d, %d, ...);" % (kind, signed(channel, 1), number, loops)
             side, *zeros, volume, other = (self.single_argument(one) for one in range(5, 11))
+            side, volume, other = side or "0.0f", volume or "0.0f", other or "0.0f"
             if (kind, channel, loops, self.argument(4)) == (2, 255, 1, 0) and not any(zeros) and volume == other:
                 call = "playSound(%d, %s%s);" % (number, side, "" if volume == "1.0f" else ", " + volume)
             self.note("sound", call + (name and " // " + name))
