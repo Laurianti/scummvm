@@ -273,6 +273,7 @@ void NextBigThingEngine::tobbyAction(Verb verb, byte item) {
 		if (!flags[kChapter2Phase]) {
 			if (!flags[kUsedBeltWithTobby202]) {
 				flags[kUsedBeltWithTobby202] = 1;
+				_held = 0;
 				say(6, 0);
 				callTobby();
 				say(7, 0);

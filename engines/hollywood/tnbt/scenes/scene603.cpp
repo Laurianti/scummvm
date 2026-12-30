@@ -124,6 +124,7 @@ void NextBigThingEngine::barrelAction(Verb verb, byte item) {
 		animate(kFillBagChunk, 35, 47);
 		playEffect(49, 0.5f, 0.8f);
 		animate(kFillBagChunk, 48, 53);
+		_held = 0;
 		flags[kFilledTeaBag603] = 1;
 		updateCaveBridge();
 		showItem(kTeaBag, 6, 2, 3, -1, _room.id);

@@ -220,6 +220,7 @@ void NextBigThingEngine::toggleInventory() {
 	_spot = 0;
 	if (!_inventory)
 		return;
+	_held = 0;
 	// Behind the items the room turns to sepia.
 	drawRoom();
 	turnToSepia();

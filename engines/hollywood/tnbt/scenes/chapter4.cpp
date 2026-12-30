@@ -267,6 +267,7 @@ void NextBigThingEngine::combineChapter4(byte item) {
 	const auto together = [&](byte one, byte other) { return (item == one && _held == other) || (item == other && _held == one); };
 	if (together(kSkiPole, kMold)) {
 		inventoryLine(12, 0);
+		_held = 0;
 		removeItem(kMold);
 		flags[kUsedSkiPoleWithMold400] = 1;
 		showItem(kSkiPole, 12, 1);

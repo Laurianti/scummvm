@@ -441,6 +441,7 @@ void NextBigThingEngine::blackboardAction(Verb verb, byte item) {
 		if (!flags[kTalkedToPoetOfPain203]) {
 			speak(TextStore::textId(0, 53, 0));
 		} else {
+			_held = 0;
 			walkToSpot(kBlackboardSpot);
 			say(23, 2);
 			animate(kScratchChunk, 1, 9);

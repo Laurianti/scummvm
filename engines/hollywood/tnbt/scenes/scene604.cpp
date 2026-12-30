@@ -295,6 +295,7 @@ void NextBigThingEngine::machineAction(Verb verb, byte item) {
 	byte *flags = _state.flags;
 	byte &used = flags[kUsedHiddenElevator604], &presses = flags[kPressesButtons604];
 	const bool usedBat = flags[kUsedRoboticBatWithHiddenElevator604];
+	_held = 0;
 	if (item == kRoboticBat) {
 		say(4, 1);
 		walkTo(2272, 359, 7);
@@ -459,6 +460,7 @@ void NextBigThingEngine::filmRoomAction(Verb verb, byte item) {
 			say(11, 3);
 			break;
 		}
+		_held = 0;
 		say(11, 0);
 		animate(kAtFilmRoomChunk, 109, 117);
 		playEffect(67, 0.4f);
@@ -473,6 +475,7 @@ void NextBigThingEngine::filmRoomAction(Verb verb, byte item) {
 		flags[kUsedRoboticBatWithDoor604] = 1;
 		break;
 	case kTeaBag:
+		_held = 0;
 		if (!flags[kFilledTeaBag603]) {
 			say(19, 0);
 			return;

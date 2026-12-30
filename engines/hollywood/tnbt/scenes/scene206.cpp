@@ -244,6 +244,7 @@ void NextBigThingEngine::boothAction(Verb verb, byte item) {
 	case kSprayCans:
 		if (!flags[kUsedSprayCansWithTeletransporterBooth206]) {
 			walkToSpot(kBoothSpot);
+			_held = 0;
 			// He paints it in the dark.
 			say(35, 0);
 			fadeLight(0, 0.1f);

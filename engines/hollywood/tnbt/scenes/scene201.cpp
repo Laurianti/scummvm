@@ -145,6 +145,7 @@ void NextBigThingEngine::falconSpiritAction(Verb verb, byte item) {
 		if (!flags[kVisitedRoom204]) {
 			say(4, _random.getRandomBit());
 		} else if (!flags[kUsedBatWithFalconSpirit201_2]) {
+			_held = 0;
 			say(4, 2);
 			wait(160);
 			say(4, 3);
@@ -178,6 +179,7 @@ void NextBigThingEngine::falconSpiritAction(Verb verb, byte item) {
 		} else if (!flags[kUsedBatWithFalconSpirit201_2]) {
 			say(6, 1);
 		} else if (!flags[kUsedCameraWithFalconSpirit201]) {
+			_held = 0;
 			say(6, 2);
 			turnPlayer(1);
 			say(6, 3);

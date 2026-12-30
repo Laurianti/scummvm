@@ -375,7 +375,6 @@ void NextBigThingEngine::removeItem(byte item) {
 }
 
 void NextBigThingEngine::take(byte item, uint row, uint variant, uint room, uint32 other) {
-	_held = 0;
 	toggleInventory();
 	wait(500);
 	addItem(item);

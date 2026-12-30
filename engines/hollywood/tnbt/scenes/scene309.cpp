@@ -152,6 +152,7 @@ void NextBigThingEngine::pyramidAction(Verb verb, byte item) {
 			say(5, 0);
 		} else if (!flags[kUsedBatWithPyramid309]) {
 			say(8, 0);
+			_held = 0;
 			animate(kHitPyramidChunk, 1, 6);
 			playEffect(34, 0.53f);
 			animate(kHitPyramidChunk, 7, 17);
@@ -200,6 +201,7 @@ void NextBigThingEngine::spinningTopHatAction(Verb verb, byte item) {
 	case kMagicWand:
 		if (!flags[kUsedMagicWandWithSpinningTopHat309]) {
 			say(12, 0);
+			_held = 0;
 			animate(kUseMagicWandChunk, 1, 24);
 			playEffect(31, 0.53f);
 			animate(kUseMagicWandChunk, 25, 25);

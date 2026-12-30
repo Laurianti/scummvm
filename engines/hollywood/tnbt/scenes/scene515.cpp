@@ -332,6 +332,7 @@ void NextBigThingEngine::anneMarieAction(Verb verb, byte item) {
 			for (uint i = 1; i < 4; ++i)
 				say(4, i);
 			played = 1;
+			_held = 0;
 		}
 		_sceneValues[kAnneMarieCalled] = 0;
 		break;

@@ -309,6 +309,7 @@ void NextBigThingEngine::giveToOracle(byte item) {
 			continue;
 		if (flags[gift.given]) {
 			say(9, item == kPyramid ? 6 : 5);
+			_held = 0;
 			nameOracle();
 			return;
 		}
@@ -526,6 +527,7 @@ void NextBigThingEngine::emergencySignAction(Verb verb, byte item) {
 		}
 		break;
 	case kDagger:
+		_held = 0;
 		animate(kTakeSignChunk, 1, 13);
 		playEffect(41, 0.78f);
 		animate(kTakeSignChunk, 14, 26);

@@ -363,6 +363,7 @@ void NextBigThingEngine::listenToMonsters() {
 
 void NextBigThingEngine::cleanImmaterialMan() {
 	// Without his paint nobody can see him, and this is how the story ends.
+	_held = 0;
 	say(13, 0);
 	openGlass();
 	say(13, 1);

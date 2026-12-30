@@ -232,6 +232,7 @@ void NextBigThingEngine::combineChapter3(byte item) {
 	if (together(kPyramid, kBookOfTheDead)) {
 		_state.flags[kOpenedBookOfTheDead300] = 1;
 		showItem(kBookOfTheDead, 14, 0, 1);
+		_held = 0;
 		_state.flags[kFoundPassage300] = 1;
 		enter(kBedroom, 3);
 		return;
