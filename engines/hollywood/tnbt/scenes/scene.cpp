@@ -726,8 +726,10 @@ void NextBigThingEngine::advanceActors() {
 
 void NextBigThingEngine::waitForActor(uint actor, byte state) {
 	while (running() && _actors[actor].state() != state) {
-		if (poll(false))
+		if (poll(false)) {
 			_actors[actor].set(state);
+			break;
+		}
 		tick();
 	}
 }

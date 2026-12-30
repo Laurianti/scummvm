@@ -263,14 +263,17 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 		runDialogueEvent(_event);
 		_event = 0;
 	}
-	for (_actorTime += elapsed; _actorTime >= kFrameTime; _actorTime -= kFrameTime) {
-		_light = _light < _lightWanted ? MIN(_light + _lightStep, _lightWanted) : MAX(_light - _lightStep, _lightWanted);
-		if (_busy)
-			_idleTime = 0;
-		else
-			advancePlayerIdle();
-		advanceActors();
-	}
+	// Like in the original there is at most one step for each picture: who waits for a state of a character always sees it.
+	_actorTime = MIN<uint>(_actorTime + elapsed, 2 * kFrameTime - 1);
+	if (_actorTime < kFrameTime)
+		return;
+	_actorTime -= kFrameTime;
+	_light = _light < _lightWanted ? MIN(_light + _lightStep, _lightWanted) : MAX(_light - _lightStep, _lightWanted);
+	if (_busy)
+		_idleTime = 0;
+	else
+		advancePlayerIdle();
+	advanceActors();
 }
 
 void NextBigThingEngine::wait(uint duration) {
