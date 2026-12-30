@@ -155,6 +155,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kStudio: enterStudio(); break;
 	case kCorridor: enterCorridor(); break;
 	case kLastScene: enterLastScene(); break;
+	case kTreeRings: enterTreeRings(); break;
 	default:
 		break;
 	}
@@ -232,6 +233,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kStudio: return playStudioEntrance(atOnce);
 	case kCorridor: return playCorridorEntrance(way, atOnce);
 	case kLastScene: return playLastSceneEntrance();
+	case kTreeRings: return playTreeRingsEntrance();
 	default:
 		return false;
 	}
@@ -557,6 +559,7 @@ void NextBigThingEngine::runAction() {
 		case kStudio: studioAction(action.spot, action.verb, action.item); break;
 		case kCorridor: corridorAction(action.spot, action.verb, action.item); break;
 		case kLastScene: lastSceneAction(action.spot, action.verb, action.item); break;
+		case kTreeRings: throwKnife(); break;
 		default:
 			break;
 		}
@@ -648,6 +651,7 @@ void NextBigThingEngine::drawRoom() {
 	case kStudio: drawStudio(); break;
 	case kCorridor: drawCorridor(); break;
 	case kLastScene: drawLastScene(); break;
+	case kTreeRings: drawTreeRings(); break;
 	default:
 		drawActor(false);
 		break;
@@ -689,6 +693,7 @@ void NextBigThingEngine::advanceActors() {
 	case kStudio: advanceStudio(); break;
 	case kCorridor: advanceCorridor(); break;
 	case kLastScene: advanceLastScene(); break;
+	case kTreeRings: advanceTreeRings(); break;
 	default:
 		break;
 	}

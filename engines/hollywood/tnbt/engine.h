@@ -1075,6 +1075,12 @@ private:
 	void advanceLastScene();
 	void lastSceneAction(byte spot, Verb verb, byte item);
 	void giveTicketsAway();
+	void enterTreeRings();
+	bool playTreeRingsEntrance();
+	void drawTreeRings();
+	void advanceTreeRings();
+	void guideKnife();
+	void throwKnife();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
