@@ -220,11 +220,13 @@ enum Flag {
 	kVisitedRoom508, kWrongInstruments508, kExaminedApple510, kExaminedBracelet510, kExaminedClamp510, kExaminedCrank510,
 	kExaminedJacket510, kExaminedKnife510, kExaminedMagnet510, kExaminedParachute510, kExaminedPieceOfApron510,
 	kExaminedTickets510, kExaminedTomTom510, kMagnetizedApple510, kUsedClamp510, kUsedDollWithPieceOfApron510, kUsedKnife510,
-	kUsedMagnet510, kUsedParachute510, kVisitedRoom511, kVisitedRoom512, kTookPieceOfApron514, kTookDoll515,
-	kUsedTomTomWithAnneMarie515, kVisitedRoom515, kAsked516_92_0, kAsked516_92_2, kAsked516_92_4, kAsked516_92_5,
-	kAsked516_92_11, kAsked516_92_20, kAsked516_92_50, kAsked516_94_0, kSeenDan516, kSeenMenhir516, kSeenTree516,
-	kTalkedToDan516, kTookSheetMusic516, kTookTomTom516, kUsedMenhir516, kUsedTomTomWithDan516, kUsedTree516, kVisitedRoom516,
-	kAsked517_92_5, kTookMagnet517, kTookTickets517, kVisitedRoom517,
+	kUsedMagnet510, kUsedParachute510, kVisitedRoom511, kVisitedRoom512, kFeltNothing514, kSeenCar514, kSeenDrZelssius514,
+	kSeenDrZelssius514_2, kSeenGramophone514, kSeenLoudspeaker514, kTalkedToDrZelssius514, kTookParachute514,
+	kTookPieceOfApron514, kUsedCrankWithDrZelssius514, kUsedGramophone514, kUsedKnifeWithGramophone514, kUsedLoudspeaker514,
+	kUsedMagnetWithGramophone514, kVisitedRoom514, kTookDoll515, kUsedTomTomWithAnneMarie515, kVisitedRoom515, kAsked516_92_0,
+	kAsked516_92_2, kAsked516_92_4, kAsked516_92_5, kAsked516_92_11, kAsked516_92_20, kAsked516_92_50, kAsked516_94_0,
+	kSeenDan516, kSeenMenhir516, kSeenTree516, kTalkedToDan516, kTookSheetMusic516, kTookTomTom516, kUsedMenhir516,
+	kUsedTomTomWithDan516, kUsedTree516, kVisitedRoom516, kAsked517_92_5, kTookMagnet517, kTookTickets517, kVisitedRoom517,
 	kFlagCount
 };
 

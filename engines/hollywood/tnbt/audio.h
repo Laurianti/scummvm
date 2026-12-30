@@ -89,7 +89,7 @@ private:
 class GameAudio {
 public:
 	// The narrator is not in the room, and his voice has no echo.
-	enum Mode { kOnce, kLoop, kRobotVoice, kNarration, kMuffled, kStep };
+	enum Mode { kOnce, kLoop, kRobotVoice, kNarration, kMuffled, kStep, kRecorded };
 
 	// In some places the voices and the steps have an echo. How long it takes to fade and to start, in seconds, and how much it
 	// loses of the highest tones.
@@ -117,6 +117,8 @@ public:
 	void stopSpeech(bool finished);
 	// Somebody else says a line at the same time.
 	void playOtherLine(uint32 id, Mode mode);
+	// Only the voice of a line, somewhere in the background.
+	uint32 playVoice(uint32 id, SoundChannel &channel, Mode mode);
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right. Return the duration.
 	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
 		float side = 0.5f, Mode mode = kOnce, uint start = 0);

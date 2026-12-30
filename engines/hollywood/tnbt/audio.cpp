@@ -46,6 +46,24 @@ static byte placeSound(float volume, float side, Common::Point &position) {
 	return loudest * Audio::Mixer::kMaxChannelVolume;
 }
 
+// Some tones are louder than the others.
+struct ToneFilter {
+	float input[3], output[2];
+	// The last two samples of each channel.
+	float last[2][2] = {};
+
+	int16 apply(float sample, bool right);
+};
+
+int16 ToneFilter::apply(float sample, bool right) {
+	float (&before)[2] = last[right];
+	const float now = sample - before[0] * output[0] - before[1] * output[1];
+	const float result = now * input[0] + before[0] * input[1] + before[1] * input[2];
+	before[1] = before[0];
+	before[0] = now;
+	return CLIP<float>(result, -32768, 32767);
+}
+
 // The robots have a voice of metal: a ring modulator, and a filter that makes the tones around 1000 Hz louder.
 class RobotVoice : public Audio::AudioStream {
 public:
@@ -59,9 +77,7 @@ public:
 
 private:
 	Common::ScopedPtr<Audio::AudioStream> _voice;
-	float _input[3], _output[2];
-	// The last two samples of each channel.
-	float _last[2][2] = {};
+	ToneFilter _filter;
 	float _phase = 0;
 	bool _right = false;
 };
@@ -70,24 +86,56 @@ RobotVoice::RobotVoice(Audio::AudioStream *voice) : _voice(voice) {
 	const float kCenter = 1000, kBoost = 0.606f;
 	const float scale = getRate() / (M_PI * kCenter), square = scale * scale;
 	const float louder = (3 + kBoost) * scale, softer = (3 - kBoost) * scale, total = 1 + softer + square;
-	_input[0] = (1 + louder + square) / total;
-	_input[1] = _output[0] = 2 * (1 - square) / total;
-	_input[2] = (1 - louder + square) / total;
-	_output[1] = (1 - softer + square) / total;
+	_filter.input[0] = (1 + louder + square) / total;
+	_filter.input[1] = _filter.output[0] = 2 * (1 - square) / total;
+	_filter.input[2] = (1 - louder + square) / total;
+	_filter.output[1] = (1 - softer + square) / total;
 }
 
 int RobotVoice::readBuffer(int16 *buffer, const int numSamples) {
 	const float kFrequency = 1500, kMix = 0.3f;
 	const int count = _voice->readBuffer(buffer, numSamples);
 	for (int i = 0; i < count; ++i) {
-		float (&last)[2] = _last[_right];
-		const float now = buffer[i] * (1 - kMix + kMix * sinf(2 * M_PI * _phase)) - last[0] * _output[0] - last[1] * _output[1];
-		buffer[i] = CLIP<float>(now * _input[0] + last[0] * _input[1] + last[1] * _input[2], -32768, 32767);
-		last[1] = last[0];
-		last[0] = now;
+		buffer[i] = _filter.apply(buffer[i] * (1 - kMix + kMix * sinf(2 * M_PI * _phase)), _right);
 		_right = isStereo() && !_right;
 		if (!_right)
 			_phase = fmodf(_phase + kFrequency / getRate(), 1);
+	}
+	return count;
+}
+
+// The voice of a record: it has only the tones from 750 to 3250 Hz.
+class RecordedVoice : public Audio::AudioStream {
+public:
+	explicit RecordedVoice(Audio::AudioStream *voice);
+
+	int readBuffer(int16 *buffer, const int numSamples) override;
+	bool isStereo() const override { return _voice->isStereo(); }
+	int getRate() const override { return _voice->getRate(); }
+	bool endOfData() const override { return _voice->endOfData(); }
+	bool endOfStream() const override { return _voice->endOfStream(); }
+
+private:
+	Common::ScopedPtr<Audio::AudioStream> _voice;
+	ToneFilter _filter;
+	bool _right = false;
+};
+
+RecordedVoice::RecordedVoice(Audio::AudioStream *voice) : _voice(voice) {
+	const float kCenter = 2000, kWidth = 2500;
+	const float scale = 1 / tanf(M_PI * kWidth / getRate()), total = 1 + scale;
+	_filter.input[0] = 1 / total;
+	_filter.input[1] = 0;
+	_filter.input[2] = -1 / total;
+	_filter.output[0] = -2 * scale * cosf(2 * M_PI * kCenter / getRate()) / total;
+	_filter.output[1] = (scale - 1) / total;
+}
+
+int RecordedVoice::readBuffer(int16 *buffer, const int numSamples) {
+	const int count = _voice->readBuffer(buffer, numSamples);
+	for (int i = 0; i < count; ++i) {
+		buffer[i] = _filter.apply(buffer[i], _right);
+		_right = isStereo() && !_right;
 	}
 	return count;
 }
@@ -363,6 +411,8 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 		playback = new RobotVoice(sound);
 	else if (mode == kMuffled)
 		playback = new MuffledSound(sound);
+	else if (mode == kRecorded)
+		playback = new RecordedVoice(sound);
 	if (_echo && (mode == kStep || (type == Audio::Mixer::kSpeechSoundType && mode != kNarration)))
 		playback = new EchoedSound(playback, *_echo, _distant ? 0.35f : 0.2f);
 	channel.play(_mixer, type, playback, level, &position, 0, 1, SoundChannel::kStereoPan);
@@ -380,18 +430,18 @@ void GameAudio::playLine(uint position, uint32 id, Mode mode) {
 		}
 	}
 	_channel = !_channel;
-	_lineDuration = 0;
-	if (_voices.contains(id))
-		_lineDuration = play(voiceArchive(_voices[id].chapter), _voices[id].index, Audio::Mixer::kSpeechSoundType,
-			_speech[_channel], 1, 0.5f, mode);
+	_lineDuration = playVoice(id, _speech[_channel], mode);
 }
 
 void GameAudio::playOtherLine(uint32 id, Mode mode) {
-	if (_voices.contains(id)) {
-		const uint32 duration = play(voiceArchive(_voices[id].chapter), _voices[id].index, Audio::Mixer::kSpeechSoundType,
-			_otherSpeech, 1, 0.5f, mode);
-		_lineDuration = MAX(_lineDuration, duration);
-	}
+	_lineDuration = MAX(_lineDuration, playVoice(id, _otherSpeech, mode));
+}
+
+uint32 GameAudio::playVoice(uint32 id, SoundChannel &channel, Mode mode) {
+	if (!_voices.contains(id))
+		return 0;
+	const Voice &voice = _voices[id];
+	return play(voiceArchive(voice.chapter), voice.index, Audio::Mixer::kSpeechSoundType, channel, 1, 0.5f, mode);
 }
 
 void GameAudio::stopSpeech(bool finished) {
