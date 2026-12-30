@@ -80,9 +80,16 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	if (stream->read(state.flags, kFlagCount) != kFlagCount || state.facing > 7 || state.difficulty < kEasy ||
 			state.difficulty > kHard)
 		return Common::kReadingFailed;
+	// A damaged saved game must not end the one that is going on.
+	static const byte itemCounts[] = {0, kAlienKit, kNoPressPass, kDagger, kSpeech, kCourage, kSteamGun};
+	const uint chapter = state.room / 100;
+	RoomInfo room;
+	if (!chapter || chapter >= ARRAYSIZE(itemCounts) || !room.load(state.room) ||
+			(room.hasPlayer && !Common::Rect(room.width, room.height).contains(state.position)))
+		return Common::kReadingFailed;
 	for (uint count = stream->readByte(); count; --count) {
 		const byte item = stream->readByte();
-		if (!item || item > kAlienKit)
+		if (!item || item > itemCounts[chapter])
 			return Common::kReadingFailed;
 		state.items.push_back(item);
 	}
@@ -106,7 +113,7 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 	_descriptors.clear();
 	stopSounds();
 	_musics[kLastMusic].stop();
-	if (!loadChapter(chapter())) {
+	if (!loadChapter(chapter)) {
 		fail("Cannot load a chapter");
 		return _error;
 	}
