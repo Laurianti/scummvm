@@ -103,7 +103,7 @@ public:
 	// id of its text.
 	bool loadVoices(uint chapter);
 	// A line has its position in the texts and its id.
-	void playLine(uint position, uint32 id, Mode mode);
+	void playLine(uint position, uint32 id, Mode mode, float side = 0.5f);
 	// It is louder when the player is far.
 	void setEcho(const Echo *echo) { _echo = echo; }
 	void setDistant(bool distant) { _distant = distant; }
@@ -118,7 +118,7 @@ public:
 	// Somebody else says a line at the same time.
 	void playOtherLine(uint32 id, Mode mode);
 	// Only the voice of a line, somewhere in the background.
-	uint32 playVoice(uint32 id, SoundChannel &channel, Mode mode);
+	uint32 playVoice(uint32 id, SoundChannel &channel, Mode mode, float side = 0.5f);
 	// The volume goes from 0 to 1, the side from 0 on the left to 1 on the right. Return the duration.
 	uint32 play(const Common::Path &archive, uint index, Audio::Mixer::SoundType type, SoundChannel &channel, float volume = 1,
 		float side = 0.5f, Mode mode = kOnce, uint start = 0);

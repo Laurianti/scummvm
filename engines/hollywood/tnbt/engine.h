@@ -1105,6 +1105,26 @@ private:
 	void gramophoneAction(Verb verb, byte item);
 	void scratchRecord();
 	void carAction(Verb verb, byte item);
+	void enterOtherFilmSet();
+	void updateOtherFilmSet();
+	void waitForOtherLiz();
+	bool playOtherFilmSetEntrance(uint way, bool atOnce);
+	void drawOtherFilmSet();
+	void advanceOtherFilmSet();
+	void advanceOtherLiz();
+	void advanceTalkingLiz();
+	void otherFilmSetAction(byte spot, Verb verb, byte item);
+	void meetOtherLiz();
+	void askOtherLiz(uint row, uint variant);
+	void leaveOtherLiz();
+	void welcomeOtherLiz();
+	void otherLizAction(Verb verb, byte item);
+	void toolsAction(Verb verb, byte item);
+	void otherLizsBagAction(Verb verb, byte item);
+	void talkToOtherLiz();
+	void setUpOtherLizDialogue();
+	void otherLizReply(uint menu, uint option);
+	void sendOtherLizAway();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
@@ -1183,6 +1203,8 @@ private:
 	bool _quiet = false;
 	// Who speaks is behind a door.
 	bool _muffled = false;
+	// Or on the left, at 0.
+	float _voiceSide = 0.5f;
 	bool _playerHidden = false, _fading = false, _animationTalks = false, _speaking = false, _inConversation = false;
 };
 

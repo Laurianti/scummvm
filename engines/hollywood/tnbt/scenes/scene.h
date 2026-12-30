@@ -226,7 +226,12 @@ enum Flag {
 	kUsedMagnetWithGramophone514, kVisitedRoom514, kTookDoll515, kUsedTomTomWithAnneMarie515, kVisitedRoom515, kAsked516_92_0,
 	kAsked516_92_2, kAsked516_92_4, kAsked516_92_5, kAsked516_92_11, kAsked516_92_20, kAsked516_92_50, kAsked516_94_0,
 	kSeenDan516, kSeenMenhir516, kSeenTree516, kTalkedToDan516, kTookSheetMusic516, kTookTomTom516, kUsedMenhir516,
-	kUsedTomTomWithDan516, kUsedTree516, kVisitedRoom516, kAsked517_92_5, kTookMagnet517, kTookTickets517, kVisitedRoom517,
+	kUsedTomTomWithDan516, kUsedTree516, kVisitedRoom516, kAsked517_92_0, kAsked517_92_3, kAsked517_92_5, kAsked517_92_20,
+	kAsked517_92_32, kAsked517_92_34, kAsked517_94_14, kOtherLizIsOut517, kSeenBag517, kSeenCactus517, kSeenMe517,
+	kSeenTable517, kSeenTools517, kToldOtherLiz517, kToldOtherLiz517_2, kToldOtherLiz517_3, kToldOtherLiz517_4,
+	kToldOtherLiz517_5, kToldOtherLiz517_6, kToldOtherLiz517_7, kTookMagnet517, kTookTickets517, kUsedAppleWithMe517,
+	kUsedBag517, kUsedBoxes517, kUsedItemWithBag517, kUsedItemWithTable517, kUsedItemWithTools517, kUsedSheetMusicWithMe517,
+	kUsedTicketsWithMe517, kUsedTomTomWithMe517, kVisitedRoom517, kWentToElevator517,
 	kFlagCount
 };
 

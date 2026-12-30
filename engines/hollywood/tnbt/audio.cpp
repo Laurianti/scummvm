@@ -420,7 +420,7 @@ uint32 GameAudio::play(const Common::Path &archive, uint index, Audio::Mixer::So
 	return duration;
 }
 
-void GameAudio::playLine(uint position, uint32 id, Mode mode) {
+void GameAudio::playLine(uint position, uint32 id, Mode mode, float side) {
 	_mouth.clear();
 	if (_lipSync.seek(position * 8)) {
 		const uint32 offset = _lipSync.readUint32LE(), count = _lipSync.readUint32LE();
@@ -430,18 +430,18 @@ void GameAudio::playLine(uint position, uint32 id, Mode mode) {
 		}
 	}
 	_channel = !_channel;
-	_lineDuration = playVoice(id, _speech[_channel], mode);
+	_lineDuration = playVoice(id, _speech[_channel], mode, side);
 }
 
 void GameAudio::playOtherLine(uint32 id, Mode mode) {
 	_lineDuration = MAX(_lineDuration, playVoice(id, _otherSpeech, mode));
 }
 
-uint32 GameAudio::playVoice(uint32 id, SoundChannel &channel, Mode mode) {
+uint32 GameAudio::playVoice(uint32 id, SoundChannel &channel, Mode mode, float side) {
 	if (!_voices.contains(id))
 		return 0;
 	const Voice &voice = _voices[id];
-	return play(voiceArchive(voice.chapter), voice.index, Audio::Mixer::kSpeechSoundType, channel, 1, 0.5f, mode);
+	return play(voiceArchive(voice.chapter), voice.index, Audio::Mixer::kSpeechSoundType, channel, 1, side, mode);
 }
 
 void GameAudio::stopSpeech(bool finished) {
