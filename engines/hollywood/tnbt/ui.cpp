@@ -426,7 +426,7 @@ void NextBigThingEngine::pressButton(byte button) {
 	if (button == kHelpButton)
 		showHelp();
 	else if (button == kHotspotsButton)
-		showHotspots();
+		showAllHotspots();
 	else
 		showSummary();
 	_busy = false;

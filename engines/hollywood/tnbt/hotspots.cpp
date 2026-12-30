@@ -24,7 +24,7 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-void NextBigThingEngine::showHotspots() {
+void NextBigThingEngine::showAllHotspots() {
 	if (Common::find(_state.helpedRooms.begin(), _state.helpedRooms.end(), _state.room) == _state.helpedRooms.end())
 		_state.helpedRooms.push_back(_state.room);
 	// The room turns to sepia, without the player. Every hotspot has its cursor, and the one under the mouse moves.

@@ -316,7 +316,7 @@ private:
 	static Common::Rect cursorRect(int tile, int columns = kCursorColumns);
 	void setCursorTile(int tile);
 	void updatePointer();
-	void showHotspots();
+	void showAllHotspots();
 	void click(bool right);
 	void pressButton(byte button);
 	int choose();
