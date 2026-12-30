@@ -1081,6 +1081,18 @@ private:
 	void advanceTreeRings();
 	void guideKnife();
 	void throwKnife();
+	void enterOtherJungle();
+	void updateOtherJungle();
+	bool playOtherJungleEntrance(uint way, bool atOnce);
+	void drawOtherJungle();
+	void advanceOtherJungle();
+	void otherJungleAction(byte spot, Verb verb, byte item);
+	void jungleDanAction(Verb verb, byte item);
+	void callJungleDan(uint row, uint variant);
+	void giveTicketsToWitchDoctor();
+	void talkToJungleDan();
+	void setUpJungleDanDialogue();
+	void jungleDanReply(uint menu, uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

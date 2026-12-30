@@ -221,7 +221,9 @@ enum Flag {
 	kExaminedJacket510, kExaminedKnife510, kExaminedMagnet510, kExaminedParachute510, kExaminedPieceOfApron510,
 	kExaminedTickets510, kExaminedTomTom510, kMagnetizedApple510, kUsedClamp510, kUsedDollWithPieceOfApron510, kUsedKnife510,
 	kUsedMagnet510, kUsedParachute510, kVisitedRoom511, kVisitedRoom512, kTookPieceOfApron514, kTookDoll515,
-	kUsedTomTomWithAnneMarie515, kVisitedRoom515, kAsked516_94_0, kTookSheetMusic516, kTookTomTom516, kVisitedRoom516,
+	kUsedTomTomWithAnneMarie515, kVisitedRoom515, kAsked516_92_0, kAsked516_92_2, kAsked516_92_4, kAsked516_92_5,
+	kAsked516_92_11, kAsked516_92_20, kAsked516_92_50, kAsked516_94_0, kSeenDan516, kSeenMenhir516, kSeenTree516,
+	kTalkedToDan516, kTookSheetMusic516, kTookTomTom516, kUsedMenhir516, kUsedTomTomWithDan516, kUsedTree516, kVisitedRoom516,
 	kAsked517_92_5, kTookMagnet517, kTookTickets517, kVisitedRoom517,
 	kFlagCount
 };
