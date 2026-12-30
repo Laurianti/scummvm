@@ -84,64 +84,85 @@ Common::Error NextBigThingEngine::saveGameStream(Common::WriteStream *stream, bo
 	return stream->err() ? Common::kWritingFailed : Common::kNoError;
 }
 
-Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *stream) {
-	if (stream->readByte() != kSaveVersion)
-		return Common::kReadingFailed;
-	State state;
-	state.room = stream->readUint16LE();
-	state.position.x = stream->readSint16LE();
-	state.position.y = stream->readSint16LE();
-	state.facing = stream->readByte();
-	state.difficulty = (Difficulty)stream->readByte();
-	if (stream->read(state.flags, kFlagCount) != kFlagCount || state.facing > 7 || state.difficulty < kEasy ||
+bool NextBigThingEngine::readGame(Common::SeekableReadStream &stream, SavedGame &game) const {
+	if (stream.readByte() != kSaveVersion)
+		return false;
+	State &state = game.state;
+	state.room = stream.readUint16LE();
+	state.position.x = stream.readSint16LE();
+	state.position.y = stream.readSint16LE();
+	state.facing = stream.readByte();
+	state.difficulty = (Difficulty)stream.readByte();
+	if (stream.read(state.flags, kFlagCount) != kFlagCount || state.facing > 7 || state.difficulty < kEasy ||
 			state.difficulty > kHard)
-		return Common::kReadingFailed;
-	// A damaged saved game must not end the one that is going on.
+		return false;
+	// The second dream has other items than the first one.
 	static const byte lastItems[] = {0, kAlienKit, kNoPressPass, kDagger, kSpeech, kCourage, kSteamGun};
 	const uint chapter = state.room / 100;
 	RoomInfo room;
 	if (!chapter || chapter >= ARRAYSIZE(lastItems) || !isSaveRoom(state.room) || !room.load(state.room) ||
 			(room.hasPlayer && !Common::Rect(room.width, room.height).contains(state.position)))
-		return Common::kReadingFailed;
-	// The second dream has other items than the first one.
+		return false;
 	const byte lastItem = chapter == 5 && state.room >= kOtherElevatorPanel ? (byte)kDreamJacket : lastItems[chapter];
-	for (uint count = stream->readByte(); count; --count) {
-		const byte item = stream->readByte();
+	for (uint count = stream.readByte(); count; --count) {
+		const byte item = stream.readByte();
 		if (!item || item > lastItem || Common::find(state.items.begin(), state.items.end(), item) != state.items.end())
-			return Common::kReadingFailed;
+			return false;
 		state.items.push_back(item);
 	}
-	state.hints = stream->readUint16LE();
-	for (uint count = stream->readByte(); count; --count)
-		state.helpedRooms.push_back(stream->readUint16LE());
-	state.statistics.load(*stream);
-	byte pieces[kMusicCount];
-	uint32 positions[kMusicCount];
+	state.hints = stream.readUint16LE();
+	for (uint count = stream.readByte(); count; --count)
+		state.helpedRooms.push_back(stream.readUint16LE());
+	state.statistics.load(stream);
 	for (uint i = 0; i < kMusicCount; ++i) {
-		pieces[i] = stream->readByte();
-		positions[i] = stream->readUint32LE();
+		game.pieces[i] = stream.readByte();
+		game.positions[i] = stream.readUint32LE();
 	}
-	if (stream->err() || stream->eos())
-		return Common::kReadingFailed;
+	return !stream.err() && !stream.eos();
+}
+
+bool NextBigThingEngine::resumeGame(const SavedGame &game) {
 	closeSummary();
-	_state = state;
+	_state = game.state;
 	_held = 0;
 	_way = 0;
 	// The pictures of the player can be the ones of another chapter.
 	_descriptors.clear();
 	stopSounds();
 	_musics[kLastMusic].stop();
-	if (!loadChapter(chapter)) {
-		fail("Cannot load a chapter");
-		return _error;
-	}
+	if (!loadChapter(chapter()))
+		return false;
 	// The music goes on from where it was.
 	for (uint i = 0; i < kMusicCount; ++i)
-		_musics[i].setPiece(pieces[i], 0, positions[i]);
-	if (openRoom(state.room))
-		placePlayer(state.position, state.facing);
-	_loadedGame = true;
-	return _error;
+		_musics[i].setPiece(game.pieces[i], 0, game.positions[i]);
+	if (!openRoom(_state.room))
+		return false;
+	placePlayer(game.state.position, game.state.facing);
+	return true;
+}
+
+Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *stream) {
+	SavedGame game, previous;
+	if (!readGame(*stream, game))
+		return Common::kReadingFailed;
+	const bool playing = _room.id;
+	previous.state = _state;
+	for (uint i = 0; i < kMusicCount; ++i) {
+		previous.pieces[i] = _musics[i].sample();
+		previous.positions[i] = _musics[i].position();
+	}
+	_loadedGame = resumeGame(game);
+	if (_loadedGame)
+		return Common::kNoError;
+	// Some of its files are not there: the game that was going on continues from the same place.
+	_error = Common::kNoError;
+	if (!playing) {
+		_state = previous.state;
+		_room = RoomInfo();
+	} else if (!resumeGame(previous)) {
+		fail("Cannot load a scene");
+	}
+	return Common::kReadingFailed;
 }
 
 } // End of namespace NextBigThing

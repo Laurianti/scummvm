@@ -145,6 +145,13 @@ private:
 		Statistics statistics;
 	};
 
+	// The story, and where each music was.
+	struct SavedGame {
+		State state;
+		byte pieces[kMusicCount] = {};
+		uint32 positions[kMusicCount] = {};
+	};
+
 	// An item has a picture, and a close-up in the movie of the items of its chapter.
 	struct ItemInfo {
 		ItemInfo(byte picture_, uint16 firstFrame_, uint16 lastFrame_, byte nameVariant_ = 0, byte name_ = 0) :
@@ -193,6 +200,8 @@ private:
 	void startGame();
 	bool chooseDifficulty();
 	void showMenu();
+	bool readGame(Common::SeekableReadStream &stream, SavedGame &game) const;
+	bool resumeGame(const SavedGame &game);
 	bool loadChapter(uint chapter);
 	bool loadRoom(uint id);
 	bool loadBackground();

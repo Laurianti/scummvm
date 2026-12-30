@@ -53,7 +53,7 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 	const Common::Path name = itemArchive(chapter, isSecondDream());
 	if (_itemArchive == name)
 		return true;
-	_itemArchive = name;
+	_itemArchive.clear();
 	// Every chapter has its own items: the one in the hand is not there any more.
 	_held = 0;
 	_character = chapter == 1 || chapter == 4 || chapter == 5 ? kLiz : kDan;
@@ -61,8 +61,11 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 	_audio.setEcho(chapter == 3 ? &temple : chapter == 5 ? &dream : nullptr);
 	stopSounds();
 	ChunkArchive archive;
-	return _audio.loadVoices(chapter) && (!Common::File::exists(name) || (openArchive(archive, name) &&
-		loadPicture(archive, kCursorChunk, _itemCursors) && _itemIcons.load(archive, kIconChunk, RoomGraphic::kWideAnimation)));
+	if (!_audio.loadVoices(chapter) || (Common::File::exists(name) && (!openArchive(archive, name) ||
+			!loadPicture(archive, kCursorChunk, _itemCursors) || !_itemIcons.load(archive, kIconChunk, RoomGraphic::kWideAnimation))))
+		return false;
+	_itemArchive = name;
+	return true;
 }
 
 bool NextBigThingEngine::loadRoom(uint id) {
