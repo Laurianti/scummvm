@@ -460,6 +460,7 @@ MODULE_OBJS = \
 	tnbt/scenes/scene508.o \
 	tnbt/scenes/scene512.o \
 	tnbt/scenes/scene514.o \
+	tnbt/scenes/scene515.o \
 	tnbt/scenes/scene516.o \
 	tnbt/scenes/scene517.o \
 	tnbt/scenes/scene601.o \

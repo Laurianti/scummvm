@@ -1125,6 +1125,27 @@ private:
 	void setUpOtherLizDialogue();
 	void otherLizReply(uint menu, uint option);
 	void sendOtherLizAway();
+	void enterPianoRoom();
+	void updatePianoRoom();
+	void placeSnail();
+	bool playPianoRoomEntrance(bool atOnce);
+	void startPiano(uint fadeIn);
+	void playTomTom();
+	bool playsTomTom() const;
+	void drawPianoRoom();
+	void advancePianoRoom();
+	void advanceAnneMarie();
+	void pianoRoomAction(byte spot, Verb verb, byte item);
+	void callAnneMarie(uint row, uint variant);
+	void anneMarieAction(Verb verb, byte item);
+	void giveTomTom();
+	void lookAtRitual();
+	void enterRitual();
+	void listenFromPainting();
+	void coatRackAction(Verb verb, byte item);
+	void talkToAnneMarie();
+	void setUpAnneMarieDialogue();
+	void anneMarieReply(uint option);
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;
