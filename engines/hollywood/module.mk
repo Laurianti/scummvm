@@ -443,14 +443,13 @@ MODULE_OBJS = \
 	tnbt/scenes/scene305.o \
 	tnbt/scenes/scene309.o \
 	tnbt/scenes/scene310.o \
-	tnbt/scenes/scene406.o \
+	tnbt/scenes/scene401.o \
 	tnbt/scenes/scene402.o \
 	tnbt/scenes/scene404.o \
 	tnbt/scenes/scene405.o \
-	tnbt/scenes/scene501.o \
-	tnbt/scenes/scene511.o \
-	tnbt/scenes/scene401.o \
+	tnbt/scenes/scene406.o \
 	tnbt/scenes/scene421.o \
+	tnbt/scenes/scene501.o \
 	tnbt/scenes/scene502.o \
 	tnbt/scenes/scene503.o \
 	tnbt/scenes/scene504.o \
@@ -458,6 +457,7 @@ MODULE_OBJS = \
 	tnbt/scenes/scene506.o \
 	tnbt/scenes/scene507.o \
 	tnbt/scenes/scene508.o \
+	tnbt/scenes/scene511.o \
 	tnbt/scenes/scene512.o \
 	tnbt/scenes/scene514.o \
 	tnbt/scenes/scene515.o \
