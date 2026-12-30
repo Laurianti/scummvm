@@ -60,7 +60,7 @@ void NextBigThingEngine::updateColdRoom() {
 	// Until Liz has looked at all the food it is a single thing.
 	const byte *flags = _state.flags;
 	for (byte spot = kLobsterSpot; spot <= kSurimiSpot; ++spot)
-		_map.change(RoomMap::kHotspot, spot, flags[kSeenShelves404] ? spot : kFoodSpot);
+		_map.change(RoomMap::kHotspot, spot, flags[kSeenShelves404] ? spot : (uint)kFoodSpot);
 	_room.hotspots[kLobsterSpot].nameVariant = flags[kSeenLobster404] > 0;
 	_room.hotspots[kBlueBagSpot].nameVariant = flags[kSeenBlueBag404];
 }

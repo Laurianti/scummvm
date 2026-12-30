@@ -60,8 +60,8 @@ void NextBigThingEngine::updateTheater() {
 	_map.change(RoomMap::kHotspot, kToolsSpot, trick && !flags[kTookMagicWand305] ? kToolsSpot : kFloorSpot);
 	_map.change(RoomMap::kHotspot, kCarrotSpot, trick ? kCarrotSpot : kFloorSpot);
 	_map.change(RoomMap::kHotspot, kRabbitSpot, trick && !pyramid ? kRabbitSpot : kFloorSpot);
-	_map.change(RoomMap::kHotspot, kPyramidSpot, trick && pyramid ? thing : kFloorSpot);
-	_map.change(RoomMap::kHotspot, kSharedSpot, trick ? thing : kFloorSpot);
+	_map.change(RoomMap::kHotspot, kPyramidSpot, trick && pyramid ? thing : (uint)kFloorSpot);
+	_map.change(RoomMap::kHotspot, kSharedSpot, trick ? thing : (uint)kFloorSpot);
 }
 
 void NextBigThingEngine::showProps(bool close) {

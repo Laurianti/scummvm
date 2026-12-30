@@ -86,7 +86,7 @@ bool NextBigThingEngine::playBathroomEntrance(uint way, bool atOnce) {
 void NextBigThingEngine::drawBathroom() {
 	const byte *flags = _state.flags;
 	const bool talks = _speaking && _speaker == kSpencerSpeaker;
-	const uint water = _sceneValues[kWaterStart] ? (_time - _sceneValues[kWaterStart]) / kWaterTime : kWaterLength;
+	const uint water = _sceneValues[kWaterStart] ? (_time - _sceneValues[kWaterStart]) / kWaterTime : (uint)kWaterLength;
 	if (flags[kTookHelmet502])
 		drawAnimation(kNoHelmetChunk, 0);
 	drawActor(1);

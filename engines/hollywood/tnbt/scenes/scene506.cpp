@@ -130,7 +130,7 @@ void NextBigThingEngine::talkToWish() {
 	// Dan does not know many words: he has the same answer for whatever Liz says.
 	_dialogue.clear();
 	for (uint menu = 0; menu < 3; ++menu) {
-		const uint line = 10 * (menu + 1), next = menu < 2 ? menu + 1 : Dialogue::kEnd;
+		const uint line = 10 * (menu + 1), next = menu < 2 ? menu + 1 : (uint)Dialogue::kEnd;
 		for (uint i = 0; i < 3; ++i)
 			_dialogue.setOption(menu, i, true, next, 92, line + i, 93, line + 2);
 	}

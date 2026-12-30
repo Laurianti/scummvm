@@ -56,7 +56,7 @@ bool MenuButton::load(ChunkArchive &archive, uint chunk, Common::Point center, u
 
 void MenuButton::advance(bool selected) {
 	if (isEnabled())
-		_frame = selected ? MIN<uint>(_frame + 1, kLit) : kDark;
+		_frame = selected ? MIN<uint>(_frame + 1, kLit) : (uint)kDark;
 }
 
 bool PlayerPanel::load(ChunkArchive &archive) {

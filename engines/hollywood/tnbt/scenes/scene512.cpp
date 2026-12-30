@@ -122,7 +122,7 @@ void NextBigThingEngine::throwKnife() {
 	while (_mouse.x >= sides[side].end)
 		++side;
 	static const byte chunks[] = {kKnifeOnLeftChunk, kKnifeOverChunk, kKnifeOnRightChunk};
-	_sceneValues[kKnifeChunk] = hasMagnet ? kKnifeInAppleChunk : chunks[side];
+	_sceneValues[kKnifeChunk] = hasMagnet ? (uint)kKnifeInAppleChunk : chunks[side];
 	_sceneValues[kKnifeX] = hasMagnet ? 0 : CLIP<int>(_mouse.x - sides[side].x, sides[side].left, sides[side].right);
 	_sceneValues[kKnifeY] = hasMagnet ? 0 : CLIP<int>(_mouse.y - sides[side].y, sides[side].top, sides[side].bottom);
 	_held = 0;

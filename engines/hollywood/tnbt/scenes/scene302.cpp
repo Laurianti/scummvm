@@ -156,7 +156,7 @@ void NextBigThingEngine::drawOraclesRoom() {
 			drawAnimation(kGiftChunk, _sceneValues[kGift] - 1);
 	} else {
 		// After a test there are only its hieroglyphs.
-		const uint shown = count < kPlaces ? count : kTestPlaces;
+		const uint shown = count < kPlaces ? count : (uint)kTestPlaces;
 		static const byte frames[] = {0, 12, 24, 12};
 		if (flags[kTookEmergencySign302])
 			drawAnimation(kNoSignChunk, 0);

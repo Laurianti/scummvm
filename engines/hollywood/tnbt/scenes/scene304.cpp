@@ -49,10 +49,10 @@ void NextBigThingEngine::updateCrypt() {
 			_room.hotspots[spot].approaches[kUse] = RoomInfo::kTurn;
 		// The map has a place for what is in each sarcophagus.
 		const bool mummy = opened && spot == flags[kMummyPlace304];
-		_map.change(RoomMap::kHotspot, spot, mummy ? kMummySpot : spot);
-		_map.change(RoomMap::kHotspot, spot + kSarcophagusCount, mummy ? kMummySpot : spot);
+		_map.change(RoomMap::kHotspot, spot, mummy ? (uint)kMummySpot : spot);
+		_map.change(RoomMap::kHotspot, spot + kSarcophagusCount, mummy ? (uint)kMummySpot : spot);
 		_map.change(RoomMap::kHotspot, spot + 2 * kSarcophagusCount,
-			!mummy ? spot : flags[kTookDagger304] ? kMummySpot : kDaggerSpot);
+			!mummy ? spot : (uint)(flags[kTookDagger304] ? kMummySpot : kDaggerSpot));
 	}
 	if (opened) {
 		const RoomInfo::Hotspot &sarcophagus = _room.hotspots[flags[kMummyPlace304]];

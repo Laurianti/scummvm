@@ -79,7 +79,8 @@ void NextBigThingEngine::updatePianoRoom() {
 
 void NextBigThingEngine::placeSnail() {
 	// It goes up or down the wall, very slowly. Each time that Liz comes back it is somewhere else.
-	const bool rises = _state.flags[kSnailRises515] = _random.getRandomBit();
+	const bool rises = _random.getRandomBit();
+	_state.flags[kSnailRises515] = rises;
 	_state.flags[kSnailHeight515] = rises ? 110 - _random.getRandomNumber(39) : 140 + _random.getRandomNumber(29);
 	updatePianoRoom();
 }
