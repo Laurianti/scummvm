@@ -1662,6 +1662,8 @@ class Visitor(Player):
                 self.set_story()
                 if self.start and self.code and self.room() == self.code // 10:
                     # The chapter starts in this room. The game has to read it again to show the story.
+                    if self.start == 6000 and game.get("F00_incid[20]", 1) == 3:
+                        game.set("F00_incid[20]", 1, 1)         # the chapter cannot start from its last part
                     game.call(game.names["goToRoom"], self.start, 0, this=game.names["engine"])
                     self.start = None
                     return
