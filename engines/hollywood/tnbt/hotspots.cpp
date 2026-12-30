@@ -19,10 +19,29 @@
  *
  */
 
+#include "graphics/hotspot_renderer.h"
+#include "hollywood/hotspots.h"
 #include "hollywood/tnbt/engine.h"
 
 namespace Hollywood {
 namespace NextBigThing {
+
+void NextBigThingEngine::getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) {
+	if (_busy || _inventory || _summary || !_room.id)
+		return;
+	for (byte i = 1; i < RoomInfo::kHotspotCount; ++i) {
+		const Common::Point position = _room.hotspots[i].markerPoint - _camera;
+		if (!_screen.getBounds().contains(position) || !_map.contains(RoomMap::kHotspot, i))
+			continue;
+		const Common::U32String name = hotspotName(i);
+		if (!name.empty())
+			hotspots.push_back(Graphics::HotspotInfo(position, name));
+	}
+}
+
+Graphics::HotspotRenderer *NextBigThingEngine::createHotspotRenderer() {
+	return createHollywoodHotspotRenderer();
+}
 
 void NextBigThingEngine::showAllHotspots() {
 	if (Common::find(_state.helpedRooms.begin(), _state.helpedRooms.end(), _state.room) == _state.helpedRooms.end())
