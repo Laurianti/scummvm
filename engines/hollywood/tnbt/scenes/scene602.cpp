@@ -39,7 +39,31 @@ enum {
 	kFlyShakesWings
 };
 
-void NextBigThingEngine::enterIceCave() {
+class Scene602 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void drawMonster(NextBigThingEngine &vm, uint number);
+	static void advanceIceCaveFly(NextBigThingEngine &vm);
+	static void moveIceCaveFly(NextBigThingEngine &vm, byte state);
+	static void iceCaveFlyAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void giveToFly(NextBigThingEngine &vm, byte item);
+	static void monsterAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item);
+	static void openGlass(NextBigThingEngine &vm);
+	static void listenToMonsters(NextBigThingEngine &vm);
+	static void cleanImmaterialMan(NextBigThingEngine &vm);
+};
+
+static const Scene602 kIceCaveScene;
+
+const Room kScene602 = {kIceCave, kIceCaveScene};
+
+void Scene602::init(NextBigThingEngine &vm) const {
 	static const AnimationState monsterStates[][5] = {
 		{{0, 0, 0}, {24, 24, 1}, {19, 23, 1}, {23, 19, 0}, {43, 43, 4}},
 		{{0, 0, 0}, {23, 23, 1}, {19, 22, 1}, {22, 19, 0}, {70, 70, 4}},
@@ -50,138 +74,140 @@ void NextBigThingEngine::enterIceCave() {
 		{0, 0, 0}, {1, 17, 2}, {18, 18, 2}, {74, 80, 0}, {85, 98, 0}, {103, 115, 0}, {37, 45, 2}, {47, 58, 2}, {60, 72, 2}
 	};
 	for (uint i = 0; i < kMonsterCount; ++i) {
-		_actors[i].setStates(monsterStates[i]);
-		_actors[i].set(_state.flags[kChapter6Phase600] == 3 ? kMonsterHasTea : kMonsterRests);
-		_actors[i].pause(30 + _random.getRandomNumber(49));
+		vm._actors[i].setStates(monsterStates[i]);
+		vm._actors[i].set(vm._state.flags[kChapter6Phase600] == 3 ? kMonsterHasTea : kMonsterRests);
+		vm._actors[i].pause(30 + vm._random.getRandomNumber(49));
 	}
-	_actors[kGlass].setStates(glassStates);
-	_actors[kFly].setStates(flyStates);
+	vm._actors[kGlass].setStates(glassStates);
+	vm._actors[kFly].setStates(flyStates);
 }
 
-bool NextBigThingEngine::playIceCaveEntrance(uint way) {
-	_state.flags[kTalkedToMonsters602] = 0;
-	if (way != 2)
-		return false;
+void Scene602::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
+	vm._state.flags[kTalkedToMonsters602] = 0;
+	if (way != 2) {
+		vm.comeIn(way, atOnce);
+		return;
+	}
 	// The second part of the chapter starts here.
-	const RoomInfo::Hotspot &fly = _room.hotspots[kFlySpot];
-	_state.flags[kVisitedRoom602] = 1;
-	playMovie("VF06");
-	playMusic(kLaboratoryMusic, 6, kMusicVolume);
-	_actors[kFly].set(kFlyListens);
-	_sceneValues[kFlyCalled] = 1;
-	placePlayer(fly.walkPoint, fly.facing);
+	const RoomInfo::Hotspot &fly = vm._room.hotspots[kFlySpot];
+	vm._state.flags[kVisitedRoom602] = 1;
+	vm.playMovie("VF06");
+	vm.playMusic(kLaboratoryMusic, 6, kMusicVolume);
+	vm._actors[kFly].set(kFlyListens);
+	vm._sceneValues[kFlyCalled] = 1;
+	vm.placePlayer(fly.walkPoint, fly.facing);
 	for (uint i = 10; i <= 14; ++i)
-		say(0, i);
-	showGoal(32, TextStore::textId(_room.id, 0, 20));
-	showGoal(33, TextStore::textId(_room.id, 0, 21));
+		vm.say(0, i);
+	vm.showGoal(32, TextStore::textId(vm._room.id, 0, 20));
+	vm.showGoal(33, TextStore::textId(vm._room.id, 0, 21));
 	for (uint i = 30; i <= 33; ++i)
-		say(0, i);
-	say(1, 34);
-	say(0, 35);
-	_sceneValues[kFlyCalled] = 0;
-	return true;
+		vm.say(0, i);
+	vm.say(1, 34);
+	vm.say(0, 35);
+	vm._sceneValues[kFlyCalled] = 0;
 }
 
-void NextBigThingEngine::drawIceCave() {
-	const Actor &fly = _actors[kFly];
-	drawMonster(kBigAlbert);
-	drawAnimation(kFlyChunk, fly.frame() + (fly.state() == kFlyListens ? face(_speaking && !isPlayerTalking()) : 0));
-	drawMonster(kPoet);
-	drawMonster(kImmaterialMan);
+void Scene602::draw(NextBigThingEngine &vm) const {
+	const Actor &fly = vm._actors[kFly];
+	drawMonster(vm, kBigAlbert);
+	vm.drawAnimation(kFlyChunk, fly.frame() + (fly.state() == kFlyListens ? vm.face(vm._speaking && !vm.isPlayerTalking()) : 0));
+	drawMonster(vm, kPoet);
+	drawMonster(vm, kImmaterialMan);
 	if (fly.state() == kFlyTakesHead || fly.state() == kFlyTakesBracelet)
-		drawAnimation(fly.state() == kFlyTakesHead ? kRobotHeadChunk : kBraceletChunk, fly.frame());
-	drawAnimation(kGlassChunk, _actors[kGlass].frame());
-	drawActor(false);
+		vm.drawAnimation(fly.state() == kFlyTakesHead ? kRobotHeadChunk : kBraceletChunk, fly.frame());
+	vm.drawAnimation(kGlassChunk, vm._actors[kGlass].frame());
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::drawMonster(uint number) {
+void Scene602::drawMonster(NextBigThingEngine &vm, uint number) {
 	static const byte speakers[] = {15, 13, 12};
-	const Actor &monster = _actors[number];
+	const Actor &monster = vm._actors[number];
 	const bool moves = monster.state() == kMonsterTurns || monster.state() == kMonsterTurnsBack;
-	drawAnimation(kMonstersChunk + number, monster.frame() + (moves ? 0 : face(_speaking && _speaker == speakers[number])));
+	vm.drawAnimation(kMonstersChunk + number,
+		monster.frame() + (moves ? 0 : vm.face(vm._speaking && vm._speaker == speakers[number])));
 }
 
-void NextBigThingEngine::advanceIceCave() {
-	Actor &glass = _actors[kGlass];
+void Scene602::advance(NextBigThingEngine &vm) const {
+	Actor &glass = vm._actors[kGlass];
 	if (glass.state() == kGlassGoesDown && glass.isAtEnd())
-		playEffect(41, 0.75f);
+		vm.playEffect(41, 0.75f);
 	glass.advance();
 	for (uint i = 0; i < kMonsterCount; ++i) {
-		Actor &monster = _actors[i];
+		Actor &monster = vm._actors[i];
 		const byte state = monster.state();
 		if (state == kMonsterTurns || state == kMonsterTurnsBack) {
 			monster.advance();
 			if (monster.state() != state)
-				monster.pause(30 + _random.getRandomNumber(49));
-		} else if (state != kMonsterHasTea && !(_speaking && !isPlayerTalking()) && !monster.isPaused()) {
+				monster.pause(30 + vm._random.getRandomNumber(49));
+		} else if (state != kMonsterHasTea && !(vm._speaking && !vm.isPlayerTalking()) && !monster.isPaused()) {
 			monster.set(state == kMonsterRests ? kMonsterTurns : kMonsterTurnsBack);
 		}
 	}
-	advanceIceCaveFly();
+	advanceIceCaveFly(vm);
 }
 
-void NextBigThingEngine::advanceIceCaveFly() {
-	Actor &fly = _actors[kFly];
+void Scene602::advanceIceCaveFly(NextBigThingEngine &vm) {
+	Actor &fly = vm._actors[kFly];
 	const byte state = fly.state();
-	const bool called = _sceneValues[kFlyCalled];
+	const bool called = vm._sceneValues[kFlyCalled];
 	if (state == kFlyWorks) {
 		if (called)
-			moveIceCaveFly(kFlyComes);
+			moveIceCaveFly(vm, kFlyComes);
 	} else if (state == kFlyListens) {
 		if (!called) {
-			moveIceCaveFly(kFlyLeaves);
-		} else if (!(_speaking && !isPlayerTalking()) && !fly.isPaused()) {
-			const uint chance = _random.getRandomNumber(99);
+			moveIceCaveFly(vm, kFlyLeaves);
+		} else if (!(vm._speaking && !vm.isPlayerTalking()) && !fly.isPaused()) {
+			const uint chance = vm._random.getRandomNumber(99);
 			if (chance < 20)
-				moveIceCaveFly(chance < 5 ? kFlyScratches : chance < 10 ? kFlyRubsHands : kFlyShakesWings);
+				moveIceCaveFly(vm, chance < 5 ? kFlyScratches : chance < 10 ? kFlyRubsHands : kFlyShakesWings);
 		}
 	} else {
 		fly.advance();
 		if (fly.state() == kFlyListens)
-			moveIceCaveFly(kFlyListens);
+			moveIceCaveFly(vm, kFlyListens);
 		else if (fly.state() == kFlyComes && fly.frame() == 11)
-			playEffect(44, 0.35f);
+			vm.playEffect(44, 0.35f);
 	}
 }
 
-void NextBigThingEngine::moveIceCaveFly(byte state) {
+void Scene602::moveIceCaveFly(NextBigThingEngine &vm, byte state) {
 	static const byte sounds[] = {0, 45, 0, 46, 46, 46, 26, 27, 47};
-	_actors[kFly].set(state);
+	vm._actors[kFly].set(state);
 	if (state == kFlyListens)
-		_actors[kFly].pause(12 + _random.getRandomNumber(49));
+		vm._actors[kFly].pause(12 + vm._random.getRandomNumber(49));
 	else
-		playEffect(sounds[state], 0.35f);
+		vm.playEffect(sounds[state], 0.35f);
 }
 
-void NextBigThingEngine::iceCaveAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene602::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
 	switch (spot) {
 	case kLaboratorySpot:
-		if (!_atOnce)
-			walkInView(Common::Point((_state.position.x + 1320) / 2, 1199), 0xff, false);
-		enter(kLaboratory, 2, _atOnce);
+		if (!vm._atOnce)
+			vm.walkInView(Common::Point((vm._state.position.x + 1320) / 2, 1199), 0xff, false);
+		vm.enter(kLaboratory, 2, vm._atOnce);
 		break;
 	case kFlySpot:
-		iceCaveFlyAction(verb, item);
+		iceCaveFlyAction(vm, verb, item);
 		break;
 	case kImmaterialManSpot:
 	case kPoetSpot:
 	case kBigAlbertSpot:
-		monsterAction(spot, verb, item);
+		monsterAction(vm, spot, verb, item);
 		break;
 	case kBoxSpot:
 		if (verb == kLook || (!flags[kTookTeaBag602] && !flags[kSeenBox602])) {
 			flags[kSeenBox602] = 1;
-			say(21, 0);
+			vm.say(21, 0);
 		}
 		if (verb == kLook)
 			break;
 		if (flags[kTookTeaBag602]) {
-			refuse();
+			vm.refuse();
 		} else {
-			animate(kGiveChunk, 51, 57);
+			vm.animate(kGiveChunk, 51, 57);
 			flags[kTookTeaBag602] = 1;
-			take(kTeaBag, 22, 0);
+			vm.take(kTeaBag, 22, 0);
 		}
 		break;
 	default:
@@ -189,8 +215,8 @@ void NextBigThingEngine::iceCaveAction(byte spot, Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::iceCaveFlyAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene602::iceCaveFlyAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	byte &seen = flags[kSeenProfessorFly602];
 	const bool hasHead = flags[kUsedRobotHeadWithProfessorFly602], hasBracelet = flags[kUsedBraceletWithProfessorFly602];
 	const bool lastPart = flags[kChapter6Phase600] == 3;
@@ -198,55 +224,55 @@ void NextBigThingEngine::iceCaveFlyAction(Verb verb, byte item) {
 	case kNoItem:
 		if (verb == kLook) {
 			if (!lastPart)
-				say(2, nextLine(kSeenProfessorFly602, 2));
+				vm.say(2, vm.nextLine(kSeenProfessorFly602, 2));
 			else if (!flags[kTalkedToProfessorFly602])
-				say(2, 3);
+				vm.say(2, 3);
 			else
-				say(2, seen < 3 || _random.getRandomBit() ? 4 : 1);
+				vm.say(2, seen < 3 || vm._random.getRandomBit() ? 4 : 1);
 			if (lastPart && flags[kTalkedToProfessorFly602])
 				seen = 3;
 			break;
 		}
-		_sceneValues[kFlyCalled] = 1;
-		say(3, 0);
-		waitForActor(kFly, kFlyListens);
-		say(3, hasHead && hasBracelet ? 4 : hasHead ? 2 : hasBracelet ? 3 : 1);
+		vm._sceneValues[kFlyCalled] = 1;
+		vm.say(3, 0);
+		vm.waitForActor(kFly, kFlyListens);
+		vm.say(3, hasHead && hasBracelet ? 4 : hasHead ? 2 : hasBracelet ? 3 : 1);
 		if (lastPart)
 			flags[kTalkedToProfessorFly602] = 1;
 		break;
 	case kRobotHead:
 	case kBracelet:
-		giveToFly(item);
+		giveToFly(vm, item);
 		break;
 	case kRoboticBat:
 	case kChipExtractor: {
 		const uint row = item == kRoboticBat ? 6 : 8;
-		_sceneValues[kFlyCalled] = 1;
-		say(row, 0);
-		waitForActor(kFly, kFlyListens);
-		say(row, 1);
+		vm._sceneValues[kFlyCalled] = 1;
+		vm.say(row, 0);
+		vm.waitForActor(kFly, kFlyListens);
+		vm.say(row, 1);
 		if (item == kChipExtractor && !flags[kUsedChipExtractorWithProfessorFly602]) {
-			say(8, 2);
+			vm.say(8, 2);
 			flags[kUsedChipExtractorWithProfessorFly602] = 1;
 		}
 		break;
 	}
 	case kReallyBigThing:
-		say(7, 0);
+		vm.say(7, 0);
 		break;
 	case kPipe:
-		say(9, 0);
+		vm.say(9, 0);
 		break;
 	case kTeaBag:
-		say(10, 0);
+		vm.say(10, 0);
 		break;
 	default:
 		break;
 	}
-	_sceneValues[kFlyCalled] = 0;
+	vm._sceneValues[kFlyCalled] = 0;
 }
 
-void NextBigThingEngine::giveToFly(byte item) {
+void Scene602::giveToFly(NextBigThingEngine &vm, byte item) {
 	// He needs both the chip in the robot head and the glass in the bracelet.
 	static const struct {
 		byte first, shows, gives, hides, last;
@@ -254,125 +280,125 @@ void NextBigThingEngine::giveToFly(byte item) {
 	const bool head = item == kRobotHead;
 	const uint chunk = head ? kRobotHeadChunk : kBraceletChunk;
 	const auto &frame = frames[head];
-	byte *flags = _state.flags;
-	animate(kGiveChunk, frame.first, frame.shows - 1);
-	animate(kGiveChunk, frame.shows, frame.gives - 1, chunk);
-	playEffect(head ? 42 : 43, 0.35f);
-	animate(kGiveChunk, frame.gives, frame.hides - 1, chunk);
-	animate(kGiveChunk, frame.hides, frame.last);
-	_sceneValues[kFlyCalled] = 1;
-	say(4, 0);
-	waitForActor(kFly, kFlyListens);
-	say(head ? 4 : 5, head);
-	removeItem(item);
+	byte *flags = vm._state.flags;
+	vm.animate(kGiveChunk, frame.first, frame.shows - 1);
+	vm.animate(kGiveChunk, frame.shows, frame.gives - 1, chunk);
+	vm.playEffect(head ? 42 : 43, 0.35f);
+	vm.animate(kGiveChunk, frame.gives, frame.hides - 1, chunk);
+	vm.animate(kGiveChunk, frame.hides, frame.last);
+	vm._sceneValues[kFlyCalled] = 1;
+	vm.say(4, 0);
+	vm.waitForActor(kFly, kFlyListens);
+	vm.say(head ? 4 : 5, head);
+	vm.removeItem(item);
 	flags[head ? kUsedRobotHeadWithProfessorFly602 : kUsedBraceletWithProfessorFly602] = 1;
 	if (flags[kUsedRobotHeadWithProfessorFly602] && flags[kUsedBraceletWithProfessorFly602]) {
-		say(5, 1);
-		say(5, 2);
-		_musics[kLaboratoryMusic].fadeOut(2500);
+		vm.say(5, 1);
+		vm.say(5, 2);
+		vm._musics[kLaboratoryMusic].fadeOut(2500);
 		flags[kChapter6Phase600] = 2;
-		showGoal(32, TextStore::textId(_room.id, 5, 10));
-		playMovie("VF08");
-		stopSounds();
-		startChapter5(true);
+		vm.showGoal(32, TextStore::textId(vm._room.id, 5, 10));
+		vm.playMovie("VF08");
+		vm.stopSounds();
+		vm.startChapter5(true);
 		return;
 	}
-	say(4, 2);
-	waitForActor(kFly, kFlyListens);
-	_sceneValues[kFlyCalled] = 0;
-	moveIceCaveFly(head ? kFlyTakesHead : kFlyTakesBracelet);
-	waitForActor(kFly, kFlyWorks);
+	vm.say(4, 2);
+	vm.waitForActor(kFly, kFlyListens);
+	vm._sceneValues[kFlyCalled] = 0;
+	moveIceCaveFly(vm, head ? kFlyTakesHead : kFlyTakesBracelet);
+	vm.waitForActor(kFly, kFlyWorks);
 }
 
-void NextBigThingEngine::monsterAction(byte spot, Verb verb, byte item) {
+void Scene602::monsterAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) {
 	switch (item) {
 	case kNoItem:
 		if (verb == kTalk) {
 			// Every third time Dan listens to their game first.
-			byte &count = _state.flags[kTalkedToMonsters602];
+			byte &count = vm._state.flags[kTalkedToMonsters602];
 			if (!count)
-				listenToMonsters();
-			say(12, _random.getRandomNumber(3));
+				listenToMonsters(vm);
+			vm.say(12, vm._random.getRandomNumber(3));
 			count = (count + 1) % 3;
 		} else if (spot == kImmaterialManSpot) {
-			say(11, _random.getRandomBit());
+			vm.say(11, vm._random.getRandomBit());
 		} else if (spot == kPoetSpot) {
-			say(19, nextLine(kSeenPoet602, 2));
+			vm.say(19, vm.nextLine(kSeenPoet602, 2));
 		} else {
-			say(20, nextLine(kSeenBigAlbert602, 2));
+			vm.say(20, vm.nextLine(kSeenBigAlbert602, 2));
 		}
 		break;
 	case kSteamGun:
 		if (spot == kImmaterialManSpot)
-			cleanImmaterialMan();
+			cleanImmaterialMan(vm);
 		else
-			say(14, 0);
+			vm.say(14, 0);
 		break;
 	case kRoboticBat:
-		say(15, 0);
+		vm.say(15, 0);
 		break;
 	case kChipExtractor:
-		say(16, 0);
+		vm.say(16, 0);
 		break;
 	case kTeaBag:
-		say(17, 0);
+		vm.say(17, 0);
 		break;
 	case kPipe:
-		say(18, 0);
+		vm.say(18, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::openGlass() {
+void Scene602::openGlass(NextBigThingEngine &vm) {
 	// Only a button on the wall lets Dan hear what they say, and be heard.
-	walkToSpot(kImmaterialManSpot);
-	animate(kButtonChunk, 1, 4);
-	playEffect(40, 0.75f);
-	animate(kButtonChunk, 5, 7);
-	_actors[kGlass].set(kGlassGoesUp);
-	animate(kButtonChunk, 8, 11);
-	hold(kButtonChunk, 11, -1, true);
-	waitForActor(kGlass, kGlassIsUp);
+	vm.walkToSpot(kImmaterialManSpot);
+	vm.animate(kButtonChunk, 1, 4);
+	vm.playEffect(40, 0.75f);
+	vm.animate(kButtonChunk, 5, 7);
+	vm._actors[kGlass].set(kGlassGoesUp);
+	vm.animate(kButtonChunk, 8, 11);
+	vm.hold(kButtonChunk, 11, -1, true);
+	vm.waitForActor(kGlass, kGlassIsUp);
 }
 
-void NextBigThingEngine::listenToMonsters() {
+void Scene602::listenToMonsters(NextBigThingEngine &vm) {
 	// They play a game where one says the first letter of something, and the other two guess. Who starts is always another one.
-	byte &last = _state.flags[kStartedGame602];
+	byte &last = vm._state.flags[kStartedGame602];
 	uint who;
 	do {
-		who = _random.getRandomNumber(2);
+		who = vm._random.getRandomNumber(2);
 	} while (who + 1 == last);
 	last = who + 1;
-	const uint question = 10 * (who + 1), letter = _random.getRandomNumber(2), answers = 40 + 18 * who + 6 * letter;
-	openGlass();
+	const uint question = 10 * (who + 1), letter = vm._random.getRandomNumber(2), answers = 40 + 18 * who + 6 * letter;
+	openGlass(vm);
 	for (uint i = 0; i < 5; ++i)
-		say(12, question + i);
-	say(12, question + 5 + letter);
-	say(12, answers + _random.getRandomNumber(2));
-	say(12, answers + 3 + _random.getRandomNumber(2));
+		vm.say(12, question + i);
+	vm.say(12, question + 5 + letter);
+	vm.say(12, answers + vm._random.getRandomNumber(2));
+	vm.say(12, answers + 3 + vm._random.getRandomNumber(2));
 
-	animate(kButtonChunk, 10, 9);
-	playEffect(40, 0.75f);
-	animate(kButtonChunk, 8, 4);
-	_actors[kGlass].set(kGlassGoesDown);
-	animate(kButtonChunk, 3, 1);
-	waitForActor(kGlass, kGlassIsDown);
+	vm.animate(kButtonChunk, 10, 9);
+	vm.playEffect(40, 0.75f);
+	vm.animate(kButtonChunk, 8, 4);
+	vm._actors[kGlass].set(kGlassGoesDown);
+	vm.animate(kButtonChunk, 3, 1);
+	vm.waitForActor(kGlass, kGlassIsDown);
 }
 
-void NextBigThingEngine::cleanImmaterialMan() {
+void Scene602::cleanImmaterialMan(NextBigThingEngine &vm) {
 	// Without his paint nobody can see him, and this is how the story ends.
-	_held = 0;
-	say(13, 0);
-	openGlass();
-	say(13, 1);
-	_musics[kLaboratoryMusic].fadeOut(1000);
-	playMovie("VF13");
-	_state.flags[kUsedSteamGunWithImmaterialMan602] = 1;
-	showGoal(35, TextStore::textId(_room.id, 13, 30));
-	stopSounds();
-	playEnding();
+	vm._held = 0;
+	vm.say(13, 0);
+	openGlass(vm);
+	vm.say(13, 1);
+	vm._musics[kLaboratoryMusic].fadeOut(1000);
+	vm.playMovie("VF13");
+	vm._state.flags[kUsedSteamGunWithImmaterialMan602] = 1;
+	vm.showGoal(35, TextStore::textId(vm._room.id, 13, 30));
+	vm.stopSounds();
+	vm.playEnding();
 }
 
 } // End of namespace NextBigThing

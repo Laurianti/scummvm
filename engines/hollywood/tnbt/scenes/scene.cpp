@@ -75,7 +75,7 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene402,
 		&kScene404, &kScene405, &kScene406, &kScene421, &kScene501, &kScene502, &kScene503, &kScene504,
 		&kScene505, &kScene506, &kScene507, &kScene508, &kScene511, &kScene512, &kScene514, &kScene515,
-		&kScene516, &kScene517, &kScene601, &kScene603
+		&kScene516, &kScene517, &kScene601, &kScene602, &kScene603, &kScene604
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -141,10 +141,8 @@ bool NextBigThingEngine::openRoom(uint id) {
 		return _error.getCode() == Common::kNoError;
 	}
 	switch (id) {
-	case kIceCave: enterIceCave(); break;
 	case kProducersOffice: enterProducersOffice(); break;
 	case kStudio: enterStudio(); break;
-	case kCorridor: enterCorridor(); break;
 	case kLastScene: enterLastScene(); break;
 	default:
 		fail("There is no such scene");
@@ -184,9 +182,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kProducersOffice:
 		sitWithFitz();
 		return true;
-	case kIceCave: return playIceCaveEntrance(way);
 	case kStudio: return playStudioEntrance(atOnce);
-	case kCorridor: return playCorridorEntrance(way, atOnce);
 	case kLastScene: return playLastSceneEntrance();
 	default:
 		return false;
@@ -479,9 +475,7 @@ void NextBigThingEngine::runAction() {
 		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
 		switch (_state.room) {
-		case kIceCave: iceCaveAction(action.spot, action.verb, action.item); break;
 		case kStudio: studioAction(action.spot, action.verb, action.item); break;
-		case kCorridor: corridorAction(action.spot, action.verb, action.item); break;
 		case kLastScene: lastSceneAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
@@ -520,10 +514,8 @@ void NextBigThingEngine::drawRoom() {
 		return;
 	}
 	switch (_state.room) {
-	case kIceCave: drawIceCave(); break;
 	case kProducersOffice: drawProducersOffice(); break;
 	case kStudio: drawStudio(); break;
-	case kCorridor: drawCorridor(); break;
 	case kLastScene: drawLastScene(); break;
 	default:
 		drawActor(false);
@@ -537,10 +529,8 @@ void NextBigThingEngine::advanceActors() {
 		return;
 	}
 	switch (_state.room) {
-	case kIceCave: advanceIceCave(); break;
 	case kProducersOffice: _actors[kFitz].advance(); break;
 	case kStudio: advanceStudio(); break;
-	case kCorridor: advanceCorridor(); break;
 	case kLastScene: advanceLastScene(); break;
 	default:
 		break;
