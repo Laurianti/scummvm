@@ -24,9 +24,6 @@
 namespace Hollywood {
 namespace NextBigThing {
 
-// What the orchestra plays when it rests.
-enum { kNoOrchestraPiece = 21 };
-
 // What the doll has on it. The last thing holds it still.
 enum { kPlainDoll, kDollWithApron, kDollWithBracelet, kDollWithBoth, kDollWithClamp };
 
@@ -86,98 +83,6 @@ void NextBigThingEngine::chapter5MovieCue(const Common::String &name, uint frame
 	}
 }
 
-void NextBigThingEngine::playPaintingTheme() {
-	if (_musics[kPaintingMusic].isPlaying())
-		_musics[kPaintingMusic].fadeTo(0.45f, 3000);
-	else
-		playTheme(0, 0.45f, 3000, kAnywhere, kPaintingMusic);
-}
-
-void NextBigThingEngine::leavePaintingTheme() {
-	_musics[kPaintingMusic].fadeOut(4000);
-}
-
-void NextBigThingEngine::playOrchestra(uint piece) {
-	_state.flags[kOrchestraPiece504] = piece;
-	if (piece != kNoOrchestraPiece)
-		playMusic(kOrchestraMusic, piece, kMusicVolume);
-}
-
-uint NextBigThingEngine::instrumentPiece(uint instrument) {
-	// Percussion, double bass, piano and violin; then a cow or a mouth harp, and a horn or a monkey.
-	if (instrument < kTangoInstruments)
-		return 5 + instrument;
-	return 9 + 2 * (instrument - kTangoInstruments) + _random.getRandomBit();
-}
-
-void NextBigThingEngine::startInstruments() {
-	byte &count = _state.flags[kMusicStarts508];
-	if (count < 255)
-		++count;
-	{
-		// All of them start at the same time, and nobody hears them until the player wants to.
-		Common::StackLock lock(_mixer->mutex());
-		for (uint i = 0; i < kInstrumentCount; ++i)
-			playTheme(instrumentPiece(i), 0, 0, 0, i);
-	}
-	_musics[0].setSide(0);
-	_musics[1].setSide(1);
-	for (uint i = kTangoInstruments; i < kInstrumentCount; ++i)
-		_musics[i].setSide(_random.getRandomBit());
-}
-
-NextBigThingEngine::Performance NextBigThingEngine::switchInstrument(uint instrument) {
-	if (_musics[instrument].isHeard()) {
-		_musics[instrument].setLevel(0);
-		return kInstrumentFits;
-	}
-	bool alone = true, wrong = instrument >= kTangoInstruments;
-	for (uint i = 0; i < kInstrumentCount; ++i) {
-		if (_musics[i].isHeard()) {
-			alone = false;
-			wrong |= i >= kTangoInstruments;
-		}
-	}
-	// The first one is always right. The others have to come in on the first beat, until the player has tried many times, and
-	// only the ones of a tango can play together.
-	const bool offBeat = beat() && _state.flags[kMusicStarts508] <= 30;
-	if (!alone && (wrong || offBeat)) {
-		playTheme(instrumentPiece(instrument), 1, 0, (beat() + 1) * kBeatTime, instrument);
-		return wrong ? kInstrumentIsWrong : kInstrumentIsOffBeat;
-	}
-	_musics[instrument].setLevel(1);
-	for (uint i = 0; i < kTangoInstruments; ++i) {
-		if (!_musics[i].isHeard())
-			return kInstrumentFits;
-	}
-	// Now that they play a tango they come together.
-	const uint kSteps = 10;
-	for (uint i = 1; i <= kSteps; ++i) {
-		_musics[0].setSide(0.5f * i / kSteps);
-		_musics[1].setSide(1 - 0.5f * i / kSteps);
-		wait(300);
-	}
-	return kTangoIsReady;
-}
-
-void NextBigThingEngine::slowInstruments() {
-	// They get slower and lower, like an old record that stops.
-	playEffect(13, 0.5f, kQuiet);
-	for (uint rate = 44000; running() && rate > 10000; rate -= 600) {
-		for (uint i = 0; i < kInstrumentCount; ++i)
-			_musics[i].setRate(rate);
-		poll(false);
-		tick();
-	}
-	for (uint i = 0; i < kInstrumentCount; ++i)
-		_musics[i].stop();
-}
-
-void NextBigThingEngine::stopInstruments() {
-	for (uint i = 0; i < kInstrumentCount; ++i)
-		_musics[i].fadeOut(2000);
-}
-
 void NextBigThingEngine::pressElevatorButton(uint chunk, uint frame) {
 	playEffect(65);
 	animate(chunk, frame + 1, frame + 6);
@@ -209,28 +114,12 @@ void NextBigThingEngine::takeElevator() {
 	enter(isSecondDream() ? kOtherElevatorPanel : kElevatorPanel, 1, _atOnce);
 }
 
-bool NextBigThingEngine::isInElevator() const {
-	const Common::Point &place = _state.position;
-	switch (_state.room) {
-	case kBathroom: return place.y < 744;
-	case kCrocodile: return place.y < 913;
-	case kBallroom: return place.x > 1890;
-	case kQueeniesStudio: return place.y < 631;
-	case kFilmSet:
-	case kOtherFilmSet: return place.y < 785;
-	case kMachineHall: return place.x < 130;
-	case kPianoRoom: return place.y < 648;
-	case kOtherJungle: return place.y < 879;
-	default: return false;
-	}
-}
-
 void NextBigThingEngine::advanceElevator(float side) {
 	Actor &doors = _actors[kElevator];
 	Effect &opening = _ownEffects[8], &closing = _ownEffects[9];
 	const uint frame = doors.frame();
 	// They close behind Liz, from where they are.
-	if ((doors.state() == kElevatorIsHalfOpen || doors.state() == kElevatorIsOpen) && isInElevator()) {
+	if ((doors.state() == kElevatorIsHalfOpen || doors.state() == kElevatorIsOpen) && _scene->isInElevator(_state.position)) {
 		doors.set(kElevatorCloses);
 		doors.setFrame(frame);
 	}

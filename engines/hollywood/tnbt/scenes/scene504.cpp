@@ -53,6 +53,7 @@ public:
 	void startRoomSound(NextBigThingEngine &vm) const override { vm.playNoise(0, 59, 0.3f); }
 	uint musicChannel() const override { return kOrchestraMusic; }
 	uint musicPiece(const NextBigThingEngine &vm) const override;
+	bool isInElevator(Common::Point place) const override { return place.x > 1890; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -65,6 +66,7 @@ private:
 	static void setUpArmandoDialogue(NextBigThingEngine &vm);
 	static void armandoReply(NextBigThingEngine &vm, uint option);
 	static void talkToOrchestra(NextBigThingEngine &vm);
+	static void playOrchestra(NextBigThingEngine &vm, uint piece);
 };
 
 static const Entrance kEntrances[] = {
@@ -507,13 +509,19 @@ void Scene504::talkToOrchestra(NextBigThingEngine &vm) {
 		return;
 	}
 	if (option <= 5)
-		vm.playOrchestra(kTango + option);
+		playOrchestra(vm, kTango + option);
 	vm.say(50, 10);
 }
 
 uint Scene504::musicPiece(const NextBigThingEngine &vm) const {
 	const byte piece = vm._state.flags[kOrchestraPiece504];
 	return piece < kNoPiece ? piece : 0;
+}
+
+void Scene504::playOrchestra(NextBigThingEngine &vm, uint piece) {
+	vm._state.flags[kOrchestraPiece504] = piece;
+	if (piece != kNoPiece)
+		vm.playMusic(kOrchestraMusic, piece, kMusicVolume);
 }
 
 } // End of namespace NextBigThing

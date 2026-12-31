@@ -125,9 +125,6 @@ private:
 	enum { kSceneValueCount = 16 };
 	// The noises and the music go on from a room to another one, on channels of their own.
 	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8, kOwnEffectCount = 10 };
-	enum { kInstrumentCount = 6, kTangoInstruments = 4, kBeatTime = 500 };
-	// What happens when the player touches an instrument.
-	enum Performance { kInstrumentFits, kInstrumentIsOffBeat, kInstrumentIsWrong, kTangoIsReady };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
@@ -421,21 +418,10 @@ private:
 	void updateChapter5Sounds();
 	void advanceChapter5Sounds(uint elapsed);
 	void chapter5MovieCue(const Common::String &name, uint frame);
-	void playPaintingTheme();
-	void leavePaintingTheme();
-	void playOrchestra(uint piece);
-	uint instrumentPiece(uint instrument);
-	void startInstruments();
-	// Where the instruments are in a measure, from 0 to 3.
-	uint beat() const { return _musics[0].elapsed() / kBeatTime % 4; }
-	Performance switchInstrument(uint instrument);
-	void slowInstruments();
-	void stopInstruments();
 	void pressElevatorButton(uint chunk, uint frame = 0);
 	void setUpElevator();
 	void comeFromElevator(bool atOnce);
 	void takeElevator();
-	bool isInElevator() const;
 	void advanceElevator(float side = 0.52f);
 	void examineChapter5(byte item);
 	void examineSecondDream(byte item);

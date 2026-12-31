@@ -46,6 +46,7 @@ public:
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	uint musicChannel() const override { return kFilmSetMusic; }
 	uint musicPiece(const NextBigThingEngine &vm) const override { return vm._state.flags[kVisitedRoom507] ? 3 : 0; }
+	bool isInElevator(Common::Point place) const override { return place.y < 785; }
 
 private:
 	static void cactusAction(NextBigThingEngine &vm, Verb verb, byte item);

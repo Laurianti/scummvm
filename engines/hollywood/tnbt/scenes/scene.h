@@ -301,6 +301,8 @@ public:
 	// In the dream each place has a channel for its music. There is no piece on it until the story gets there.
 	virtual uint musicChannel() const { return kNoMusic; }
 	virtual uint musicPiece(const NextBigThingEngine &vm) const { return 0; }
+	// Its elevator closes when Liz is inside.
+	virtual bool isInElevator(Common::Point place) const { return false; }
 };
 
 // The player comes into the room from a point, in the middle of a step, and walks to another one.

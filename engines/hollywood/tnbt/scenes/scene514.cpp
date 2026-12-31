@@ -49,6 +49,7 @@ public:
 	void startRoomSound(NextBigThingEngine &vm) const override { vm.playNoise(0, 99, 0.7f); }
 	// Nobody ever plays anything here: one hears only strange sounds.
 	uint musicChannel() const override { return kOrchestraMusic; }
+	bool isInElevator(Common::Point place) const override { return place.x < 130; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

@@ -47,6 +47,7 @@ public:
 	void startRoomSound(NextBigThingEngine &vm) const override;
 	uint musicChannel() const override { return kJungleMusic; }
 	uint musicPiece(const NextBigThingEngine &) const override { return 97; }
+	bool isInElevator(Common::Point place) const override { return place.y < 879; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

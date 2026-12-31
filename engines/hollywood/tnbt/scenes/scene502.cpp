@@ -46,6 +46,7 @@ public:
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 744; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	void startRoomSound(NextBigThingEngine &vm) const override;
+	bool isInElevator(Common::Point place) const override { return place.y < 744; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -63,6 +64,8 @@ private:
 	static void talkToSpencer(NextBigThingEngine &vm);
 	static void setUpSpencerDialogue(NextBigThingEngine &vm);
 	static void spencerReply(NextBigThingEngine &vm, uint menu, uint option);
+	static void playPaintingTheme(NextBigThingEngine &vm);
+	static void leavePaintingTheme(NextBigThingEngine &vm);
 };
 
 static const Entrance kEntrances[] = {
@@ -108,7 +111,7 @@ void Scene502::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
 	vm.placePlayer(vm._room.hotspots[kPaintingSpot].walkPoint, vm._room.hotspots[kPaintingSpot].facing);
 	for (uint i = 10; i <= 17; ++i)
 		vm.say(0, i);
-	vm.leavePaintingTheme();
+	leavePaintingTheme(vm);
 	vm.showGoal(27, TextStore::textId(vm._room.id, 0, 20));
 	vm.walkInView(vm._room.hotspots[kSafeSpot].walkPoint, 7);
 	turnSafeDial(vm);
@@ -270,7 +273,7 @@ void Scene502::meetSpencer(NextBigThingEngine &vm) {
 		if (i <= 6 || i >= 10)
 			vm.say(3, i);
 	}
-	vm.leavePaintingTheme();
+	leavePaintingTheme(vm);
 	vm._state.flags[kUsedSafe502] = 1;
 	vm.showGoal(27, TextStore::textId(vm._room.id, 3, 20));
 	updateRoom(vm);
@@ -446,7 +449,7 @@ void Scene502::bathtubAction(NextBigThingEngine &vm, Verb verb, byte item) {
 
 void Scene502::talkToSpencer(NextBigThingEngine &vm) {
 	vm.say(90, 0);
-	vm.playPaintingTheme();
+	playPaintingTheme(vm);
 	vm.say(91, vm.nextLine(kTalkedToSpencer502, 4));
 	setUpSpencerDialogue(vm);
 	vm._inConversation = true;
@@ -463,7 +466,7 @@ void Scene502::talkToSpencer(NextBigThingEngine &vm) {
 			break;
 	}
 	vm._inConversation = false;
-	vm.leavePaintingTheme();
+	leavePaintingTheme(vm);
 }
 
 void Scene502::setUpSpencerDialogue(NextBigThingEngine &vm) {
@@ -529,6 +532,17 @@ void Scene502::startRoomSound(NextBigThingEngine &vm) const {
 		return;
 	vm.playNoise(0, 56, 0.8f);
 	vm.playNoise(1, 57, 0.8f);
+}
+
+void Scene502::playPaintingTheme(NextBigThingEngine &vm) {
+	if (vm._musics[kPaintingMusic].isPlaying())
+		vm._musics[kPaintingMusic].fadeTo(0.45f, 3000);
+	else
+		vm.playTheme(0, 0.45f, 3000, kAnywhere, kPaintingMusic);
+}
+
+void Scene502::leavePaintingTheme(NextBigThingEngine &vm) {
+	vm._musics[kPaintingMusic].fadeOut(4000);
 }
 
 } // End of namespace NextBigThing

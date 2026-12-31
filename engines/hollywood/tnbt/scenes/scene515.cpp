@@ -55,6 +55,7 @@ public:
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	void startRoomSound(NextBigThingEngine &vm) const override;
 	uint musicChannel() const override { return kStudioMusic; }
+	bool isInElevator(Common::Point place) const override { return place.y < 648; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

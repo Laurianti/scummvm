@@ -73,6 +73,7 @@ public:
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	uint musicChannel() const override { return kStudioMusic; }
 	uint musicPiece(const NextBigThingEngine &vm) const override { return vm._state.flags[kSeenCanvas505] ? 2 : 0; }
+	bool isInElevator(Common::Point place) const override { return place.y < 631; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
