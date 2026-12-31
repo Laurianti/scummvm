@@ -36,173 +36,192 @@ enum { kOtherLizGesture };
 enum { kOtherLiz };
 enum { kReads = 1, kTurnsPage, kLooksUp, kLooksAhead };
 
-void NextBigThingEngine::enterFilmSet() {
+class Scene507 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 785; }
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void cactusAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void filmSetTableAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void boxAction(NextBigThingEngine &vm, byte spot, Verb verb);
+	static void nameBox(NextBigThingEngine &vm, byte spot);
+};
+
+static const Scene507 kFilmSetScene;
+
+const Room kScene507 = {kFilmSet, kFilmSetScene};
+
+void Scene507::init(NextBigThingEngine &vm) const {
 	static const AnimationState otherLizStates[] = {
 		{0, 0, 0}, {1, 44, 0}, {46, 54, 0}, {56, 59, kLooksAhead}, {60, 60, 5}, {59, 56, 0}
 	};
-	setUpElevator();
-	_actors[kOtherLiz].setStates(otherLizStates);
+	vm.setUpElevator();
+	vm._actors[kOtherLiz].setStates(otherLizStates);
 	for (byte zone = 2; zone <= 4; ++zone)
-		_map.change(RoomMap::kZone, zone, 0);
-	_room.hotspots[kOtherLizSpot].nameVariant = _state.flags[kTookCactusButton507];
+		vm._map.change(RoomMap::kZone, zone, 0);
+	vm._room.hotspots[kOtherLizSpot].nameVariant = vm._state.flags[kTookCactusButton507];
 	for (byte spot = kFirstBoxSpot; spot <= kLastBoxSpot; ++spot)
-		nameBox(spot);
+		nameBox(vm, spot);
 }
 
-bool NextBigThingEngine::playFilmSetEntrance(bool atOnce) {
-	comeFromElevator(atOnce);
-	if (_state.flags[kVisitedRoom507])
-		return true;
-	playMusic(kFilmSetMusic, 3, kMusicVolume);
-	say(0, 0);
-	wait(160);
-	say(0, 1);
-	walkTo(1142, 945, 1);
-	animate(kKnockChunk, 1, 9);
-	playMovie("VE18");
-	placePlayer(_room.hotspots[kOtherLizSpot].walkPoint, _room.hotspots[kOtherLizSpot].facing);
-	say(0, 3);
-	_state.flags[kVisitedRoom507] = 1;
-	return true;
+void Scene507::enter(NextBigThingEngine &vm, uint, bool atOnce) const {
+	vm.comeFromElevator(atOnce);
+	if (vm._state.flags[kVisitedRoom507])
+		return;
+	vm.playMusic(kFilmSetMusic, 3, kMusicVolume);
+	vm.say(0, 0);
+	vm.wait(160);
+	vm.say(0, 1);
+	vm.walkTo(1142, 945, 1);
+	vm.animate(kKnockChunk, 1, 9);
+	vm.playMovie("VE18");
+	vm.placePlayer(vm._room.hotspots[kOtherLizSpot].walkPoint, vm._room.hotspots[kOtherLizSpot].facing);
+	vm.say(0, 3);
+	vm._state.flags[kVisitedRoom507] = 1;
 }
 
-void NextBigThingEngine::drawFilmSet() {
-	Actor &liz = _actors[kOtherLiz];
-	if (_state.flags[kTookNotebook507])
-		drawAnimation(kNoNotebookChunk, 0);
-	if (_state.flags[kTookCactusButton507])
-		drawAnimation(kNoButtonChunk, 0);
-	drawActor(true);
-	drawAnimation(kElevatorChunk, _actors[kElevator].frame());
-	drawAnimation(kOtherLizChunk, liz.frame() + (liz.state() == kLooksAhead && isBlinking()));
-	drawAnimation(kGlassChunk, 0);
-	drawActor(false);
+void Scene507::draw(NextBigThingEngine &vm) const {
+	Actor &liz = vm._actors[kOtherLiz];
+	if (vm._state.flags[kTookNotebook507])
+		vm.drawAnimation(kNoNotebookChunk, 0);
+	if (vm._state.flags[kTookCactusButton507])
+		vm.drawAnimation(kNoButtonChunk, 0);
+	vm.drawActor(true);
+	vm.drawAnimation(kElevatorChunk, vm._actors[kElevator].frame());
+	vm.drawAnimation(kOtherLizChunk, liz.frame() + (liz.state() == kLooksAhead && vm.isBlinking()));
+	vm.drawAnimation(kGlassChunk, 0);
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::advanceFilmSet() {
-	Actor &liz = _actors[kOtherLiz];
+void Scene507::advance(NextBigThingEngine &vm) const {
+	Actor &liz = vm._actors[kOtherLiz];
 	if (!liz.state()) {
 		// She reads, looks up, and once in ten times she turns the page.
-		const uint gesture = _sceneValues[kOtherLizGesture] = (_sceneValues[kOtherLizGesture] + 1) % 10;
+		const uint gesture = vm._sceneValues[kOtherLizGesture] = (vm._sceneValues[kOtherLizGesture] + 1) % 10;
 		liz.set(gesture == 8 ? kTurnsPage : gesture % 2 ? kReads : kLooksUp);
-		liz.pause(30 + _random.getRandomNumber(39));
+		liz.pause(30 + vm._random.getRandomNumber(39));
 	} else if (liz.state() != kLooksAhead || !liz.isPaused()) {
 		liz.advance();
 	}
-	advanceElevator();
+	vm.advanceElevator();
 }
 
-void NextBigThingEngine::filmSetAction(byte spot, Verb verb, byte item) {
+void Scene507::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
 	switch (spot) {
 	case kElevatorSpot:
-		takeElevator();
+		vm.takeElevator();
 		break;
 	case kOtherLizSpot:
 		if (item)
-			say(4, nextLine(kUsedItemWithMe507, 3));
+			vm.say(4, vm.nextLine(kUsedItemWithMe507, 3));
 		else if (verb == kLook)
-			say(2, _state.flags[kTookCactusButton507] ? 1 + nextLine(kSeenMe507, 3) : 0);
+			vm.say(2, vm._state.flags[kTookCactusButton507] ? 1 + vm.nextLine(kSeenMe507, 3) : 0);
 		else
-			say(3, nextLine(kTalkedToMe507, 2));
+			vm.say(3, vm.nextLine(kTalkedToMe507, 2));
 		break;
 	case kCactusSpot:
-		cactusAction(verb, item);
+		cactusAction(vm, verb, item);
 		break;
 	case kTableSpot:
-		filmSetTableAction(verb, item);
+		filmSetTableAction(vm, verb, item);
 		break;
 	default:
-		boxAction(spot, verb);
+		boxAction(vm, spot, verb);
 		break;
 	}
 }
 
-void NextBigThingEngine::cactusAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene507::cactusAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
-			say(5, nextLine(kSeenCactus507, 2));
+			vm.say(5, vm.nextLine(kSeenCactus507, 2));
 		} else if (!flags[kTookCactusButton507]) {
-			say(6, 0);
-			walkToSpot(kCactusSpot);
-			animate(kTakeButtonChunk, 1, 8);
+			vm.say(6, 0);
+			vm.walkToSpot(kCactusSpot);
+			vm.animate(kTakeButtonChunk, 1, 8);
 			flags[kTookCactusButton507] = 1;
-			_room.hotspots[kOtherLizSpot].nameVariant = 1;
-			take(kCactusButton, 6, 1);
-			turnPlayer(3);
-			say(6, 2);
+			vm._room.hotspots[kOtherLizSpot].nameVariant = 1;
+			vm.take(kCactusButton, 6, 1);
+			vm.turnPlayer(3);
+			vm.say(6, 2);
 		} else {
-			say(6, 3 + nextLine(kUsedCactus507, 2));
+			vm.say(6, 3 + vm.nextLine(kUsedCactus507, 2));
 		}
 		break;
 	case kSewingKit:
-		say(7, 0);
+		vm.say(7, 0);
 		break;
 	case kShowerhead:
-		say(9, 0);
+		vm.say(9, 0);
 		break;
 	case kHelmet:
-		say(10, 0);
+		vm.say(10, 0);
 		break;
 	case kJuicer:
-		say(11, 0);
+		vm.say(11, 0);
 		break;
 	default:
-		say(8, 0);
+		vm.say(8, 0);
 		break;
 	}
 }
 
-void NextBigThingEngine::filmSetTableAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene507::filmSetTableAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	if (item) {
-		if (!flags[kUsedItemWithTable507] || _random.getRandomNumber(99) < 25)
-			say(14, 0);
+		if (!flags[kUsedItemWithTable507] || vm._random.getRandomNumber(99) < 25)
+			vm.say(14, 0);
 		else
-			refuseAloud();
+			vm.refuseAloud();
 		flags[kUsedItemWithTable507] = 1;
 	} else if (verb == kLook) {
-		say(12, nextLine(kSeenTable507, 3));
+		vm.say(12, vm.nextLine(kSeenTable507, 3));
 	} else if (!flags[kTookNotebook507]) {
-		say(13, 0);
-		walkToSpot(kTableSpot);
-		say(13, 1);
-		animate(kTakeNotebookChunk, 1, 8);
+		vm.say(13, 0);
+		vm.walkToSpot(kTableSpot);
+		vm.say(13, 1);
+		vm.animate(kTakeNotebookChunk, 1, 8);
 		flags[kTookNotebook507] = 1;
-		take(kDreamNotebook, 13, 2);
+		vm.take(kDreamNotebook, 13, 2);
 	} else {
-		say(13, 3 + nextLine(kUsedTable507, 3));
+		vm.say(13, 3 + vm.nextLine(kUsedTable507, 3));
 	}
 }
 
-void NextBigThingEngine::boxAction(byte spot, Verb verb) {
+void Scene507::boxAction(NextBigThingEngine &vm, byte spot, Verb verb) {
 	// Liz knows what there is in every box, and each time she thinks of something else. The box takes its name from that.
-	byte *flags = _state.flags, &thought = flags[kBox507 + spot - kFirstBoxSpot];
+	byte *flags = vm._state.flags, &thought = flags[kBox507 + spot - kFirstBoxSpot];
 	const bool first = !flags[kExplainedBoxes507];
 	flags[kExplainedBoxes507] = 1;
 	if (first) {
-		say(15, 0);
-		wait(160);
-		say(15, verb == kLook ? 1 : 2);
+		vm.say(15, 0);
+		vm.wait(160);
+		vm.say(15, verb == kLook ? 1 : 2);
 	}
 	if (verb == kLook) {
-		say(kFirstBoxRow + spot - kFirstBoxSpot, thought);
+		vm.say(kFirstBoxRow + spot - kFirstBoxSpot, thought);
 		thought = (thought + 1) % 6;
-		nameBox(spot);
+		nameBox(vm, spot);
 	} else if (!first) {
-		const uint line = nextLine(kUsedBoxes507, 10);
+		const uint line = vm.nextLine(kUsedBoxes507, 10);
 		if (line < 9)
-			say(16, line);
+			vm.say(16, line);
 		else
-			speak(TextStore::textId(0, 5, 1));
+			vm.speak(TextStore::textId(0, 5, 1));
 	}
 }
 
-void NextBigThingEngine::nameBox(byte spot) {
-	const byte thought = _state.flags[kBox507 + spot - kFirstBoxSpot];
-	_room.hotspots[spot].name = thought ? kFirstBoxRow + spot - kFirstBoxSpot : (uint)kFirstBoxSpot;
-	_room.hotspots[spot].nameVariant = thought ? thought - 1 : 0;
+void Scene507::nameBox(NextBigThingEngine &vm, byte spot) {
+	const byte thought = vm._state.flags[kBox507 + spot - kFirstBoxSpot];
+	vm._room.hotspots[spot].name = thought ? kFirstBoxRow + spot - kFirstBoxSpot : (uint)kFirstBoxSpot;
+	vm._room.hotspots[spot].nameVariant = thought ? thought - 1 : 0;
 }
 
 } // End of namespace NextBigThing

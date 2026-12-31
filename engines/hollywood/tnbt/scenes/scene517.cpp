@@ -47,7 +47,38 @@ enum {
 };
 enum { kClosedBag = 8 };
 
-void NextBigThingEngine::enterOtherFilmSet() {
+class Scene517 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 785; }
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static void waitForOtherLiz(NextBigThingEngine &vm);
+	static void advanceOtherLiz(NextBigThingEngine &vm);
+	static void advanceTalkingLiz(NextBigThingEngine &vm);
+	static void meetOtherLiz(NextBigThingEngine &vm);
+	static void askOtherLiz(NextBigThingEngine &vm, uint row, uint variant);
+	static void leaveOtherLiz(NextBigThingEngine &vm);
+	static void welcomeOtherLiz(NextBigThingEngine &vm);
+	static void otherLizAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void toolsAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void otherLizsBagAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void talkToOtherLiz(NextBigThingEngine &vm);
+	static void setUpOtherLizDialogue(NextBigThingEngine &vm);
+	static void otherLizReply(NextBigThingEngine &vm, uint menu, uint option);
+	static void sendOtherLizAway(NextBigThingEngine &vm);
+};
+
+static const Scene517 kOtherFilmSetScene;
+
+const Room kScene517 = {kOtherFilmSet, kOtherFilmSetScene};
+
+void Scene517::init(NextBigThingEngine &vm) const {
 	static const AnimationState otherLizStates[] = {
 		{0, 0, 0}, {1, 43, 0}, {45, 54, 0}, {55, 58, 4}, {59, 59, 4}, {58, 55, 0}, {79, 82, 7}, {83, 83, 7}, {82, 79, 0},
 		{103, 140, 10}, {140, 140, 10}, {142, 181, 0}
@@ -55,15 +86,15 @@ void NextBigThingEngine::enterOtherFilmSet() {
 	static const AnimationState lizStates[] = {
 		{0, 0, 0}, {0, 2, 2}, {3, 3, 2}, {2, 0, 0}, {22, 24, 5}, {25, 25, 5}, {63, 65, 2}, {67, 72, 8}, {73, 73, 8}, {111, 113, 2}
 	};
-	setUpElevator();
-	_actors[kOtherLiz].setStates(otherLizStates);
-	_actors[kTalkingLiz].setStates(lizStates);
-	if (_state.flags[kOtherLizIsOut517])
-		waitForOtherLiz();
-	_map.change(RoomMap::kZone, 4, 0);
-	_map.change(RoomMap::kZone, 5, 0);
+	vm.setUpElevator();
+	vm._actors[kOtherLiz].setStates(otherLizStates);
+	vm._actors[kTalkingLiz].setStates(lizStates);
+	if (vm._state.flags[kOtherLizIsOut517])
+		waitForOtherLiz(vm);
+	vm._map.change(RoomMap::kZone, 4, 0);
+	vm._map.change(RoomMap::kZone, 5, 0);
 	// The names are in another order.
-	RoomInfo::Hotspot *hotspots = _room.hotspots;
+	RoomInfo::Hotspot *hotspots = vm._room.hotspots;
 	hotspots[kToolsSpot].name = kCactusSpot;
 	hotspots[kBagSpot].name = kTableSpot;
 	hotspots[kCactusSpot].name = kFirstBoxSpot;
@@ -72,87 +103,86 @@ void NextBigThingEngine::enterOtherFilmSet() {
 		if (spot != kToolsSpot && spot != kBagSpot)
 			hotspots[spot].name = spot + 12;
 	}
-	updateOtherFilmSet();
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateOtherFilmSet() {
+void Scene517::updateRoom(NextBigThingEngine &vm) {
 	// Liz does not leave while the other one is out.
-	const bool alone = _state.flags[kOtherLizIsOut517];
-	RoomInfo::Hotspot &elevator = _room.hotspots[kElevatorSpot];
-	_map.change(RoomMap::kHotspot, kOtherLizSpot, alone ? 0 : kOtherLizSpot);
+	const bool alone = vm._state.flags[kOtherLizIsOut517];
+	RoomInfo::Hotspot &elevator = vm._room.hotspots[kElevatorSpot];
+	vm._map.change(RoomMap::kHotspot, kOtherLizSpot, alone ? 0 : kOtherLizSpot);
 	elevator.leavesAtOnce = !alone;
 	elevator.approaches[kGo] = alone ? RoomInfo::kTurn : RoomInfo::kWalk;
 }
 
-void NextBigThingEngine::waitForOtherLiz() {
+void Scene517::waitForOtherLiz(NextBigThingEngine &vm) {
 	// She comes back after ten seconds.
-	_actors[kOtherLiz].set(kIsAway);
-	_sceneValues[kStepsToReturn] = 10000 / kFrameTime;
+	vm._actors[kOtherLiz].set(kIsAway);
+	vm._sceneValues[kStepsToReturn] = 10000 / NextBigThingEngine::kFrameTime;
 }
 
-bool NextBigThingEngine::playOtherFilmSetEntrance(uint way, bool atOnce) {
+void Scene517::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
 	// They look at each other for a while before they find something to say.
 	static const uint16 pauses[][2] = {
 		{500, 1000}, {1000, 1000}, {1000, 1500}, {1000, 1000}, {500, 500}, {0, 500}, {500, 500}, {0, 0}
 	};
-	Actor &otherLiz = _actors[kOtherLiz];
+	Actor &otherLiz = vm._actors[kOtherLiz];
 	if (way == 1) {
-		comeFromElevator(atOnce);
-		return true;
+		vm.comeFromElevator(atOnce);
+		return;
 	}
 	// The second part of the dream starts here.
-	_state.flags[kVisitedRoom517] = 1;
-	playMovie("VE51");
-	placePlayer(Common::Point(915, 945), 7);
-	say(0, 3);
-	wait(160);
-	say(0, 4);
-	walkToSpot(kOtherLizSpot);
-	meetOtherLiz();
+	vm._state.flags[kVisitedRoom517] = 1;
+	vm.playMovie("VE51");
+	vm.placePlayer(Common::Point(915, 945), 7);
+	vm.say(0, 3);
+	vm.wait(160);
+	vm.say(0, 4);
+	vm.walkToSpot(kOtherLizSpot);
+	meetOtherLiz(vm);
 	for (uint i = 0; i < ARRAYSIZE(pauses); ++i) {
-		say(90, i);
-		wait(pauses[i][0]);
+		vm.say(90, i);
+		vm.wait(pauses[i][0]);
 		if (i < 2)
-			waitForActor(kOtherLiz, i ? kLooksAtLiz : kHoldsScript);
-		say(91, i);
+			vm.waitForActor(kOtherLiz, i ? kLooksAtLiz : kHoldsScript);
+		vm.say(91, i);
 		if (!i)
 			otherLiz.set(kTurnsToLiz);
-		wait(pauses[i][1]);
+		vm.wait(pauses[i][1]);
 	}
-	showGoal(28, TextStore::textId(_room.id, 91, 10));
-	_actors[kTalkingLiz].set(kLizIsSilent);
-	_animation = -1;
+	vm.showGoal(28, TextStore::textId(vm._room.id, 91, 10));
+	vm._actors[kTalkingLiz].set(kLizIsSilent);
+	vm._animation = -1;
 	otherLiz.set(kHoldsScript);
-	_sceneValues[kOtherLizCalled] = 0;
-	return true;
+	vm._sceneValues[kOtherLizCalled] = 0;
 }
 
-void NextBigThingEngine::drawOtherFilmSet() {
-	const Actor &otherLiz = _actors[kOtherLiz];
-	const bool talks = _speaking && _speaker == kOtherLizSpeaker;
+void Scene517::draw(NextBigThingEngine &vm) const {
+	const Actor &otherLiz = vm._actors[kOtherLiz];
+	const bool talks = vm._speaking && vm._speaker == kOtherLizSpeaker;
 	uint frame = otherLiz.frame();
 	if (otherLiz.state() == kHoldsScript)
-		frame = 60 + face(talks);
+		frame = 60 + vm.face(talks);
 	else if (otherLiz.state() == kLooksAtLiz)
-		frame += face(talks);
-	else if (otherLiz.state() == kLooksAhead && isBlinking())
+		frame += vm.face(talks);
+	else if (otherLiz.state() == kLooksAhead && vm.isBlinking())
 		frame = 78;
-	drawActor(true);
-	drawAnimation(kElevatorChunk, _actors[kElevator].frame());
-	drawAnimation(kOtherLizChunk, frame);
-	drawAnimation(kBagChunk, _animation == kSearchBagChunk ? MAX<uint>(_frame, kClosedBag) : (uint)kClosedBag);
-	drawActor(false);
+	vm.drawActor(true);
+	vm.drawAnimation(kElevatorChunk, vm._actors[kElevator].frame());
+	vm.drawAnimation(kOtherLizChunk, frame);
+	vm.drawAnimation(kBagChunk, vm._animation == kSearchBagChunk ? MAX<uint>(vm._frame, kClosedBag) : (uint)kClosedBag);
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::advanceOtherFilmSet() {
-	advanceElevator(0.82f);
-	advanceOtherLiz();
-	advanceTalkingLiz();
-	if (_state.flags[kOtherLizIsOut517] && !_busy && !_action.spot && --_sceneValues[kStepsToReturn] <= 0)
-		_action.spot = kOtherLizReturns;
+void Scene517::advance(NextBigThingEngine &vm) const {
+	vm.advanceElevator(0.82f);
+	advanceOtherLiz(vm);
+	advanceTalkingLiz(vm);
+	if (vm._state.flags[kOtherLizIsOut517] && !vm._busy && !vm._action.spot && --vm._sceneValues[kStepsToReturn] <= 0)
+		vm._action.spot = kOtherLizReturns;
 }
 
-void NextBigThingEngine::advanceOtherLiz() {
+void Scene517::advanceOtherLiz(NextBigThingEngine &vm) {
 	static const struct {
 		byte frame, sample;
 		float side;
@@ -160,15 +190,15 @@ void NextBigThingEngine::advanceOtherLiz() {
 		{110, 0, 0.2f}, {111, 151, 0.2f}, {120, 0, 0.15f}, {127, 0, 0.1f}, {133, 0, 0.05f}, {139, 0, 0}, {149, 0, 0}, {155, 0, 0.1f},
 		{161, 0, 0.15f}, {167, 0, 0.2f}, {175, 150, 0.21f}
 	};
-	Actor &liz = _actors[kOtherLiz];
-	const bool called = _sceneValues[kOtherLizCalled];
+	Actor &liz = vm._actors[kOtherLiz];
+	const bool called = vm._sceneValues[kOtherLizCalled];
 	switch (liz.state()) {
 	case kHoldsScript:
 		if (!called) {
 			// She does the same things as on the other film set.
-			const uint gesture = _sceneValues[kOtherLizGesture] = (_sceneValues[kOtherLizGesture] + 1) % 10;
+			const uint gesture = vm._sceneValues[kOtherLizGesture] = (vm._sceneValues[kOtherLizGesture] + 1) % 10;
 			liz.set(gesture == 8 ? kTurnsPage : gesture % 2 ? kReads : kLooksUp);
-			liz.pause(30 + _random.getRandomNumber(39));
+			liz.pause(30 + vm._random.getRandomNumber(39));
 		}
 		return;
 	case kLooksAhead:
@@ -183,171 +213,171 @@ void NextBigThingEngine::advanceOtherLiz() {
 		if (step.frame != liz.frame())
 			continue;
 		if (step.sample)
-			playEffect(step.sample, step.side);
+			vm.playEffect(step.sample, step.side);
 		else
-			playStep(step.side, 2);
+			vm.playStep(step.side, 2);
 	}
 }
 
-void NextBigThingEngine::advanceTalkingLiz() {
-	Actor &liz = _actors[kTalkingLiz];
+void Scene517::advanceTalkingLiz(NextBigThingEngine &vm) {
+	Actor &liz = vm._actors[kTalkingLiz];
 	const byte state = liz.state();
 	if (state == kLizIsSilent)
 		return;
 	const bool aside = state == kLizHasHandOnHip || state == kLizStandsAside;
 	if (state == kLizStands || aside) {
 		// She changes only while somebody talks, and in the end she stands as before.
-		if (!_inConversation && aside)
+		if (!vm._inConversation && aside)
 			liz.set(state + 1);
-		else if (_inConversation && !isPlayerTalking() && !liz.isPaused())
-			liz.set(aside ? state + 1 : _random.getRandomBit() ? kLizRaisesHand : kLizTurnsAside);
+		else if (vm._inConversation && !vm.isPlayerTalking() && !liz.isPaused())
+			liz.set(aside ? state + 1 : vm._random.getRandomBit() ? kLizRaisesHand : kLizTurnsAside);
 	} else {
 		liz.advance();
-		liz.pause(40 + _random.getRandomNumber(19));
+		liz.pause(40 + vm._random.getRandomNumber(19));
 	}
 	const byte now = liz.state();
-	hold(kLizChunk, liz.frame(), -1, now == kLizStands || now == kLizHasHandOnHip || now == kLizStandsAside);
+	vm.hold(kLizChunk, liz.frame(), -1, now == kLizStands || now == kLizHasHandOnHip || now == kLizStandsAside);
 	if (now == kLizIsSilent)
-		_animation = -1;
+		vm._animation = -1;
 }
 
-void NextBigThingEngine::otherFilmSetAction(byte spot, Verb verb, byte item) {
+void Scene517::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
 	switch (spot) {
 	case kElevatorSpot:
-		if (_state.flags[kOtherLizIsOut517])
-			say(1, nextLine(kWentToElevator517, 2));
+		if (vm._state.flags[kOtherLizIsOut517])
+			vm.say(1, vm.nextLine(kWentToElevator517, 2));
 		else
-			takeElevator();
+			vm.takeElevator();
 		break;
 	case kOtherLizSpot:
-		otherLizAction(verb, item);
+		otherLizAction(vm, verb, item);
 		break;
 	case kCactusSpot:
 		if (item)
-			say(49, 0);
+			vm.say(49, 0);
 		else if (verb == kLook)
-			speak(TextStore::textId(kFilmSet, 5, nextLine(kSeenCactus517, 2)));
+			vm.speak(TextStore::textId(kFilmSet, 5, vm.nextLine(kSeenCactus517, 2)));
 		else
-			speak(TextStore::textId(kFilmSet, 6, 3 + _random.getRandomBit()));
+			vm.speak(TextStore::textId(kFilmSet, 6, 3 + vm._random.getRandomBit()));
 		break;
 	case kTableSpot:
 		if (item) {
-			byte &used = _state.flags[kUsedItemWithTable517];
-			if (!used || _random.getRandomNumber(99) < 25)
-				speak(TextStore::textId(kFilmSet, 14, 0));
+			byte &used = vm._state.flags[kUsedItemWithTable517];
+			if (!used || vm._random.getRandomNumber(99) < 25)
+				vm.speak(TextStore::textId(kFilmSet, 14, 0));
 			else
-				refuseAloud();
+				vm.refuseAloud();
 			used = 1;
 		} else if (verb == kLook) {
-			speak(TextStore::textId(kFilmSet, 12, nextLine(kSeenTable517, 3)));
+			vm.speak(TextStore::textId(kFilmSet, 12, vm.nextLine(kSeenTable517, 3)));
 		} else {
-			speak(TextStore::textId(kFilmSet, 13, 3 + _random.getRandomNumber(2)));
+			vm.speak(TextStore::textId(kFilmSet, 13, 3 + vm._random.getRandomNumber(2)));
 		}
 		break;
 	case kToolsSpot:
-		toolsAction(verb, item);
+		toolsAction(vm, verb, item);
 		break;
 	case kBagSpot:
-		otherLizsBagAction(verb, item);
+		otherLizsBagAction(vm, verb, item);
 		break;
 	case kOtherLizReturns:
-		welcomeOtherLiz();
+		welcomeOtherLiz(vm);
 		break;
 	default:
 		// The boxes of the other film set are here too.
 		if (verb == kLook && spot == kPaperBoxSpot) {
-			speak(TextStore::textId(kFilmSet, 28, 1));
+			vm.speak(TextStore::textId(kFilmSet, 28, 1));
 		} else if (verb == kLook) {
-			say(spot + 12, 0);
+			vm.say(spot + 12, 0);
 		} else {
-			const uint line = nextLine(kUsedBoxes517, 10);
-			speak(line < 9 ? TextStore::textId(kFilmSet, 16, line) : TextStore::textId(0, 5, 1));
+			const uint line = vm.nextLine(kUsedBoxes517, 10);
+			vm.speak(line < 9 ? TextStore::textId(kFilmSet, 16, line) : TextStore::textId(0, 5, 1));
 		}
 		break;
 	}
 }
 
-void NextBigThingEngine::meetOtherLiz() {
-	_sceneValues[kOtherLizCalled] = 1;
-	_actors[kTalkingLiz].set(kLizComesNearer);
-	waitForActor(kTalkingLiz, kLizStands);
+void Scene517::meetOtherLiz(NextBigThingEngine &vm) {
+	vm._sceneValues[kOtherLizCalled] = 1;
+	vm._actors[kTalkingLiz].set(kLizComesNearer);
+	vm.waitForActor(kTalkingLiz, kLizStands);
 }
 
-void NextBigThingEngine::askOtherLiz(uint row, uint variant) {
+void Scene517::askOtherLiz(NextBigThingEngine &vm, uint row, uint variant) {
 	// She turns to Liz after the first line.
-	walkToSpot(kOtherLizSpot);
-	meetOtherLiz();
-	waitForActor(kOtherLiz, kHoldsScript);
-	say(row, variant);
-	_actors[kOtherLiz].set(kTurnsToLiz);
-	waitForActor(kOtherLiz, kLooksAtLiz);
+	vm.walkToSpot(kOtherLizSpot);
+	meetOtherLiz(vm);
+	vm.waitForActor(kOtherLiz, kHoldsScript);
+	vm.say(row, variant);
+	vm._actors[kOtherLiz].set(kTurnsToLiz);
+	vm.waitForActor(kOtherLiz, kLooksAtLiz);
 }
 
-void NextBigThingEngine::leaveOtherLiz() {
-	const bool stays = !_state.flags[kOtherLizIsOut517];
+void Scene517::leaveOtherLiz(NextBigThingEngine &vm) {
+	const bool stays = !vm._state.flags[kOtherLizIsOut517];
 	if (stays)
-		_actors[kOtherLiz].set(kTurnsToScript);
-	waitForActor(kTalkingLiz, kLizStands);
-	_actors[kTalkingLiz].set(kLizDrawsBack);
-	waitForActor(kTalkingLiz, kLizIsSilent);
+		vm._actors[kOtherLiz].set(kTurnsToScript);
+	vm.waitForActor(kTalkingLiz, kLizStands);
+	vm._actors[kTalkingLiz].set(kLizDrawsBack);
+	vm.waitForActor(kTalkingLiz, kLizIsSilent);
 	if (stays)
-		waitForActor(kOtherLiz, kHoldsScript);
-	_animation = -1;
-	_sceneValues[kOtherLizCalled] = 0;
+		vm.waitForActor(kOtherLiz, kHoldsScript);
+	vm._animation = -1;
+	vm._sceneValues[kOtherLizCalled] = 0;
 }
 
-void NextBigThingEngine::welcomeOtherLiz() {
-	Actor &otherLiz = _actors[kOtherLiz];
-	playEffect(156, 0);
-	wait(1800);
+void Scene517::welcomeOtherLiz(NextBigThingEngine &vm) {
+	Actor &otherLiz = vm._actors[kOtherLiz];
+	vm.playEffect(156, 0);
+	vm.wait(1800);
 	otherLiz.set(kComesBack);
-	walkToSpot(kOtherLizSpot);
-	meetOtherLiz();
-	waitForActor(kOtherLiz, kHoldsScript);
+	vm.walkToSpot(kOtherLizSpot);
+	meetOtherLiz(vm);
+	vm.waitForActor(kOtherLiz, kHoldsScript);
 	otherLiz.set(kTurnsToLiz);
-	waitForActor(kOtherLiz, kLooksAtLiz);
-	say(92, 31);
-	say(93, 31);
-	_state.flags[kOtherLizIsOut517] = 0;
-	leaveOtherLiz();
-	updateOtherFilmSet();
+	vm.waitForActor(kOtherLiz, kLooksAtLiz);
+	vm.say(92, 31);
+	vm.say(93, 31);
+	vm._state.flags[kOtherLizIsOut517] = 0;
+	leaveOtherLiz(vm);
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::otherLizAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene517::otherLizAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook)
-			say(2, nextLine(kSeenMe517, 3));
+			vm.say(2, vm.nextLine(kSeenMe517, 3));
 		else
-			talkToOtherLiz();
+			talkToOtherLiz(vm);
 		break;
 	case kDreamTickets:
 	case kDreamBracelet:
 		if (flags[kUsedTicketsWithMe517]) {
-			say(4, 4);
+			vm.say(4, 4);
 			break;
 		}
-		askOtherLiz(4, 0);
+		askOtherLiz(vm, 4, 0);
 		if (flags[kAsked517_92_5])
-			say(4, 1);
-		say(4, 2);
-		say(4, 3);
-		leaveOtherLiz();
+			vm.say(4, 1);
+		vm.say(4, 2);
+		vm.say(4, 3);
+		leaveOtherLiz(vm);
 		flags[kUsedTicketsWithMe517] = 1;
 		break;
 	case kTomTom: {
 		byte &used = flags[kUsedTomTomWithMe517];
 		if (!used && !flags[kAsked517_92_32]) {
-			say(5, 0);
-			wait(160);
-			say(5, 1);
+			vm.say(5, 0);
+			vm.wait(160);
+			vm.say(5, 1);
 			used = 1;
 		} else {
-			say(5, 2);
+			vm.say(5, 2);
 			if (used < 2) {
-				wait(160);
-				say(5, 3);
+				vm.wait(160);
+				vm.say(5, 3);
 			}
 			used = 2;
 		}
@@ -355,33 +385,33 @@ void NextBigThingEngine::otherLizAction(Verb verb, byte item) {
 	}
 	case kApple:
 		if (flags[kUsedAppleWithMe517]) {
-			say(6, 6);
+			vm.say(6, 6);
 			break;
 		}
-		askOtherLiz(6, 0);
-		say(6, 1);
-		say(6, 2);
+		askOtherLiz(vm, 6, 0);
+		vm.say(6, 1);
+		vm.say(6, 2);
 		if (flags[kMagnetizedApple510]) {
-			wait(160);
-			say(6, 3);
+			vm.wait(160);
+			vm.say(6, 3);
 		}
-		say(6, 4);
-		say(6, 5);
-		leaveOtherLiz();
+		vm.say(6, 4);
+		vm.say(6, 5);
+		leaveOtherLiz(vm);
 		flags[kUsedAppleWithMe517] = 1;
 		break;
 	case kKnife:
-		say(7, 0);
+		vm.say(7, 0);
 		break;
 	case kSheetMusic:
 		if (flags[kUsedSheetMusicWithMe517]) {
-			say(8, 5);
+			vm.say(8, 5);
 			break;
 		}
-		askOtherLiz(8, 0);
+		askOtherLiz(vm, 8, 0);
 		for (uint i = 1; i < 5; ++i)
-			say(8, i);
-		leaveOtherLiz();
+			vm.say(8, i);
+		leaveOtherLiz(vm);
 		flags[kUsedSheetMusicWithMe517] = 1;
 		break;
 	default:
@@ -389,112 +419,112 @@ void NextBigThingEngine::otherLizAction(Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::toolsAction(Verb verb, byte item) {
-	byte &took = _state.flags[kTookMagnet517];
+void Scene517::toolsAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte &took = vm._state.flags[kTookMagnet517];
 	if (item) {
-		say(11, nextLine(kUsedItemWithTools517, 2));
+		vm.say(11, vm.nextLine(kUsedItemWithTools517, 2));
 	} else if (verb == kLook) {
-		say(9, nextLine(kSeenTools517, 3));
+		vm.say(9, vm.nextLine(kSeenTools517, 3));
 	} else if (!took) {
-		walkToSpot(kToolsSpot);
-		animate(kSearchToolsChunk, 1, 4);
-		hold(kSearchToolsChunk, 4, -1, true);
-		say(10, 0);
-		animate(kSearchToolsChunk, 24, 31);
-		playEffect(157, 0.33f);
-		take(kClamp, 10, 1);
-		playEffect(158, 0.33f);
-		take(kMagnet, 10, 2);
+		vm.walkToSpot(kToolsSpot);
+		vm.animate(kSearchToolsChunk, 1, 4);
+		vm.hold(kSearchToolsChunk, 4, -1, true);
+		vm.say(10, 0);
+		vm.animate(kSearchToolsChunk, 24, 31);
+		vm.playEffect(157, 0.33f);
+		vm.take(kClamp, 10, 1);
+		vm.playEffect(158, 0.33f);
+		vm.take(kMagnet, 10, 2);
 		took = 1;
-		say(10, 3);
-	} else if (took == 1 || _random.getRandomBit()) {
+		vm.say(10, 3);
+	} else if (took == 1 || vm._random.getRandomBit()) {
 		took = 2;
-		say(10, 4);
+		vm.say(10, 4);
 	} else {
-		speak(TextStore::textId(0, 5, 1));
+		vm.speak(TextStore::textId(0, 5, 1));
 	}
 }
 
-void NextBigThingEngine::otherLizsBagAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene517::otherLizsBagAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	byte &seen = flags[kSeenBag517], &used = flags[kUsedItemWithBag517];
 	const bool alone = flags[kOtherLizIsOut517];
 	if (item) {
-		if (!used || _random.getRandomBit())
-			say(14, 0);
+		if (!used || vm._random.getRandomBit())
+			vm.say(14, 0);
 		else
-			speak(TextStore::textId(0, 5, 0));
+			vm.speak(TextStore::textId(0, 5, 0));
 		used = 1;
 	} else if (verb == kLook) {
 		// The other Liz hears her, and answers when she can.
-		_sceneValues[kOtherLizCalled] = 1;
+		vm._sceneValues[kOtherLizCalled] = 1;
 		if (!seen) {
-			say(12, 0);
-			wait(160);
-			say(12, 1);
+			vm.say(12, 0);
+			vm.wait(160);
+			vm.say(12, 1);
 		} else {
-			say(12, 3);
+			vm.say(12, 3);
 		}
 		if (!alone)
-			waitForActor(kOtherLiz, kHoldsScript);
+			vm.waitForActor(kOtherLiz, kHoldsScript);
 		if (seen && !alone)
-			sayTogether(12, 4, 12, 2);
+			vm.sayTogether(12, 4, 12, 2);
 		else if (seen)
-			say(12, 4);
+			vm.say(12, 4);
 		else if (!alone)
-			say(12, 2);
+			vm.say(12, 2);
 		seen = 1;
-		_sceneValues[kOtherLizCalled] = 0;
+		vm._sceneValues[kOtherLizCalled] = 0;
 	} else if (!alone) {
-		say(13, nextLine(kUsedBag517, 2));
+		vm.say(13, vm.nextLine(kUsedBag517, 2));
 	} else if (!flags[kTookTickets517]) {
-		walkToSpot(kBagSpot);
-		say(13, 2);
-		animate(kSearchBagChunk, 1, 3);
-		playStep(0.2f);
-		animate(kSearchBagChunk, 4, 10);
-		playEffect(159, 0.3f);
-		animate(kSearchBagChunk, 11, 25);
-		addItem(kDreamBracelet);
-		showItem(kDreamBracelet, 13, 3, -1, -1, _room.id);
-		addItem(kDreamTickets);
-		showItem(kDreamTickets, 13, 4, -1, -1, _room.id);
+		vm.walkToSpot(kBagSpot);
+		vm.say(13, 2);
+		vm.animate(kSearchBagChunk, 1, 3);
+		vm.playStep(0.2f);
+		vm.animate(kSearchBagChunk, 4, 10);
+		vm.playEffect(159, 0.3f);
+		vm.animate(kSearchBagChunk, 11, 25);
+		vm.addItem(kDreamBracelet);
+		vm.showItem(kDreamBracelet, 13, 3, -1, -1, vm._room.id);
+		vm.addItem(kDreamTickets);
+		vm.showItem(kDreamTickets, 13, 4, -1, -1, vm._room.id);
 		flags[kTookTickets517] = 1;
 	} else {
-		speak(TextStore::textId(0, 5, 1));
+		vm.speak(TextStore::textId(0, 5, 1));
 	}
 }
 
-void NextBigThingEngine::talkToOtherLiz() {
-	meetOtherLiz();
-	say(90, 0);
-	waitForActor(kOtherLiz, kHoldsScript);
-	say(91, 0);
-	_actors[kOtherLiz].set(kTurnsToLiz);
-	setUpOtherLizDialogue();
-	_inConversation = true;
-	while (running()) {
-		const uint menu = _dialogue.menu();
-		const int option = choose();
+void Scene517::talkToOtherLiz(NextBigThingEngine &vm) {
+	meetOtherLiz(vm);
+	vm.say(90, 0);
+	vm.waitForActor(kOtherLiz, kHoldsScript);
+	vm.say(91, 0);
+	vm._actors[kOtherLiz].set(kTurnsToLiz);
+	setUpOtherLizDialogue(vm);
+	vm._inConversation = true;
+	while (vm.running()) {
+		const uint menu = vm._dialogue.menu();
+		const int option = vm.choose();
 		if (option < 0) {
-			say(92, 40);
-			say(93, 40);
+			vm.say(92, 40);
+			vm.say(93, 40);
 			break;
 		}
-		otherLizReply(menu, option);
-		if (!_dialogue.advance())
+		otherLizReply(vm, menu, option);
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
-	leaveOtherLiz();
-	if (_state.flags[kOtherLizIsOut517]) {
-		waitForOtherLiz();
-		updateOtherFilmSet();
+	vm._inConversation = false;
+	leaveOtherLiz(vm);
+	if (vm._state.flags[kOtherLizIsOut517]) {
+		waitForOtherLiz(vm);
+		updateRoom(vm);
 	}
 }
 
-void NextBigThingEngine::setUpOtherLizDialogue() {
-	const byte *flags = _state.flags;
+void Scene517::setUpOtherLizDialogue(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
 	// Liz wants to look in her bag for some makeup. Then she talks about what she has found there.
 	const bool hasTickets = flags[kTookTickets517];
 	const uint bag = !flags[kAsked517_92_20] ? 0 : !hasTickets ? 1 + flags[kAsked517_92_3] : 3 + flags[kAsked517_92_5];
@@ -508,36 +538,36 @@ void NextBigThingEngine::setUpOtherLizDialogue() {
 	else if (!flags[kAsked517_92_34] && flags[kVisitedRoom512] == 1)
 		other = 8;
 	static const byte lines[] = {0, 3, 4, 5, 12, 20, 30, 32, 34, 36}, reasons[] = {0, 1, 2, 4, 5, 10, 12};
-	_dialogue.clear();
+	vm._dialogue.clear();
 	for (uint i = 0; i < ARRAYSIZE(lines); ++i)
-		_dialogue.setOption(0, i, i == bag || i == other, i == 6 ? (byte)Dialogue::kEnd : 0, 92, lines[i], 93, lines[i]);
-	_dialogue.setOption(0, 10, true, 1, 92, 37);
-	_dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 40, 93, 40);
+		vm._dialogue.setOption(0, i, i == bag || i == other, i == 6 ? (byte)Dialogue::kEnd : 0, 92, lines[i], 93, lines[i]);
+	vm._dialogue.setOption(0, 10, true, 1, 92, 37);
+	vm._dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 40, 93, 40);
 
 	// Three of the reasons why FitzRandolph is not fab: first the ones that she has not told her yet.
 	uint left = 3;
 	for (uint i = 0; i < ARRAYSIZE(reasons); ++i) {
 		const bool isNew = left && !flags[kToldOtherLiz517 + i];
-		_dialogue.setOption(1, i, isNew, 1, 94, reasons[i], 95, reasons[i]);
+		vm._dialogue.setOption(1, i, isNew, 1, 94, reasons[i], 95, reasons[i]);
 		left -= isNew;
 	}
-	_dialogue.showOptions(1, left, ARRAYSIZE(reasons), _random);
-	_dialogue.setOption(1, 19, true, 0, 94, 14);
+	vm._dialogue.showOptions(1, left, ARRAYSIZE(reasons), vm._random);
+	vm._dialogue.setOption(1, 19, true, 0, 94, 14);
 }
 
-void NextBigThingEngine::otherLizReply(uint menu, uint option) {
-	byte *flags = _state.flags;
+void Scene517::otherLizReply(NextBigThingEngine &vm, uint menu, uint option) {
+	byte *flags = vm._state.flags;
 	if (menu == 1) {
 		// Some of the reasons have something more.
 		static const byte more[] = {0, 0, 3, 0, 6, 11, 13};
 		if (option < ARRAYSIZE(more)) {
 			if (more[option]) {
-				say(94, more[option]);
-				say(95, more[option]);
+				vm.say(94, more[option]);
+				vm.say(95, more[option]);
 			}
 			flags[kToldOtherLiz517 + option] = 1;
 		} else if (!flags[kAsked517_94_14]) {
-			say(95, 14);
+			vm.say(95, 14);
 			flags[kAsked517_94_14] = 1;
 		}
 		return;
@@ -545,9 +575,9 @@ void NextBigThingEngine::otherLizReply(uint menu, uint option) {
 	switch (option) {
 	case 0:
 		if (!flags[kAsked517_92_0]) {
-			say(92, 1);
-			say(93, 1);
-			say(92, 2);
+			vm.say(92, 1);
+			vm.say(93, 1);
+			vm.say(92, 2);
 			flags[kAsked517_92_0] = 1;
 		}
 		break;
@@ -555,31 +585,31 @@ void NextBigThingEngine::otherLizReply(uint menu, uint option) {
 		flags[kAsked517_92_3] = 1;
 		break;
 	case 3:
-		say(92, 10);
-		say(93, 10);
-		say(92, 11);
-		say(93, 11);
+		vm.say(92, 10);
+		vm.say(93, 10);
+		vm.say(92, 11);
+		vm.say(93, 11);
 		flags[kAsked517_92_5] = 1;
 		break;
 	case 4:
-		say(92, 13);
+		vm.say(92, 13);
 		break;
 	case 5:
-		sendOtherLizAway();
+		sendOtherLizAway(vm);
 		flags[kAsked517_92_20] = 1;
 		break;
 	case 6:
-		_actors[kOtherLiz].set(kGoesAway);
-		waitForActor(kOtherLiz, kIsAway);
-		playEffect(155, 0);
+		vm._actors[kOtherLiz].set(kGoesAway);
+		vm.waitForActor(kOtherLiz, kIsAway);
+		vm.playEffect(155, 0);
 		flags[kOtherLizIsOut517] = 1;
 		break;
 	case 7:
-		say(92, 33);
+		vm.say(92, 33);
 		flags[kAsked517_92_32] = 1;
 		break;
 	case 8:
-		say(92, 35);
+		vm.say(92, 35);
 		flags[kAsked517_92_34] = 1;
 		break;
 	default:
@@ -587,33 +617,33 @@ void NextBigThingEngine::otherLizReply(uint menu, uint option) {
 	}
 }
 
-void NextBigThingEngine::sendOtherLizAway() {
+void Scene517::sendOtherLizAway(NextBigThingEngine &vm) {
 	// She looks for the makeup artist, and does not find her. One hears it from the left.
-	Actor &otherLiz = _actors[kOtherLiz];
-	Effect &noise = _ownEffects[4];
+	Actor &otherLiz = vm._actors[kOtherLiz];
+	Effect &noise = vm._ownEffects[4];
 	for (uint i = 21; i <= 23; ++i) {
-		say(92, i);
-		say(93, i);
+		vm.say(92, i);
+		vm.say(93, i);
 	}
 	otherLiz.set(kGoesAway);
-	waitForActor(kOtherLiz, kIsAway);
-	_voiceSide = 0;
-	playEffect(noise, 152, 0, 1);
-	wait(3000);
-	say(93, 24);
-	playEffect(noise, 153, 0, 1);
-	wait(1300);
-	say(93, 25);
-	playEffect(noise, 154, 0, 1);
-	wait(1400);
-	_voiceSide = 0.5f;
+	vm.waitForActor(kOtherLiz, kIsAway);
+	vm._voiceSide = 0;
+	vm.playEffect(noise, 152, 0, 1);
+	vm.wait(3000);
+	vm.say(93, 24);
+	vm.playEffect(noise, 153, 0, 1);
+	vm.wait(1300);
+	vm.say(93, 25);
+	vm.playEffect(noise, 154, 0, 1);
+	vm.wait(1400);
+	vm._voiceSide = 0.5f;
 	otherLiz.set(kComesBack);
-	waitForActor(kOtherLiz, kHoldsScript);
+	vm.waitForActor(kOtherLiz, kHoldsScript);
 	otherLiz.set(kTurnsToLiz);
-	waitForActor(kOtherLiz, kLooksAtLiz);
+	vm.waitForActor(kOtherLiz, kLooksAtLiz);
 	for (uint i = 26; i <= 27; ++i) {
-		say(92, i);
-		say(93, i);
+		vm.say(92, i);
+		vm.say(93, i);
 	}
 }
 
