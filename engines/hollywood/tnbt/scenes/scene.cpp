@@ -72,7 +72,8 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 	static const Room *const rooms[] = {
 		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
 		&kScene110, &kScene201, &kScene202, &kScene203, &kScene204, &kScene206, &kScene208, &kScene301,
-		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene421
+		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene402,
+		&kScene404, &kScene405, &kScene421
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -139,9 +140,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 	}
 	switch (id) {
 	case kLounge: enterLounge(); break;
-	case kColdRoom: enterColdRoom(); break;
-	case kTrophyRoom: enterTrophyRoom(); break;
-	case kBalcony: enterBalcony(); break;
 	case kElevatorPanel: enterElevatorPanel(); break;
 	case kOtherElevatorPanel: enterOtherElevatorPanel(); break;
 	case kLaboratory: enterLaboratory(); break;
@@ -199,9 +197,6 @@ void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	switch (_state.room) {
 	case kLounge: return playLoungeEntrance(way);
-	case kColdRoom:
-		openColdRoom();
-		return true;
 	case kElevatorPanel: return playElevatorPanelEntrance(way);
 	case kOtherElevatorPanel: return playOtherElevatorPanelEntrance();
 	case kProducersOffice:
@@ -516,9 +511,6 @@ void NextBigThingEngine::runAction() {
 	} else {
 		switch (_state.room) {
 		case kLounge: loungeAction(action.spot, action.verb, action.item); break;
-		case kColdRoom: coldRoomAction(action.spot, action.verb, action.item); break;
-		case kTrophyRoom: trophyRoomAction(action.spot, action.verb, action.item); break;
-		case kBalcony: balconyAction(action.spot, action.verb, action.item); break;
 		case kElevatorPanel: elevatorPanelAction(action.spot, action.item); break;
 		case kOtherElevatorPanel: otherElevatorPanelAction(action.spot); break;
 		case kLaboratory: laboratoryAction(action.spot, action.verb, action.item); break;
@@ -565,7 +557,6 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 		return _scene->isBehind(*this, position, zone);
 	switch (_state.room) {
 	case kLounge: return zone == 4 || zone == 7;
-	case kTrophyRoom: return isBehindBox(zone);
 	case kFilmSet: return position.y < 785;
 	case kQueeniesStudio: return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
 	case kBathroom: return position.y < 744;
@@ -593,9 +584,6 @@ void NextBigThingEngine::drawRoom() {
 	}
 	switch (_state.room) {
 	case kLounge: drawLounge(); break;
-	case kColdRoom: drawColdRoom(); break;
-	case kTrophyRoom: drawTrophyRoom(); break;
-	case kBalcony: drawBalcony(); break;
 	case kElevatorPanel: drawElevatorPanel(); break;
 	case kOtherElevatorPanel: drawOtherElevatorPanel(); break;
 	case kLaboratory: drawLaboratory(); break;
@@ -630,8 +618,6 @@ void NextBigThingEngine::advanceActors() {
 	}
 	switch (_state.room) {
 	case kLounge: advanceAdrian(); break;
-	case kColdRoom: advanceColdRoom(); break;
-	case kTrophyRoom: advanceTrophyRoom(); break;
 	case kLaboratory: advanceLaboratory(); break;
 	case kFilmSet: advanceFilmSet(); break;
 	case kQueeniesStudio: advanceQueeniesStudio(); break;

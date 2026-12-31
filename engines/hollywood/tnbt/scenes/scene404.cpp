@@ -34,7 +34,28 @@ enum { kWantedPose, kPoseTime };
 enum { kLizActor };
 enum { kLizIsAway, kLizComesIn, kLizLeaves, kLooksAtFloor, kLooksAtCrabs, kLooksAtSkier, kLooksAtRefrigerator };
 
-void NextBigThingEngine::enterColdRoom() {
+class Scene404 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static void nameSkier(NextBigThingEngine &vm);
+	static bool isLookingInside(const NextBigThingEngine &vm);
+	static void lookInside(NextBigThingEngine &vm, byte pose);
+	static void skierAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void foodAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item);
+};
+
+static const Scene404 kColdRoomScene;
+
+const Room kScene404 = {kColdRoom, kColdRoomScene};
+
+void Scene404::init(NextBigThingEngine &vm) const {
 	static const AnimationState lizStates[] = {
 		{0, 0, 0}, {0, 24, 3}, {134, 157, 0},
 		// The four things that she looks at.
@@ -45,73 +66,73 @@ void NextBigThingEngine::enterColdRoom() {
 		{128, 126, 3}, {68, 65, 4}, {88, 90, 6}, {122, 123, 2},
 		{131, 130, 3}, {161, 159, 4}, {90, 88, 5}, {109, 111, 2}
 	};
-	_actors[kLizActor].setStates(lizStates);
-	_actors[kLizActor].set(kLooksAtFloor);
-	_sceneValues[kWantedPose] = kLooksAtFloor;
-	_room.hotspots[kFoodSpot].name = 40;
+	vm._actors[kLizActor].setStates(lizStates);
+	vm._actors[kLizActor].set(kLooksAtFloor);
+	vm._sceneValues[kWantedPose] = kLooksAtFloor;
+	vm._room.hotspots[kFoodSpot].name = 40;
 	// Liz still thinks of the photograph that she has seen in the lounge.
-	if (_state.flags[kSeenPhotograph406])
-		_room.hotspots[kExitSpot].nameVariant = 1;
-	nameSkier();
-	updateColdRoom();
+	if (vm._state.flags[kSeenPhotograph406])
+		vm._room.hotspots[kExitSpot].nameVariant = 1;
+	nameSkier(vm);
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateColdRoom() {
+void Scene404::updateRoom(NextBigThingEngine &vm) {
 	// Until Liz has looked at all the food it is a single thing.
-	const byte *flags = _state.flags;
+	const byte *flags = vm._state.flags;
 	for (byte spot = kLobsterSpot; spot <= kSurimiSpot; ++spot)
-		_map.change(RoomMap::kHotspot, spot, flags[kSeenShelves404] ? spot : (uint)kFoodSpot);
-	_room.hotspots[kLobsterSpot].nameVariant = flags[kSeenLobster404] > 0;
-	_room.hotspots[kBlueBagSpot].nameVariant = flags[kSeenBlueBag404];
+		vm._map.change(RoomMap::kHotspot, spot, flags[kSeenShelves404] ? spot : (uint)kFoodSpot);
+	vm._room.hotspots[kLobsterSpot].nameVariant = flags[kSeenLobster404] > 0;
+	vm._room.hotspots[kBlueBagSpot].nameVariant = flags[kSeenBlueBag404];
 }
 
-void NextBigThingEngine::nameSkier() {
-	const byte seen = _state.flags[kSeenSkier404];
-	_room.hotspots[kSkierSpot].nameVariant = seen == 3 ? 2 : seen ? _random.getRandomBit() : 0;
+void Scene404::nameSkier(NextBigThingEngine &vm) {
+	const byte seen = vm._state.flags[kSeenSkier404];
+	vm._room.hotspots[kSkierSpot].nameVariant = seen == 3 ? 2 : seen ? vm._random.getRandomBit() : 0;
 }
 
-void NextBigThingEngine::openColdRoom() {
-	byte &visited = _state.flags[kVisitedRoom404];
+void Scene404::enter(NextBigThingEngine &vm, uint, bool) const {
+	byte &visited = vm._state.flags[kVisitedRoom404];
 	if (visited)
-		playEffect(48, 0.3f);
-	_actors[kLizActor].set(kLizComesIn);
-	waitForActor(kLizActor, kLooksAtFloor);
+		vm.playEffect(48, 0.3f);
+	vm._actors[kLizActor].set(kLizComesIn);
+	vm.waitForActor(kLizActor, kLooksAtFloor);
 	if (!visited)
-		say(0, 0);
+		vm.say(0, 0);
 	visited = 1;
 }
 
-void NextBigThingEngine::drawColdRoom() {
-	const Actor &liz = _actors[kLizActor];
+void Scene404::draw(NextBigThingEngine &vm) const {
+	const Actor &liz = vm._actors[kLizActor];
 	// The door moves with her hands: it opens until frame 13, and closes from frame 149.
 	const uint door = liz.state() == kLizLeaves && liz.frame() > 148 ? liz.frame() : MIN<uint>(liz.frame(), 13);
-	drawAnimation(kDoorChunk, door);
-	drawAnimation(kDoorLightChunk, door);
-	drawAnimation(kRefrigeratorLightsChunk, _time / kFrameTime % 49);
-	drawAnimation(kIndicatorsChunk, _time / kFrameTime % 49);
-	drawAnimation(kLizChunk, liz.frame() + (isLookingInside() ? face(isPlayerTalking()) : 0));
+	vm.drawAnimation(kDoorChunk, door);
+	vm.drawAnimation(kDoorLightChunk, door);
+	vm.drawAnimation(kRefrigeratorLightsChunk, vm._time / NextBigThingEngine::kFrameTime % 49);
+	vm.drawAnimation(kIndicatorsChunk, vm._time / NextBigThingEngine::kFrameTime % 49);
+	vm.drawAnimation(kLizChunk, liz.frame() + (isLookingInside(vm) ? vm.face(vm.isPlayerTalking()) : 0));
 }
 
-bool NextBigThingEngine::isLookingInside() const {
-	const byte state = _actors[kLizActor].state();
+bool Scene404::isLookingInside(const NextBigThingEngine &vm) {
+	const byte state = vm._actors[kLizActor].state();
 	return state >= kLooksAtFloor && state <= kLooksAtRefrigerator;
 }
 
-void NextBigThingEngine::lookInside(byte pose) {
-	_sceneValues[kWantedPose] = pose;
-	waitForActor(kLizActor, pose);
+void Scene404::lookInside(NextBigThingEngine &vm, byte pose) {
+	vm._sceneValues[kWantedPose] = pose;
+	vm.waitForActor(kLizActor, pose);
 }
 
-void NextBigThingEngine::advanceColdRoom() {
+void Scene404::advance(NextBigThingEngine &vm) const {
 	// From what she looks at to the door, and to the other things.
 	static const byte turns[][5] = {{10, 0, 7, 8, 9}, {14, 11, 0, 12, 13}, {18, 15, 16, 0, 17}, {22, 19, 20, 21, 0}};
-	Actor &liz = _actors[kLizActor];
+	Actor &liz = vm._actors[kLizActor];
 	const byte state = liz.state();
-	int &wanted = _sceneValues[kWantedPose], &time = _sceneValues[kPoseTime];
-	if (isLookingInside()) {
+	int &wanted = vm._sceneValues[kWantedPose], &time = vm._sceneValues[kPoseTime];
+	if (isLookingInside(vm)) {
 		// With nothing to do she looks at something else after six seconds, or some more.
-		if (!_busy && ++time >= 75) {
-			wanted = kLooksAtFloor + _random.getRandomNumber(3);
+		if (!vm._busy && ++time >= 75) {
+			wanted = kLooksAtFloor + vm._random.getRandomNumber(3);
 			time -= 12;
 		}
 		if (wanted != state) {
@@ -123,146 +144,146 @@ void NextBigThingEngine::advanceColdRoom() {
 	}
 	switch (liz.frame()) {
 	case 12:
-		playEffect(50, 0.3f);
+		vm.playEffect(50, 0.3f);
 		break;
 	case 19:
-		playEffect(51, 0.3f);
+		vm.playEffect(51, 0.3f);
 		break;
 	case 137:
-		playStep(0.29f, 0);
+		vm.playStep(0.29f, 0);
 		break;
 	case 145:
-		playStep(0.23f, 0);
+		vm.playStep(0.23f, 0);
 		break;
 	case 154:
-		playStep(0.2f, 0);
+		vm.playStep(0.2f, 0);
 		break;
 	case 156:
-		playEffect(49, 0.3f);
+		vm.playEffect(49, 0.3f);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::coldRoomAction(byte spot, Verb verb, byte item) {
+void Scene404::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
 	switch (spot) {
 	case kExitSpot:
-		if (!_atOnce) {
-			_sceneValues[kWantedPose] = kLizLeaves;
-			waitForActor(kLizActor, kLizIsAway);
+		if (!vm._atOnce) {
+			vm._sceneValues[kWantedPose] = kLizLeaves;
+			vm.waitForActor(kLizActor, kLizIsAway);
 		}
-		enter(kLounge, 1, _atOnce);
+		vm.enter(kLounge, 1, vm._atOnce);
 		break;
 	case kSkierSpot:
-		skierAction(verb, item);
+		skierAction(vm, verb, item);
 		break;
 	case kFoodSpot:
-		lookInside(kLooksAtRefrigerator);
-		say(40, 0);
-		lookInside(kLooksAtFloor);
-		say(40, 1);
-		lookInside(kLooksAtCrabs);
-		say(40, 2);
-		lookInside(kLooksAtFloor);
-		say(40, 3);
-		_state.flags[kSeenShelves404] = 1;
-		updateColdRoom();
+		lookInside(vm, kLooksAtRefrigerator);
+		vm.say(40, 0);
+		lookInside(vm, kLooksAtFloor);
+		vm.say(40, 1);
+		lookInside(vm, kLooksAtCrabs);
+		vm.say(40, 2);
+		lookInside(vm, kLooksAtFloor);
+		vm.say(40, 3);
+		vm._state.flags[kSeenShelves404] = 1;
+		updateRoom(vm);
 		break;
 	default:
-		foodAction(spot, verb, item);
+		foodAction(vm, spot, verb, item);
 		break;
 	}
 }
 
-void NextBigThingEngine::skierAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
-	lookInside(kLooksAtSkier);
+void Scene404::skierAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
+	lookInside(vm, kLooksAtSkier);
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
 			byte &seen = flags[kSeenSkier404];
-			say(2, seen);
+			vm.say(2, seen);
 			seen = (seen + 1) % 4;
 			// The last line is about the name that he has only now and then.
-			if (seen == 3 && _random.getRandomBit())
+			if (seen == 3 && vm._random.getRandomBit())
 				seen = 0;
-			nameSkier();
-		} else if (!hasItem(kSkiPole)) {
-			say(3, 0);
+			nameSkier(vm);
+		} else if (!vm.hasItem(kSkiPole)) {
+			vm.say(3, 0);
 		} else if (flags[kUsedSkier404] < 2) {
-			say(3, ++flags[kUsedSkier404]);
+			vm.say(3, ++flags[kUsedSkier404]);
 		} else {
-			say(3, _random.getRandomNumber(99) < 25 ? 1 : 2);
+			vm.say(3, vm._random.getRandomNumber(99) < 25 ? 1 : 2);
 		}
 		break;
 	case kGlove:
-		say(4, 0);
+		vm.say(4, 0);
 		break;
 	case kParachute:
-		say(6, 0);
+		vm.say(6, 0);
 		break;
 	case kSkiPole:
-		say(7, 0);
+		vm.say(7, 0);
 		break;
 	default:
-		say(3, 1);
+		vm.say(3, 1);
 		break;
 	}
 }
 
-void NextBigThingEngine::foodAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
-	lookInside(spot == kSurimiSpot ? kLooksAtFloor : spot == kCubanCrabsSpot ? kLooksAtCrabs : kLooksAtRefrigerator);
+void Scene404::foodAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
+	lookInside(vm, spot == kSurimiSpot ? kLooksAtFloor : spot == kCubanCrabsSpot ? kLooksAtCrabs : kLooksAtRefrigerator);
 	if (item) {
-		if (!flags[kUsedSkiPoleWithFood404] || _random.getRandomNumber(99) < 25) {
+		if (!flags[kUsedSkiPoleWithFood404] || vm._random.getRandomNumber(99) < 25) {
 			flags[kUsedSkiPoleWithFood404] = 1;
-			say(19, 19);
+			vm.say(19, 19);
 		} else {
-			say(16, _random.getRandomNumber(2));
+			vm.say(16, vm._random.getRandomNumber(2));
 		}
 		return;
 	}
 	if (verb == kUse) {
 		if (spot == kSeaWaterSpot)
-			say(17, 0);
+			vm.say(17, 0);
 		else if (spot == kBlueBagSpot)
-			say(18, 0);
+			vm.say(18, 0);
 		else
-			say(16, nextLine(kUsedFood404, 8));
+			vm.say(16, vm.nextLine(kUsedFood404, 8));
 		return;
 	}
 	switch (spot) {
 	case kLobsterSpot: {
 		byte &seen = flags[kSeenLobster404];
-		say(8, !seen ? 0 : seen < 3 ? 1 + seen : 2 + _random.getRandomBit());
+		vm.say(8, !seen ? 0 : seen < 3 ? 1 + seen : 2 + vm._random.getRandomBit());
 		seen = MIN(seen + 1, 3);
-		updateColdRoom();
+		updateRoom(vm);
 		break;
 	}
 	case kKingCrabSpot:
-		say(9, nextLine(kSeenKingCrab404, 2));
+		vm.say(9, vm.nextLine(kSeenKingCrab404, 2));
 		break;
 	case kCaviarSpot:
-		say(10, nextLine(kSeenCaviar404, 2));
+		vm.say(10, vm.nextLine(kSeenCaviar404, 2));
 		break;
 	case kBlueBagSpot:
 		// Each time she says something else about its color, and it has another name.
-		say(11, flags[kSeenBlueBag404]);
+		vm.say(11, flags[kSeenBlueBag404]);
 		flags[kSeenBlueBag404] = (flags[kSeenBlueBag404] + 1) % 10;
-		updateColdRoom();
+		updateRoom(vm);
 		break;
 	case kCrabetchupSpot:
-		say(12, nextLine(kSeenCrabetchup404, 2));
+		vm.say(12, vm.nextLine(kSeenCrabetchup404, 2));
 		break;
 	case kSeaWaterSpot:
-		say(13, nextLine(kSeenSeaWater404, 2));
+		vm.say(13, vm.nextLine(kSeenSeaWater404, 2));
 		break;
 	case kCubanCrabsSpot:
-		say(14, nextLine(kSeenCubanCrabs404, 2));
+		vm.say(14, vm.nextLine(kSeenCubanCrabs404, 2));
 		break;
 	case kSurimiSpot:
-		say(15, nextLine(kSeenSurimi404, 3));
+		vm.say(15, vm.nextLine(kSeenSurimi404, 3));
 		break;
 	default:
 		break;

@@ -38,249 +38,276 @@ enum { kBoxFrame };
 enum { kOnFloorFrame = 45, kWithoutStrapFrame };
 enum { kParakeet };
 
-void NextBigThingEngine::enterTrophyRoom() {
+class Scene405 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &vm, Common::Point, byte zone) const override { return isBehindBox(vm, zone); }
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static bool isBehindBox(const NextBigThingEngine &vm, byte zone);
+	static void pistolsAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void targetAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void hangingBoxAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void lookAtHangingBox(NextBigThingEngine &vm);
+	static void shootParakeet(NextBigThingEngine &vm);
+	static void lookAtPulley(NextBigThingEngine &vm);
+	static void lowerBox(NextBigThingEngine &vm);
+	static void loweredBoxAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void bearAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void lookAtFishHead(NextBigThingEngine &vm);
+};
+
+static const Scene405 kTrophyRoomScene;
+
+const Room kScene405 = {kTrophyRoom, kTrophyRoomScene};
+
+void Scene405::init(NextBigThingEngine &vm) const {
 	// The parakeet is quiet, or shakes its box a little or a lot.
 	static const AnimationState parakeetStates[] = {{0, 0, 0}, {5, 13, 0}, {20, 34, 0}};
-	_actors[kParakeet].setStates(parakeetStates);
-	_state.flags[kVisitedRoom405] = 1;
-	_map.change(RoomMap::kZone, 1, 0);
-	if (_state.flags[kSeenPhotograph406])
-		_room.hotspots[kExitSpot].nameVariant = 1;
-	_room.hotspots[kLoweredBoxSpot].name = kHangingBoxSpot;
-	_room.hotspots[kLoweredBoxSpot].nameVariant = 1;
-	updateTrophyRoom();
+	vm._actors[kParakeet].setStates(parakeetStates);
+	vm._state.flags[kVisitedRoom405] = 1;
+	vm._map.change(RoomMap::kZone, 1, 0);
+	if (vm._state.flags[kSeenPhotograph406])
+		vm._room.hotspots[kExitSpot].nameVariant = 1;
+	vm._room.hotspots[kLoweredBoxSpot].name = kHangingBoxSpot;
+	vm._room.hotspots[kLoweredBoxSpot].nameVariant = 1;
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateTrophyRoom() {
-	const byte *flags = _state.flags;
+void Scene405::updateRoom(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
 	const bool lowered = flags[kUsedPulley405];
-	_sceneValues[kBoxFrame] = flags[kTookStrap405] ? kWithoutStrapFrame : lowered ? kOnFloorFrame : 0;
-	_map.change(RoomMap::kHotspot, kHangingBoxSpot, lowered ? 0 : kHangingBoxSpot);
-	_map.change(RoomMap::kHotspot, kPulleySpot, flags[kSeenBox405] && !lowered ? kPulleySpot : 0);
-	_map.change(RoomMap::kHotspot, kLoweredBoxSpot, lowered ? kLoweredBoxSpot : 0);
-	_room.hotspots[kHangingBoxSpot].nameVariant = flags[kSeenBox405] > 0;
-	_room.hotspots[kTargetSpot].nameVariant = flags[kSeenTarget405] > 0;
-	_room.hotspots[kTargetSpot].arrow = flags[kTookDarts405] > 0;
-	_room.hotspots[kFishHeadSpot].nameVariant = flags[kSeenFishHead405] > 0;
-	_room.hotspots[kDragonHeadSpot].nameVariant = flags[kSeenDragonHead405] > 0;
+	vm._sceneValues[kBoxFrame] = flags[kTookStrap405] ? kWithoutStrapFrame : lowered ? kOnFloorFrame : 0;
+	vm._map.change(RoomMap::kHotspot, kHangingBoxSpot, lowered ? 0 : kHangingBoxSpot);
+	vm._map.change(RoomMap::kHotspot, kPulleySpot, flags[kSeenBox405] && !lowered ? kPulleySpot : 0);
+	vm._map.change(RoomMap::kHotspot, kLoweredBoxSpot, lowered ? kLoweredBoxSpot : 0);
+	vm._room.hotspots[kHangingBoxSpot].nameVariant = flags[kSeenBox405] > 0;
+	vm._room.hotspots[kTargetSpot].nameVariant = flags[kSeenTarget405] > 0;
+	vm._room.hotspots[kTargetSpot].arrow = flags[kTookDarts405] > 0;
+	vm._room.hotspots[kFishHeadSpot].nameVariant = flags[kSeenFishHead405] > 0;
+	vm._room.hotspots[kDragonHeadSpot].nameVariant = flags[kSeenDragonHead405] > 0;
 }
 
-void NextBigThingEngine::drawTrophyRoom() {
-	const byte *flags = _state.flags;
+void Scene405::draw(NextBigThingEngine &vm) const {
+	const byte *flags = vm._state.flags;
 	if (flags[kTookDarts405])
-		drawAnimation(kNoDartsChunk, 0);
+		vm.drawAnimation(kNoDartsChunk, 0);
 	// Through the door one sees where the knife was, in the lounge.
 	if (flags[kTookPenKnife406])
-		drawAnimation(kNoPenKnifeChunk, 0);
+		vm.drawAnimation(kNoPenKnifeChunk, 0);
 	if (flags[kTookSkiPole405])
-		drawAnimation(kNoSkiPoleChunk, 0);
+		vm.drawAnimation(kNoSkiPoleChunk, 0);
 	if (flags[kTookPistol405])
-		drawAnimation(kNoPistolChunk, 0);
-	drawActor(true);
-	drawAnimation(kCrankChunk, _animation == kTurnCrankChunk ? _frame : 0);
-	if (_sceneValues[kBoxFrame])
-		drawAnimation(kLoweredBoxChunk, _sceneValues[kBoxFrame]);
+		vm.drawAnimation(kNoPistolChunk, 0);
+	vm.drawActor(true);
+	vm.drawAnimation(kCrankChunk, vm._animation == kTurnCrankChunk ? vm._frame : 0);
+	if (vm._sceneValues[kBoxFrame])
+		vm.drawAnimation(kLoweredBoxChunk, vm._sceneValues[kBoxFrame]);
 	else
-		drawAnimation(kHangingBoxChunk, _actors[kParakeet].frame());
-	drawActor(false);
+		vm.drawAnimation(kHangingBoxChunk, vm._actors[kParakeet].frame());
+	vm.drawActor(false);
 }
 
-bool NextBigThingEngine::isBehindBox(byte zone) const {
+bool Scene405::isBehindBox(const NextBigThingEngine &vm, byte zone) {
 	// To take the strap she puts her hands on the box.
-	return zone == 4 && _animation != kTakeStrapChunk;
+	return zone == 4 && vm._animation != kTakeStrapChunk;
 }
 
-void NextBigThingEngine::advanceTrophyRoom() {
-	Actor &parakeet = _actors[kParakeet];
-	const uint roll = _random.getRandomNumber(39);
-	if (!parakeet.state() && roll < 2 && !_state.flags[kUsedPistolWithBox405])
+void Scene405::advance(NextBigThingEngine &vm) const {
+	Actor &parakeet = vm._actors[kParakeet];
+	const uint roll = vm._random.getRandomNumber(39);
+	if (!parakeet.state() && roll < 2 && !vm._state.flags[kUsedPistolWithBox405])
 		parakeet.set(1 + roll);
 	else
 		parakeet.advance();
 }
 
-void NextBigThingEngine::trophyRoomAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene405::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
 	switch (spot) {
 	case kPistolsSpot:
-		pistolsAction(verb, item);
+		pistolsAction(vm, verb, item);
 		break;
 	case kRiflesSpot:
 		if (item)
-			say(4, 0);
+			vm.say(4, 0);
 		else if (verb == kLook)
-			say(5, nextLine(kSeenRifles405, 2));
+			vm.say(5, vm.nextLine(kSeenRifles405, 2));
 		else
-			say(6, nextLine(kUsedRifles405, 2));
+			vm.say(6, vm.nextLine(kUsedRifles405, 2));
 		break;
 	case kTargetSpot:
-		targetAction(verb, item);
+		targetAction(vm, verb, item);
 		break;
 	case kHangingBoxSpot:
-		hangingBoxAction(verb, item);
+		hangingBoxAction(vm, verb, item);
 		break;
 	case kPulleySpot:
 		if (verb == kLook)
-			lookAtPulley();
+			lookAtPulley(vm);
 		else if (flags[kUsedPistolWithBox405])
-			lowerBox();
+			lowerBox(vm);
 		else
-			say(19, 0);
+			vm.say(19, 0);
 		break;
 	case kLoweredBoxSpot:
-		loweredBoxAction(verb, item);
+		loweredBoxAction(vm, verb, item);
 		break;
 	case kShelfSpot: {
 		byte &taken = flags[kTookSkiPole405];
 		if (verb == kLook) {
-			say(23, nextLine(kSeenShelf405, 2));
+			vm.say(23, vm.nextLine(kSeenShelf405, 2));
 		} else if (!taken) {
-			walkToSpot(kShelfSpot);
-			animate(kTakeSkiPoleChunk, 1, 7);
+			vm.walkToSpot(kShelfSpot);
+			vm.animate(kTakeSkiPoleChunk, 1, 7);
 			taken = 1;
-			take(kSkiPole, 24, 0);
+			vm.take(kSkiPole, 24, 0);
 		} else if (taken < 4) {
-			say(24, taken++);
+			vm.say(24, taken++);
 		} else {
-			const uint roll = _random.getRandomNumber(99);
-			say(24, roll < 20 ? 1 : roll < 50 ? 2 : 3);
+			const uint roll = vm._random.getRandomNumber(99);
+			vm.say(24, roll < 20 ? 1 : roll < 50 ? 2 : 3);
 		}
 		break;
 	}
 	case kBearSpot:
-		bearAction(verb, item);
+		bearAction(vm, verb, item);
 		break;
 	case kFishHeadSpot:
 	case kDragonHeadSpot:
 		if (verb == kUse) {
-			say(31, 0);
+			vm.say(31, 0);
 			break;
 		}
 		if (spot == kFishHeadSpot)
-			lookAtFishHead();
+			lookAtFishHead(vm);
 		else
-			say(32, nextLine(kSeenDragonHead405, 3));
+			vm.say(32, vm.nextLine(kSeenDragonHead405, 3));
 		// From now on each head has its name.
-		updateTrophyRoom();
+		updateRoom(vm);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::pistolsAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene405::pistolsAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	if (item) {
-		say(4, 0);
+		vm.say(4, 0);
 	} else if (verb == kUse) {
 		if (!flags[kTookPistol405]) {
-			walkToSpot(kPistolsSpot);
-			animate(kTakePistolChunk, 1, 5);
-			playStep(0.27f);
-			animate(kTakePistolChunk, 6, 7);
+			vm.walkToSpot(kPistolsSpot);
+			vm.animate(kTakePistolChunk, 1, 5);
+			vm.playStep(0.27f);
+			vm.animate(kTakePistolChunk, 6, 7);
 			flags[kTookPistol405] = 1;
-			take(kPistol, 3, 0);
+			vm.take(kPistol, 3, 0);
 		} else {
-			say(3, 1 + nextLine(kUsedPistols405, 2));
+			vm.say(3, 1 + vm.nextLine(kUsedPistols405, 2));
 		}
 	} else if (!flags[kTookPistol405]) {
-		say(2, 0);
+		vm.say(2, 0);
 	} else {
 		byte &seen = flags[kSeenPistols405];
-		const uint line = seen < 3 ? seen++ : _random.getRandomNumber(99) < 20 ? 1 : _random.getRandomBit() * 2;
+		const uint line = seen < 3 ? seen++ : vm._random.getRandomNumber(99) < 20 ? 1 : vm._random.getRandomBit() * 2;
 		if (line == 1) {
 			// Liz interviews herself.
-			leanPlayer(true);
-			say(2, 2);
-			leanPlayer(false);
-			say(2, 3);
-			leanPlayer(true);
-			say(2, 4);
-			restPlayer();
-			say(2, 5);
+			vm.leanPlayer(true);
+			vm.say(2, 2);
+			vm.leanPlayer(false);
+			vm.say(2, 3);
+			vm.leanPlayer(true);
+			vm.say(2, 4);
+			vm.restPlayer();
+			vm.say(2, 5);
 		} else {
-			say(2, line ? 6 : 1);
+			vm.say(2, line ? 6 : 1);
 		}
 	}
 }
 
-void NextBigThingEngine::targetAction(Verb verb, byte item) {
-	byte &taken = _state.flags[kTookDarts405];
+void Scene405::targetAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte &taken = vm._state.flags[kTookDarts405];
 	if (item && item != kDarts) {
-		say(11, 0);
+		vm.say(11, 0);
 	} else if (!item && verb == kLook) {
-		say(8, nextLine(kSeenTarget405, 3));
-		updateTrophyRoom();
+		vm.say(8, vm.nextLine(kSeenTarget405, 3));
+		updateRoom(vm);
 	} else if (taken) {
-		say(9, taken < 3 ? ++taken : 2 + _random.getRandomBit());
+		vm.say(9, taken < 3 ? ++taken : 2 + vm._random.getRandomBit());
 	} else {
-		walkToSpot(kTargetSpot);
-		say(9, 0);
-		animate(kTakeDartsChunk, 1, 5);
-		playStep(0.56f, 6);
-		animate(kTakeDartsChunk, 6, 7);
+		vm.walkToSpot(kTargetSpot);
+		vm.say(9, 0);
+		vm.animate(kTakeDartsChunk, 1, 5);
+		vm.playStep(0.56f, 6);
+		vm.animate(kTakeDartsChunk, 6, 7);
 		taken = 1;
-		addItem(kDarts);
-		showItem(kDarts, 9, 1, -1, -1, _room.id);
-		updateTrophyRoom();
+		vm.addItem(kDarts);
+		vm.showItem(kDarts, 9, 1, -1, -1, vm._room.id);
+		updateRoom(vm);
 	}
 }
 
-void NextBigThingEngine::hangingBoxAction(Verb verb, byte item) {
-	const byte *flags = _state.flags;
+void Scene405::hangingBoxAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	const byte *flags = vm._state.flags;
 	const bool seen = flags[kSeenBox405], asleep = flags[kUsedPistolWithBox405];
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook || !seen)
-			lookAtHangingBox();
+			lookAtHangingBox(vm);
 		if (verb == kUse)
-			say(13, !seen ? 0 : asleep ? 2 : 1);
+			vm.say(13, !seen ? 0 : asleep ? 2 : 1);
 		break;
 	case kPistol:
 		if (asleep) {
-			say(14, 11);
+			vm.say(14, 11);
 			break;
 		}
 		if (!seen)
-			lookAtHangingBox();
+			lookAtHangingBox(vm);
 		if (!flags[kLoadedPistol400]) {
-			say(14, 1);
-			wait(160);
-			say(14, 0);
+			vm.say(14, 1);
+			vm.wait(160);
+			vm.say(14, 0);
 			break;
 		}
 		if (!seen) {
-			say(14, 2);
-			wait(160);
+			vm.say(14, 2);
+			vm.wait(160);
 		}
-		shootParakeet();
+		shootParakeet(vm);
 		break;
 	case kDarts:
 		if (!seen) {
-			refuse();
+			vm.refuse();
 		} else if (asleep) {
-			say(14, 11);
+			vm.say(14, 11);
 		} else {
-			say(15, 0);
-			wait(160);
-			say(15, 1);
+			vm.say(15, 0);
+			vm.wait(160);
+			vm.say(15, 1);
 		}
 		break;
 	case kSyringe:
 		if (!seen)
-			refuse();
+			vm.refuse();
 		else if (flags[kFilledSyringe400] != 1)
-			say(16, 0);
+			vm.say(16, 0);
 		else if (asleep)
-			say(14, 11);
+			vm.say(14, 11);
 		else
-			say(16, 1);
+			vm.say(16, 1);
 		break;
 	case kPenKnife:
-		say(17, 0);
+		vm.say(17, 0);
 		if (!asleep) {
-			wait(160);
-			say(17, 2);
+			vm.wait(160);
+			vm.say(17, 2);
 		}
 		break;
 	default:
@@ -288,141 +315,141 @@ void NextBigThingEngine::hangingBoxAction(Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::lookAtHangingBox() {
-	byte &seen = _state.flags[kSeenBox405];
+void Scene405::lookAtHangingBox(NextBigThingEngine &vm) {
+	byte &seen = vm._state.flags[kSeenBox405];
 	if (!seen) {
-		say(12, 0);
+		vm.say(12, 0);
 		seen = 1;
-		updateTrophyRoom();
-		showGoal(17, TextStore::textId(_room.id, 12, 2));
-	} else if (_state.flags[kUsedPistolWithBox405]) {
-		say(12, 5);
+		updateRoom(vm);
+		vm.showGoal(17, TextStore::textId(vm._room.id, 12, 2));
+	} else if (vm._state.flags[kUsedPistolWithBox405]) {
+		vm.say(12, 5);
 	} else {
-		say(12, seen < 3 ? 2 + seen++ : 3 + _random.getRandomBit());
+		vm.say(12, seen < 3 ? 2 + seen++ : 3 + vm._random.getRandomBit());
 	}
 }
 
-void NextBigThingEngine::shootParakeet() {
-	say(14, 3);
-	walkToSpot(kHangingBoxSpot);
-	_held = 0;
-	_musics[kTrophyRoomMusic].fadeTo(0, 2000);
-	playMusic(kBoxMusic, 17, 0.7f);
-	animate(kShootChunk, 1, 25);
-	playStep(0.3f);
-	animate(kShootChunk, 26, 32);
-	playStep(0.33f);
-	animate(kShootChunk, 33, 39);
-	playStep(0.41f);
-	animate(kShootChunk, 40, 41);
-	_noises[0].fadeOut(1000);
-	playMovie("VD05");
-	_musics[kTrophyRoomMusic].fadeTo(kMusicVolume, 4000);
-	_state.flags[kUsedPistolWithBox405] = 1;
-	_state.flags[kLoadedPistol400] = 0;
-	_actors[kParakeet].set(0);
-	showGoal(17, TextStore::textId(_room.id, 14, 10));
+void Scene405::shootParakeet(NextBigThingEngine &vm) {
+	vm.say(14, 3);
+	vm.walkToSpot(kHangingBoxSpot);
+	vm._held = 0;
+	vm._musics[kTrophyRoomMusic].fadeTo(0, 2000);
+	vm.playMusic(kBoxMusic, 17, 0.7f);
+	vm.animate(kShootChunk, 1, 25);
+	vm.playStep(0.3f);
+	vm.animate(kShootChunk, 26, 32);
+	vm.playStep(0.33f);
+	vm.animate(kShootChunk, 33, 39);
+	vm.playStep(0.41f);
+	vm.animate(kShootChunk, 40, 41);
+	vm._noises[0].fadeOut(1000);
+	vm.playMovie("VD05");
+	vm._musics[kTrophyRoomMusic].fadeTo(kMusicVolume, 4000);
+	vm._state.flags[kUsedPistolWithBox405] = 1;
+	vm._state.flags[kLoadedPistol400] = 0;
+	vm._actors[kParakeet].set(0);
+	vm.showGoal(17, TextStore::textId(vm._room.id, 14, 10));
 }
 
-void NextBigThingEngine::lookAtPulley() {
-	byte &seen = _state.flags[kSeenPulley405];
+void Scene405::lookAtPulley(NextBigThingEngine &vm) {
+	byte &seen = vm._state.flags[kSeenPulley405];
 	if (!seen) {
-		say(18, 0);
-		wait(160);
-		say(18, 1);
+		vm.say(18, 0);
+		vm.wait(160);
+		vm.say(18, 1);
 		seen = 1;
-	} else if (seen == 1 || _random.getRandomNumber(99) < 25) {
-		say(18, 2);
+	} else if (seen == 1 || vm._random.getRandomNumber(99) < 25) {
+		vm.say(18, 2);
 		seen = 2;
 	} else {
-		say(18, 0);
+		vm.say(18, 0);
 	}
 }
 
-void NextBigThingEngine::lowerBox() {
-	walkToSpot(kPulleySpot);
-	animate(kTurnCrankChunk, 1, 5);
-	playStep(0.29f);
-	animate(kTurnCrankChunk, 6, 8);
-	playEffect(_ownEffects[9], 38, 0.3f, 1, GameAudio::kLoop);
+void Scene405::lowerBox(NextBigThingEngine &vm) {
+	vm.walkToSpot(kPulleySpot);
+	vm.animate(kTurnCrankChunk, 1, 5);
+	vm.playStep(0.29f);
+	vm.animate(kTurnCrankChunk, 6, 8);
+	vm.playEffect(vm._ownEffects[9], 38, 0.3f, 1, GameAudio::kLoop);
 	// The box gets to the floor after five turns of the crank.
-	for (uint frame = 1; running() && frame <= kOnFloorFrame; ++frame) {
-		_sceneValues[kBoxFrame] = frame;
-		hold(kTurnCrankChunk, 9 + (frame - 1) % 9);
+	for (uint frame = 1; vm.running() && frame <= kOnFloorFrame; ++frame) {
+		vm._sceneValues[kBoxFrame] = frame;
+		vm.hold(kTurnCrankChunk, 9 + (frame - 1) % 9);
 		if (frame == 41)
-			playEffect(39, 0.22f);
+			vm.playEffect(39, 0.22f);
 		else if (frame == kOnFloorFrame)
-			playEffect(40, 0.22f);
-		wait(kFrameTime);
+			vm.playEffect(40, 0.22f);
+		vm.wait(NextBigThingEngine::kFrameTime);
 	}
-	_ownEffects[9].fadeOut(200);
-	animate(kTurnCrankChunk, 7, 0);
-	_state.flags[kUsedPulley405] = 1;
-	updateTrophyRoom();
+	vm._ownEffects[9].fadeOut(200);
+	vm.animate(kTurnCrankChunk, 7, 0);
+	vm._state.flags[kUsedPulley405] = 1;
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::loweredBoxAction(Verb verb, byte item) {
-	byte &taken = _state.flags[kTookStrap405];
+void Scene405::loweredBoxAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte &taken = vm._state.flags[kTookStrap405];
 	if (item) {
-		say(22, _random.getRandomBit());
+		vm.say(22, vm._random.getRandomBit());
 	} else if (verb == kLook) {
-		byte &seen = _state.flags[kSeenLoweredBox405];
-		startGesture(kLookAtBoxChunk, 8);
-		say(20, seen < 3 ? seen++ : _random.getRandomNumber(99) < 20 ? 2 : _random.getRandomBit());
-		endGesture();
+		byte &seen = vm._state.flags[kSeenLoweredBox405];
+		vm.startGesture(kLookAtBoxChunk, 8);
+		vm.say(20, seen < 3 ? seen++ : vm._random.getRandomNumber(99) < 20 ? 2 : vm._random.getRandomBit());
+		vm.endGesture();
 	} else if (taken) {
-		say(21, taken == 1 || _random.getRandomBit() ? 3 : 0);
+		vm.say(21, taken == 1 || vm._random.getRandomBit() ? 3 : 0);
 		taken = 2;
 	} else {
-		say(21, 0);
-		wait(160);
-		say(21, 1);
-		walkToSpot(kLoweredBoxSpot);
-		animate(kTakeStrapChunk, 1, 3);
-		playStep(0.23f, 6);
-		animate(kTakeStrapChunk, 4, 8);
-		playStep(0.23f, 6);
-		animate(kTakeStrapChunk, 9, 9);
-		playEffect(41, 0.23f);
-		animate(kTakeStrapChunk, 10, 16);
+		vm.say(21, 0);
+		vm.wait(160);
+		vm.say(21, 1);
+		vm.walkToSpot(kLoweredBoxSpot);
+		vm.animate(kTakeStrapChunk, 1, 3);
+		vm.playStep(0.23f, 6);
+		vm.animate(kTakeStrapChunk, 4, 8);
+		vm.playStep(0.23f, 6);
+		vm.animate(kTakeStrapChunk, 9, 9);
+		vm.playEffect(41, 0.23f);
+		vm.animate(kTakeStrapChunk, 10, 16);
 		taken = 1;
-		updateTrophyRoom();
-		take(kStrap, 21, 2);
+		updateRoom(vm);
+		vm.take(kStrap, 21, 2);
 	}
 }
 
-void NextBigThingEngine::bearAction(Verb verb, byte item) {
+void Scene405::bearAction(NextBigThingEngine &vm, Verb verb, byte item) {
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
-			say(25, nextLine(kSeenBear405, 3));
+			vm.say(25, vm.nextLine(kSeenBear405, 3));
 		} else {
-			animate(kGrowlChunk, 1, 8);
-			playMovie("VD09");
-			animate(kGrowlChunk, 34, 35);
-			say(26, nextLine(kUsedBear405, 4));
+			vm.animate(kGrowlChunk, 1, 8);
+			vm.playMovie("VD09");
+			vm.animate(kGrowlChunk, 34, 35);
+			vm.say(26, vm.nextLine(kUsedBear405, 4));
 		}
 		break;
 	case kSkiPole:
-		say(28, 0);
+		vm.say(28, 0);
 		break;
 	case kGlove:
-		say(29, 0);
+		vm.say(29, 0);
 		break;
 	default:
-		say(27, 0);
+		vm.say(27, 0);
 		break;
 	}
 }
 
-void NextBigThingEngine::lookAtFishHead() {
-	byte &seen = _state.flags[kSeenFishHead405];
-	const uint line = seen < 3 ? seen++ : 1 + _random.getRandomBit();
-	say(30, line == 2 ? 3 : line);
+void Scene405::lookAtFishHead(NextBigThingEngine &vm) {
+	byte &seen = vm._state.flags[kSeenFishHead405];
+	const uint line = seen < 3 ? seen++ : 1 + vm._random.getRandomBit();
+	vm.say(30, line == 2 ? 3 : line);
 	// The second time Liz adds something, and later only now and then.
-	if (line == 1 && (seen == 2 || _random.getRandomNumber(99) < 15)) {
-		wait(160);
-		say(30, 2);
+	if (line == 1 && (seen == 2 || vm._random.getRandomNumber(99) < 15)) {
+		vm.wait(160);
+		vm.say(30, 2);
 	}
 }
 

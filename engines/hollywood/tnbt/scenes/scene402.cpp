@@ -34,52 +34,70 @@ enum { kDomeFrame };
 enum { kOpenFrame = 70 };
 static const uint kPanTime = 800;
 
-void NextBigThingEngine::enterBalcony() {
-	_map.change(RoomMap::kZone, 2, 0);
+class Scene402 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void curtainRingAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void useSkiPoleWithCurtainRing(NextBigThingEngine &vm);
+	static void openDome(NextBigThingEngine &vm);
+	static void turnCurtainRing(NextBigThingEngine &vm);
+	static void lookAtFootbridge(NextBigThingEngine &vm);
+};
+
+static const Scene402 kBalconyScene;
+
+const Room kScene402 = {kBalcony, kBalconyScene};
+
+void Scene402::init(NextBigThingEngine &vm) const {
+	vm._map.change(RoomMap::kZone, 2, 0);
 	// Through the glass Liz does not look so far.
-	if (!_state.flags[kUsedSkiPoleWithCurtainRing402])
-		_map.change(RoomMap::kHotspot, kGroundSpot, 0);
+	if (!vm._state.flags[kUsedSkiPoleWithCurtainRing402])
+		vm._map.change(RoomMap::kHotspot, kGroundSpot, 0);
 }
 
-void NextBigThingEngine::drawBalcony() {
-	drawActor(false);
-	drawAnimation(kRailingChunk, 0);
+void Scene402::draw(NextBigThingEngine &vm) const {
+	vm.drawActor(false);
+	vm.drawAnimation(kRailingChunk, 0);
 	// The ring turns with the pole.
-	drawAnimation(kRingChunk, _animation == kTurnRingChunk && _frame > 18 ? _frame - 18 : 0);
-	if (_sceneValues[kDomeFrame])
-		drawAnimation(kOpenDomeChunk, _sceneValues[kDomeFrame]);
+	vm.drawAnimation(kRingChunk, vm._animation == kTurnRingChunk && vm._frame > 18 ? vm._frame - 18 : 0);
+	if (vm._sceneValues[kDomeFrame])
+		vm.drawAnimation(kOpenDomeChunk, vm._sceneValues[kDomeFrame]);
 	else
-		drawAnimation(kDomeChunk, _state.flags[kUsedSkiPoleWithCurtainRing402]);
+		vm.drawAnimation(kDomeChunk, vm._state.flags[kUsedSkiPoleWithCurtainRing402]);
 }
 
-void NextBigThingEngine::balconyAction(byte spot, Verb verb, byte item) {
-	const bool opened = _state.flags[kUsedSkiPoleWithCurtainRing402];
+void Scene402::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	const bool opened = vm._state.flags[kUsedSkiPoleWithCurtainRing402];
 	switch (spot) {
 	case kCurtainRingSpot:
 		if (item == kSkiPole)
-			useSkiPoleWithCurtainRing();
+			useSkiPoleWithCurtainRing(vm);
 		else
-			curtainRingAction(verb, item);
+			curtainRingAction(vm, verb, item);
 		break;
 	case kFootbridgeSpot:
 		if (item)
-			say(9, opened);
+			vm.say(9, opened);
 		else if (verb == kLook)
-			lookAtFootbridge();
+			lookAtFootbridge(vm);
 		else
-			say(8, opened);
+			vm.say(8, opened);
 		break;
 	case kGroundSpot:
 		if (item == kParachute) {
-			say(12, 1);
+			vm.say(12, 1);
 		} else if (item) {
-			say(13, _random.getRandomBit());
+			vm.say(13, vm._random.getRandomBit());
 		} else if (verb == kLook) {
-			startGesture(kLookDownChunk, 8);
-			say(10, nextLine(kSeenGround402, 2));
-			endGesture();
+			vm.startGesture(kLookDownChunk, 8);
+			vm.say(10, vm.nextLine(kSeenGround402, 2));
+			vm.endGesture();
 		} else {
-			say(11, _random.getRandomBit());
+			vm.say(11, vm._random.getRandomBit());
 		}
 		break;
 	default:
@@ -87,130 +105,130 @@ void NextBigThingEngine::balconyAction(byte spot, Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::curtainRingAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene402::curtainRingAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	const bool opened = flags[kUsedSkiPoleWithCurtainRing402];
 	if (item && opened) {
-		refuse();
+		vm.refuse();
 		return;
 	}
-	walkToSpot(kCurtainRingSpot);
-	startGesture(kLookUpChunk, 4);
+	vm.walkToSpot(kCurtainRingSpot);
+	vm.startGesture(kLookUpChunk, 4);
 	if (item) {
-		say(item == kPenKnife ? 5 : 6, 0);
+		vm.say(item == kPenKnife ? 5 : 6, 0);
 	} else if (verb == kUse) {
-		say(3, opened ? 2 : nextLine(kUsedCurtainRing402, 2));
+		vm.say(3, opened ? 2 : vm.nextLine(kUsedCurtainRing402, 2));
 	} else if (opened) {
-		say(2, 2 + nextLine(kSeenCurtainRing402, 2));
+		vm.say(2, 2 + vm.nextLine(kSeenCurtainRing402, 2));
 	} else {
-		say(2, 0);
-		wait(160);
-		say(2, 1);
+		vm.say(2, 0);
+		vm.wait(160);
+		vm.say(2, 1);
 		flags[kExplainedCurtainRing402] = 1;
 	}
-	endGesture();
+	vm.endGesture();
 }
 
-void NextBigThingEngine::useSkiPoleWithCurtainRing() {
-	byte *flags = _state.flags;
+void Scene402::useSkiPoleWithCurtainRing(NextBigThingEngine &vm) {
+	byte *flags = vm._state.flags;
 	if (flags[kUsedSkiPoleWithCurtainRing402]) {
-		say(4, 20);
+		vm.say(4, 20);
 		return;
 	}
 	// The pole needs a hook, and Liz does not leave before she has what she came for.
 	const bool hook = flags[kUsedSkiPoleWithMold400], speech = flags[kTookSpeech401], ready = hook && speech;
 	byte &explained = flags[kExplainedCurtainRing402];
 	if (!explained || !ready) {
-		walkToSpot(kCurtainRingSpot);
-		startGesture(kLookUpChunk, 4);
+		vm.walkToSpot(kCurtainRingSpot);
+		vm.startGesture(kLookUpChunk, 4);
 		if (!explained) {
 			explained = 1;
-			say(2, 0);
+			vm.say(2, 0);
 			if (!ready)
-				wait(160);
+				vm.wait(160);
 		}
 		if (!ready)
-			say(4, hook ? 2 : 0);
+			vm.say(4, hook ? 2 : 0);
 		if (!speech) {
-			wait(160);
-			say(4, 1);
+			vm.wait(160);
+			vm.say(4, 1);
 		}
-		endGesture();
+		vm.endGesture();
 	}
 	if (ready)
-		openDome();
+		openDome(vm);
 }
 
-void NextBigThingEngine::openDome() {
-	const RoomInfo::Hotspot &footbridge = _room.hotspots[kFootbridgeSpot];
-	_held = 0;
-	say(4, 2);
-	walkTo(904, 821, 7);
-	say(4, 3);
-	turnCurtainRing();
-	_state.flags[kUsedSkiPoleWithCurtainRing402] = 1;
-	_sceneValues[kDomeFrame] = 0;
-	_map.change(RoomMap::kHotspot, kGroundSpot, kGroundSpot);
-	say(4, 4);
+void Scene402::openDome(NextBigThingEngine &vm) {
+	const RoomInfo::Hotspot &footbridge = vm._room.hotspots[kFootbridgeSpot];
+	vm._held = 0;
+	vm.say(4, 2);
+	vm.walkTo(904, 821, 7);
+	vm.say(4, 3);
+	turnCurtainRing(vm);
+	vm._state.flags[kUsedSkiPoleWithCurtainRing402] = 1;
+	vm._sceneValues[kDomeFrame] = 0;
+	vm._map.change(RoomMap::kHotspot, kGroundSpot, kGroundSpot);
+	vm.say(4, 4);
 	// She looks in her bag for something that is not there.
-	toggleInventory();
-	wait(500);
-	say(4, 5);
-	wait(500);
-	toggleInventory();
-	placePlayer(footbridge.walkPoint, footbridge.facing);
-	say(4, 6);
-	startGesture(kLeanOnRailingChunk, 5);
-	panCamera(Common::Point(0, _room.scrolling.bottom), kPanTime);
-	say(4, 7);
-	showGoal(13, TextStore::textId(_room.id, 4, 10));
-	panCamera(Common::Point(), kPanTime);
-	endGesture();
-	say(4, 11);
-	wait(160);
-	say(4, 12);
-	wait(160);
-	say(4, 13);
-	startGesture(kLookDownChunk, 8);
-	say(4, 14);
-	wait(160);
-	say(4, 15);
-	endGesture();
-	say(4, 16);
+	vm.toggleInventory();
+	vm.wait(500);
+	vm.say(4, 5);
+	vm.wait(500);
+	vm.toggleInventory();
+	vm.placePlayer(footbridge.walkPoint, footbridge.facing);
+	vm.say(4, 6);
+	vm.startGesture(kLeanOnRailingChunk, 5);
+	vm.panCamera(Common::Point(0, vm._room.scrolling.bottom), kPanTime);
+	vm.say(4, 7);
+	vm.showGoal(13, TextStore::textId(vm._room.id, 4, 10));
+	vm.panCamera(Common::Point(), kPanTime);
+	vm.endGesture();
+	vm.say(4, 11);
+	vm.wait(160);
+	vm.say(4, 12);
+	vm.wait(160);
+	vm.say(4, 13);
+	vm.startGesture(kLookDownChunk, 8);
+	vm.say(4, 14);
+	vm.wait(160);
+	vm.say(4, 15);
+	vm.endGesture();
+	vm.say(4, 16);
 }
 
-void NextBigThingEngine::turnCurtainRing() {
+void Scene402::turnCurtainRing(NextBigThingEngine &vm) {
 	// The dome is a very large animation: Liz starts when it is ready.
-	loadGraphic(kOpenDomeChunk);
-	animate(kTurnRingChunk, 1, 4);
-	playStep(0.48f);
-	animate(kTurnRingChunk, 5, 18);
-	playEffect(37, 0.48f);
-	animate(kTurnRingChunk, 19, 19);
-	playEffect(_ownEffects[9], 38, 0.48f, 1, GameAudio::kLoop);
+	vm.loadGraphic(kOpenDomeChunk);
+	vm.animate(kTurnRingChunk, 1, 4);
+	vm.playStep(0.48f);
+	vm.animate(kTurnRingChunk, 5, 18);
+	vm.playEffect(37, 0.48f);
+	vm.animate(kTurnRingChunk, 19, 19);
+	vm.playEffect(vm._ownEffects[9], 38, 0.48f, 1, GameAudio::kLoop);
 	// The ring turns ten times.
-	for (uint frame = 1; running() && frame <= kOpenFrame; ++frame) {
-		_sceneValues[kDomeFrame] = frame;
-		hold(kTurnRingChunk, frame < kOpenFrame ? 20 + frame % 7 : 19);
-		wait(kFrameTime);
+	for (uint frame = 1; vm.running() && frame <= kOpenFrame; ++frame) {
+		vm._sceneValues[kDomeFrame] = frame;
+		vm.hold(kTurnRingChunk, frame < kOpenFrame ? 20 + frame % 7 : 19);
+		vm.wait(NextBigThingEngine::kFrameTime);
 	}
-	_ownEffects[9].fadeOut(200);
-	animate(kTurnRingChunk, 18, 1);
-	playStep(0.48f);
-	animate(kTurnRingChunk, 0, 0);
+	vm._ownEffects[9].fadeOut(200);
+	vm.animate(kTurnRingChunk, 18, 1);
+	vm.playStep(0.48f);
+	vm.animate(kTurnRingChunk, 0, 0);
 }
 
-void NextBigThingEngine::lookAtFootbridge() {
-	byte &seen = _state.flags[kSeenFootbridge402];
-	if (_state.flags[kUsedSkiPoleWithCurtainRing402])
-		startGesture(kLeanOnRailingChunk, 5);
+void Scene402::lookAtFootbridge(NextBigThingEngine &vm) {
+	byte &seen = vm._state.flags[kSeenFootbridge402];
+	if (vm._state.flags[kUsedSkiPoleWithCurtainRing402])
+		vm.startGesture(kLeanOnRailingChunk, 5);
 	else
-		startGesture(kLookThroughGlassChunk, 7);
-	panCamera(Common::Point(0, _room.scrolling.bottom), kPanTime);
-	say(7, seen && _random.getRandomBit());
+		vm.startGesture(kLookThroughGlassChunk, 7);
+	vm.panCamera(Common::Point(0, vm._room.scrolling.bottom), kPanTime);
+	vm.say(7, seen && vm._random.getRandomBit());
 	seen = 1;
-	panCamera(Common::Point(), kPanTime);
-	endGesture();
+	vm.panCamera(Common::Point(), kPanTime);
+	vm.endGesture();
 }
 
 } // End of namespace NextBigThing
