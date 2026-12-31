@@ -89,12 +89,9 @@ bool NextBigThingEngine::loadRoom(uint id) {
 	_graphics.clear();
 	_archive.close();
 	const Room *room = findRoom(id);
-	if (!room || !_room.load(id))
+	if (!room || !_room.load(*room))
 		return false;
-	if (id == kOffice || id == kBeverleysOffice)
-		_room.turnWall(_state.flags[kChangedRecord]);
-	if (id == kStoreroom && _state.flags[kUsedBeltWithTobby202])
-		_room.openTrapdoor(_state.flags[kAsked204_92_23]);
+	room->scene.adjustRoom(*this, _room);
 	// Room 101 is in RESOURCE.A01 and room 507 in RESOURCE.E07.
 	const Common::Path name(Common::String::format("RESOURCE.%c%02u", 'A' + id / 100 - 1, id % 100));
 	if (!openArchive(_archive, name) || !loadBackground())
@@ -152,14 +149,15 @@ void NextBigThingScene::enter(NextBigThingEngine &vm, uint way, bool atOnce) con
 }
 
 void NextBigThingEngine::comeIn(uint way, bool atOnce) {
-	RoomInfo::Entrance entrance;
-	if (!_room.findEntrance(way, entrance))
+	const Entrance *entrance = _room.findEntrance(way);
+	if (!entrance)
 		return;
+	const Common::Point place(entrance->x, entrance->y);
 	if (atOnce) {
-		placePlayer(entrance.to, entrance.facing);
+		placePlayer(place, entrance->facing);
 	} else {
-		placePlayer(entrance.from, entrance.fromFacing, entrance.frame);
-		walkInView(entrance.to, entrance.facing);
+		placePlayer(Common::Point(entrance->fromX, entrance->fromY), entrance->fromFacing, entrance->frame);
+		walkInView(place, entrance->facing);
 	}
 }
 

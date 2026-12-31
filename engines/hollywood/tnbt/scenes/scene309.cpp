@@ -38,6 +38,7 @@ public:
 	void init(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &vm, Common::Point, byte) const override { return !isOverPyramid(vm); }
+	bool isCovered(byte, Common::Point position, byte) const override { return position.y < 688; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -51,9 +52,15 @@ private:
 	static void pushPyramid(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {{1, 540, 576, 3, 3, 698, 678, 3}};
+
+static const Exit kExits[] = {{1, kCourtyard, 6}};
+
 static const Scene309 kAltarRoomScene;
 
-const Room kScene309 = {kAltarRoom, kAltarRoomScene};
+const Room kScene309 = {
+	kAltarRoom, 0, {534, 0, 1139, 0}, {4}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kAltarRoomScene
+};
 
 void Scene309::init(NextBigThingEngine &vm) const {
 	vm._state.flags[kVisitedRoom309] = 1;

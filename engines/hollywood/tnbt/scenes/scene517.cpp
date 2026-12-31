@@ -74,9 +74,13 @@ private:
 	static void sendOtherLizAway(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {{1, 1832, 777, 5, 0, 1717, 814, 5}};
+
 static const Scene517 kOtherFilmSetScene;
 
-const Room kScene517 = {kOtherFilmSet, kOtherFilmSetScene};
+const Room kScene517 = {
+	kOtherFilmSet, 2, {0, 0, 1776, 0}, {10}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kOtherFilmSetScene
+};
 
 void Scene517::init(NextBigThingEngine &vm) const {
 	static const AnimationState otherLizStates[] = {

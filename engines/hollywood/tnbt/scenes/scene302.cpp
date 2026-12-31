@@ -47,6 +47,7 @@ public:
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -71,9 +72,18 @@ private:
 	static void oracleReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 685, 503, 3, 3, 807, 649, 3}, {2, 1056, 445, 3, 3, 1201, 516, 3}
+};
+
+static const Exit kExits[] = {{kExitSpot, kCourtyard, 4}, {kOtherExitSpot, kCourtyard, 3}};
+
 static const Scene302 kOraclesRoomScene;
 
-const Room kScene302 = {kOraclesRoom, kOraclesRoomScene};
+const Room kScene302 = {
+	kOraclesRoom, 0, {756, 0, 1601, 0}, {4, 37, 38, 39}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits),
+	kOraclesRoomScene
+};
 
 void Scene302::init(NextBigThingEngine &vm) const {
 	// He leans forward to talk, and goes back.
@@ -203,6 +213,14 @@ void Scene302::draw(NextBigThingEngine &vm) const {
 		vm.drawAnimation(kTankChunk, vm._time / NextBigThingEngine::kFrameTime % 151);
 		for (uint i = 0; i < shown && hieroglyphs[i]; ++i)
 			vm.drawAnimation(kSmallHieroglyphChunk + i, hieroglyphs[i] - kFirstHieroglyph);
+	}
+}
+
+bool Scene302::isCovered(byte cover, Common::Point, byte zone) const {
+	switch (cover) {
+	case 38: return zone == 2;
+	case 39: return zone == 3;
+	default: return true;
 	}
 }
 

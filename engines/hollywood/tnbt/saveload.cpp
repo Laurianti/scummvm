@@ -99,8 +99,9 @@ bool NextBigThingEngine::readGame(Common::SeekableReadStream &stream, SavedGame 
 	// The second dream has other items than the first one.
 	static const byte lastItems[] = {0, kAlienKit, kNoPressPass, kDagger, kSpeech, kCourage, kSteamGun};
 	const uint chapter = state.room / 100;
+	const Room *descriptor = findRoom(state.room);
 	RoomInfo room;
-	if (!chapter || chapter >= ARRAYSIZE(lastItems) || !isSaveRoom(state.room) || !room.load(state.room) ||
+	if (!descriptor || !isSaveRoom(state.room) || !room.load(*descriptor) ||
 			(room.hasPlayer && !Common::Rect(room.width, room.height).contains(state.position)))
 		return false;
 	const byte lastItem = chapter == 5 && state.room >= kOtherElevatorPanel ? (byte)kDreamJacket : lastItems[chapter];

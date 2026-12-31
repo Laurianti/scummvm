@@ -54,6 +54,7 @@ public:
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 5 || position.x > 1744; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -75,9 +76,13 @@ private:
 	static void evaReply(NextBigThingEngine &vm, uint option);
 };
 
+static const Entrance kEntrances[] = {{1, 1732, 817, 5, 0, 1732, 817, 5}};
+
 static const Scene607 kStudioScene;
 
-const Room kScene607 = {kStudio, kStudioScene};
+const Room kScene607 = {
+	kStudio, 0, {0, 0, 1733, 0}, {4, 5}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kStudioScene
+};
 
 void Scene607::init(NextBigThingEngine &vm) const {
 	static const AnimationState evaStates[] = {

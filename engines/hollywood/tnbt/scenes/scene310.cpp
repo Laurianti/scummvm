@@ -29,13 +29,20 @@ enum { kSarcophagusChunk = 1, kDanChunk };
 
 class Scene310 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void draw(NextBigThingEngine &vm) const override;
 };
 
 static const Scene310 kTheaterBoothScene;
 
-const Room kScene310 = {kTheaterBooth, kTheaterBoothScene};
+const Room kScene310 = {kTheaterBooth, -1, {}, {}, nullptr, 0, nullptr, 0, kTheaterBoothScene};
+
+void Scene310::adjustRoom(const NextBigThingEngine &, RoomInfo &room) const {
+	// A close-up is a part of another room, and has its lines. This one has only a picture.
+	room.texts = kBedroom;
+	room.maps = 0;
+}
 
 void Scene310::enter(NextBigThingEngine &vm, uint, bool) const {
 	vm.playMovie("VC01");

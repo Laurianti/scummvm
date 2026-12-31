@@ -57,9 +57,17 @@ private:
 	static void backyardReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 0, 1017, 2, 2, 841, 1017, 3}, {2, 1350, 704, 4, 2, 1335, 865, 4}, {3, 1078, 920, 5, 0, 1348, 977, 3}
+};
+
+static const Exit kExits[] = {{1, kMansionByDay, 3}, {2, kStoreroom, 1}};
+
 static const Scene208 kBackyardScene;
 
-const Room kScene208 = {kBackyard, kBackyardScene};
+const Room kScene208 = {
+	kBackyard, 1, {0, 0, 1719, 0}, {4}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kBackyardScene
+};
 
 void Scene208::init(NextBigThingEngine &vm) const {
 	static const AnimationState edgarStates[] = {

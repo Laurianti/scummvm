@@ -35,6 +35,7 @@ enum { kDinnerMenu = 4 };
 
 class Scene421 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void init(NextBigThingEngine &vm) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void advance(NextBigThingEngine &vm) const override;
@@ -53,7 +54,13 @@ private:
 
 static const Scene421 kArmchairScene;
 
-const Room kScene421 = {kArmchair, kArmchairScene};
+const Room kScene421 = {kArmchair, -1, {}, {}, nullptr, 0, nullptr, 0, kArmchairScene};
+
+void Scene421::adjustRoom(const NextBigThingEngine &, RoomInfo &room) const {
+	// A close-up is a part of another room, and has its lines. This one has only a picture.
+	room.texts = kDiningRoom;
+	room.maps = 0;
+}
 
 void Scene421::init(NextBigThingEngine &vm) const {
 	// Between two faces there are the states where one becomes the other.

@@ -38,9 +38,15 @@ private:
 	static void updateRoom(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {{1, 1739, 629, 5, 3, 1500, 802, 5}};
+
+static const Exit kExits[] = {{kVestibuleSpot, kVestibule, 5}};
+
 static const Scene110 kReadingRoomScene;
 
-const Room kScene110 = {kReadingRoom, kReadingRoomScene};
+const Room kScene110 = {
+	kReadingRoom, 1, {302, 0, 1536, 0}, {4}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kReadingRoomScene
+};
 
 void Scene110::init(NextBigThingEngine &vm) const {
 	vm._map.change(RoomMap::kZone, 1, 0);

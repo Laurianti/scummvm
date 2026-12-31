@@ -33,6 +33,7 @@ enum { kFalconSpiritSpot = 2, kCorkscrewSpot, kBatSpot };
 
 class Scene201 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void init(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
@@ -46,9 +47,24 @@ private:
 	static void wreckCar(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {{1, 2019, 946, 7, 3, 1797, 926, 5}};
+
+static const Exit kExits[] = {{1, kMansionByDay, 1}};
+
 static const Scene201 kParkingLotByDayScene;
 
-const Room kScene201 = {kParkingLotByDay, kParkingLotByDayScene};
+const Room kScene201 = {
+	kParkingLotByDay, 1, {1000, 0, 2019, 0}, {}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits),
+	kParkingLotByDayScene
+};
+
+void Scene201::adjustRoom(const NextBigThingEngine &, RoomInfo &room) const {
+	static const RoomInfo::Turn turns[] = {
+		{1, 1, 3, 7}, {2, 2, 1, 5}, {1, 2, 7, 7}, {2, 1, 1, 1}
+	};
+	room.followsZones = true;
+	room.turns = Common::Array<RoomInfo::Turn>(turns, ARRAYSIZE(turns));
+}
 
 void Scene201::init(NextBigThingEngine &vm) const {
 	vm._map.change(RoomMap::kZone, 3, 0);

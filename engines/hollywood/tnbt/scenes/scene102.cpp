@@ -39,6 +39,7 @@ public:
 	bool areActorsStill(const NextBigThingEngine &vm) const override;
 	void runDialogueEvent(NextBigThingEngine &vm, byte event) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	bool isCompanionInFront() const override { return true; }
 
@@ -53,9 +54,17 @@ private:
 	static void philReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 0, 1078, 2, 3, 107, 1075, 3}, {2, 561, 923, 5, 0, 444, 956, 5}
+};
+
+static const Exit kExits[] = {{kCarSpot, kParkingLot, 1}, {kDoorSpot, kVestibule, 1}};
+
 static const Scene102 kMansionScene;
 
-const Room kScene102 = {kMansion, kMansionScene};
+const Room kScene102 = {
+	kMansion, 3, {0, 0, 2519, 0}, {4, 6, 7}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kMansionScene
+};
 
 void Scene102::init(NextBigThingEngine &vm) const {
 	static const AnimationState robotStates[] = {
@@ -79,6 +88,14 @@ void Scene102::draw(NextBigThingEngine &vm) const {
 	vm.drawAnimation(kTorchesChunk, vm._time / NextBigThingEngine::kFrameTime % 37);
 	vm.drawAnimation(kRobotChunk, vm._actors[kRobotActor].frame());
 	vm.drawActor(false);
+}
+
+bool Scene102::isCovered(byte cover, Common::Point, byte zone) const {
+	switch (cover) {
+	case 6: return zone == 1 || zone == 23;
+	case 7: return zone == 16;
+	default: return true;
+	}
 }
 
 void Scene102::advance(NextBigThingEngine &vm) const {

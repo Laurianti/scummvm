@@ -44,6 +44,7 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &vm, Common::Point, byte zone) const override { return isBehindBox(vm, zone); }
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -61,9 +62,16 @@ private:
 	static void lookAtFishHead(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {{1, 929, 783, 5, 3, 916, 785, 5}};
+
+static const Exit kExits[] = {{kExitSpot, kLounge, 3}};
+
 static const Scene405 kTrophyRoomScene;
 
-const Room kScene405 = {kTrophyRoom, kTrophyRoomScene};
+const Room kScene405 = {
+	kTrophyRoom, 1, {324, 0, 1465, 0}, {12, 11, 10}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits),
+	kTrophyRoomScene
+};
 
 void Scene405::init(NextBigThingEngine &vm) const {
 	// The parakeet is quiet, or shakes its box a little or a lot.
@@ -110,6 +118,14 @@ void Scene405::draw(NextBigThingEngine &vm) const {
 	else
 		vm.drawAnimation(kHangingBoxChunk, vm._actors[kParakeet].frame());
 	vm.drawActor(false);
+}
+
+bool Scene405::isCovered(byte cover, Common::Point, byte zone) const {
+	switch (cover) {
+	case 10: return zone == 1;
+	case 11: return zone == 4;
+	default: return true;
+	}
 }
 
 bool Scene405::isBehindBox(const NextBigThingEngine &vm, byte zone) {

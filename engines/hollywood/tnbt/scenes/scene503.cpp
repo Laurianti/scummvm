@@ -57,9 +57,11 @@ private:
 	static void parakeetsAction(NextBigThingEngine &vm, Verb verb, byte item);
 };
 
+static const Entrance kEntrances[] = {{1, 739, 885, 3, 7, 839, 985, 3}};
+
 static const Scene503 kCrocodileScene;
 
-const Room kScene503 = {kCrocodile, kCrocodileScene};
+const Room kScene503 = {kCrocodile, 3, {}, {}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kCrocodileScene};
 
 void Scene503::init(NextBigThingEngine &vm) const {
 	vm.setUpElevator();

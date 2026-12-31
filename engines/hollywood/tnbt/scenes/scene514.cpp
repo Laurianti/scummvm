@@ -57,9 +57,13 @@ private:
 	static void carAction(NextBigThingEngine &vm, Verb verb, byte item);
 };
 
+static const Entrance kEntrances[] = {{1, 44, 951, 3, 0, 203, 986, 3}};
+
 static const Scene514 kMachineHallScene;
 
-const Room kScene514 = {kMachineHall, kMachineHallScene};
+const Room kScene514 = {
+	kMachineHall, 2, {203, 0, 0, 0}, {}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kMachineHallScene
+};
 
 void Scene514::init(NextBigThingEngine &vm) const {
 	static const AnimationState drummerStates[] = {{0, 27, 0}}, turnStates[] = {{0, 47, 0}}, sparkStates[] = {{0, 23, 0}};

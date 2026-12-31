@@ -64,9 +64,15 @@ private:
 	static void spencerReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1095, 724, 5, 7, 977, 788, 5}, {2, 460, 812, 7, 0, 264, 936, 7}
+};
+
 static const Scene502 kBathroomScene;
 
-const Room kScene502 = {kBathroom, kBathroomScene};
+const Room kScene502 = {
+	kBathroom, 3, {264, 0, 1635, 0}, {4}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kBathroomScene
+};
 
 void Scene502::init(NextBigThingEngine &vm) const {
 	vm.setUpElevator();

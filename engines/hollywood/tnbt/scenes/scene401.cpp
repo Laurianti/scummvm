@@ -45,6 +45,7 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const override;
+	bool isCovered(byte cover, Common::Point, byte zone) const override { return cover != 4 || zone > 2; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -66,9 +67,18 @@ private:
 	static void tryCombinations(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1239, 651, 5, 2, 1166, 705, 5}, {2, 37, 817, 2, 2, 273, 814, 3}, {5, 692, 718, 3, 0, 692, 718, 3}
+};
+
+static const Exit kExits[] = {{1, kBalcony, 1}, {2, kLounge, 2}};
+
 static const Scene401 kDiningRoomScene;
 
-const Room kScene401 = {kDiningRoom, kDiningRoomScene};
+const Room kScene401 = {
+	kDiningRoom, 1, {170, 0, 1570, 0}, {5, 4}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits),
+	kDiningRoomScene
+};
 
 void Scene401::init(NextBigThingEngine &vm) const {
 	// FitzRandolph rests, smokes his pipe (1, 3, 4) or reads the speech (2, 5, 6), and in the end he sleeps. In the last two

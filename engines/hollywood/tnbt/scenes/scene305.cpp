@@ -45,6 +45,7 @@ public:
 	bool areActorsStill(const NextBigThingEngine &vm) const override { return isPazzoStill(vm); }
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const override;
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	bool adjustWalkTarget(const NextBigThingEngine &vm, Common::Point &target) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
@@ -67,9 +68,18 @@ private:
 	static void sendDucky(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 984, 676, 3, 2, 1068, 690, 5}, {2, 1792, 773, 5, 2, 1635, 797, 5}
+};
+
+static const Exit kExits[] = {{kExitSpot, kCourtyard, 2}, {kOtherExitSpot, kCourtyard, 1}};
+
 static const Scene305 kTheaterScene;
 
-const Room kScene305 = {kTheater, kTheaterScene};
+const Room kScene305 = {
+	kTheater, 0, {798, 0, 1758, 1079}, {7, 9, 10, 12}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits),
+	kTheaterScene
+};
 
 void Scene305::init(NextBigThingEngine &vm) const {
 	// Pazzo leans forward to talk, and Ducky turns to him. For his trick Ducky goes away.
@@ -142,6 +152,14 @@ void Scene305::draw(NextBigThingEngine &vm) const {
 
 uint Scene305::isBehind(const NextBigThingEngine &, Common::Point position, byte) const {
 	return position.y >= NextBigThingEngine::kHeight || (position.x >= 1400 && position.y < 793);
+}
+
+bool Scene305::isCovered(byte cover, Common::Point position, byte) const {
+	switch (cover) {
+	case 9: return position.y < 700;
+	case 10: return position.y < 795;
+	default: return true;
+	}
 }
 
 bool Scene305::isPazzoStill(const NextBigThingEngine &vm) {

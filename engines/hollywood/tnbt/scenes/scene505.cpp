@@ -69,6 +69,7 @@ public:
 	void runDialogueEvent(NextBigThingEngine &vm, byte event) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const override;
+	bool isCovered(byte, Common::Point, byte zone) const override { return zone == 3; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -87,9 +88,13 @@ private:
 	static void queenieReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {{1, 901, 607, 5, 7, 795, 657, 5}};
+
 static const Scene505 kQueeniesStudioScene;
 
-const Room kScene505 = {kQueeniesStudio, kQueeniesStudioScene};
+const Room kScene505 = {
+	kQueeniesStudio, 3, {37, 0, 1630, 0}, {13}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kQueeniesStudioScene
+};
 
 void Scene505::init(NextBigThingEngine &vm) const {
 	// Queenie looks at her painting, steps back, or goes on with it. She turns to talk with Liz.

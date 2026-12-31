@@ -76,9 +76,15 @@ private:
 	static void doorReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 2170, 270, 5, 0, 2037, 378, 5}, {2, 314, 582, 3, 0, 314, 582, 3}, {3, 659, 353, 4, 7, 658, 367, 4}
+};
+
 static const Scene604 kCorridorScene;
 
-const Room kScene604 = {kCorridor, kCorridorScene};
+const Room kScene604 = {
+	kCorridor, 0, {314, 0, 2272, 0}, {4}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kCorridorScene
+};
 
 void Scene604::init(NextBigThingEngine &vm) const {
 	static const AnimationState machineStates[] = {{0, 0, 0}, {0, 24, 2}, {24, 24, 2}, {24, 1, 0}};

@@ -42,6 +42,7 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 879; }
+	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 7 || position.y < 907; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -54,9 +55,13 @@ private:
 	static void jungleDanReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1502, 842, 5, 7, 1382, 945, 5}, {2, 972, 939, 7, 0, 972, 939, 7}
+};
+
 static const Scene516 kOtherJungleScene;
 
-const Room kScene516 = {kOtherJungle, kOtherJungleScene};
+const Room kScene516 = {kOtherJungle, 2, {}, {6, 7}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kOtherJungleScene};
 
 void Scene516::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {{4, 4, 0}, {42, 45, 2}, {46, 46, 2}, {46, 42, 0}, {65, 177, 2}};

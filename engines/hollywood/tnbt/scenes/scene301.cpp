@@ -43,6 +43,7 @@ public:
 	bool areActorsStill(const NextBigThingEngine &vm) const override;
 	void runDialogueEvent(NextBigThingEngine &vm, byte event) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 6 || position.y < 755; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	bool interrupt(NextBigThingEngine &vm) const override;
 
@@ -63,9 +64,17 @@ private:
 	static void openPassage(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1339, 761, 1, 0, 1339, 761, 1}, {2, 50, 680, 3, 3, 436, 786, 3}
+};
+
+static const Exit kExits[] = {{1, kCourtyard, 7}};
+
 static const Scene301 kBedroomScene;
 
-const Room kScene301 = {kBedroom, kBedroomScene};
+const Room kScene301 = {
+	kBedroom, 0, {425, 0, 1358, 0}, {4, 6}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kBedroomScene
+};
 
 void Scene301::init(NextBigThingEngine &vm) const {
 	static const AnimationState kromHaStates[] = {

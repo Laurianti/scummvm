@@ -35,6 +35,7 @@ enum { kPoet };
 
 class Scene203 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &, RoomInfo &room) const override { room.followsZones = true; }
 	void init(NextBigThingEngine &vm) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void advance(NextBigThingEngine &vm) const override;
@@ -60,9 +61,17 @@ private:
 	static void talkToPoet(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 2963, 950, 7, 3, 2550, 742, 7}, {2, 1200, 535, 4, 3, 908, 708, 7}
+};
+
+static const Exit kExits[] = {{1, kMansionByDay, 2}};
+
 static const Scene203 kPierScene;
 
-const Room kScene203 = {kPier, kPierScene};
+const Room kScene203 = {
+	kPier, 1, {419, 0, 2578, 0}, {}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kPierScene
+};
 
 void Scene203::init(NextBigThingEngine &vm) const {
 	// The poet is not there at the beginning. Then he writes, until somebody calls him.

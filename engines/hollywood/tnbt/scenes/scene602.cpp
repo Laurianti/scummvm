@@ -59,9 +59,15 @@ private:
 	static void cleanImmaterialMan(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1320, 1079, 0, 7, 1317, 934, 0}, {2, 389, 736, 1, 0, 389, 736, 1}
+};
+
 static const Scene602 kIceCaveScene;
 
-const Room kScene602 = {kIceCave, kIceCaveScene};
+const Room kScene602 = {
+	kIceCave, 0, {0, 500, 2940, 0}, {8}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kIceCaveScene
+};
 
 void Scene602::init(NextBigThingEngine &vm) const {
 	static const AnimationState monsterStates[][5] = {

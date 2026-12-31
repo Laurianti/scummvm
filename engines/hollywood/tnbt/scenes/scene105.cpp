@@ -53,9 +53,15 @@ private:
 	static void edgarReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {{1, 1883, 1076, 7, 3, 1572, 980, 7}};
+
+static const Exit kExits[] = {{kVestibuleSpot, kVestibule, 2}};
+
 static const Scene105 kCoatCheckScene;
 
-const Room kScene105 = {kCoatCheck, kCoatCheckScene};
+const Room kScene105 = {
+	kCoatCheck, 1, {995, 0, 0, 0}, {4}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kCoatCheckScene
+};
 
 void Scene105::init(NextBigThingEngine &vm) const {
 	static const AnimationState edgarStates[] = {

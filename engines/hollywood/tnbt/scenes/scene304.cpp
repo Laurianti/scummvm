@@ -50,9 +50,11 @@ private:
 	static void mummyAction(NextBigThingEngine &vm, Verb verb, byte item);
 };
 
+static const Entrance kEntrances[] = {{1, 960, 1199, 0, 7, 964, 982, 0}};
+
 static const Scene304 kCryptScene;
 
-const Room kScene304 = {kCrypt, kCryptScene};
+const Room kScene304 = {kCrypt, 0, {201, 0, 1661, 0}, {}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kCryptScene};
 
 void Scene304::init(NextBigThingEngine &vm) const {
 	updateRoom(vm);

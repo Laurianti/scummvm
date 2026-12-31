@@ -33,9 +33,11 @@ enum { kPhonograph };
 
 class Scene107 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void init(NextBigThingEngine &vm) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -47,9 +49,19 @@ private:
 	static void sitInOffice(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {{1, 541, 707, 4, 0, 722, 882, 3}};
+
+static const Exit kExits[] = {{kBeverleysSpot, kBeverleysOffice, 2}};
+
 static const Scene107 kOfficeScene;
 
-const Room kScene107 = {kOffice, kOfficeScene};
+const Room kScene107 = {
+	kOffice, 3, {541, 0, 2134, 0}, {4, 5, 9}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kOfficeScene
+};
+
+void Scene107::adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const {
+	room.background = vm._state.flags[kChangedRecord] ? 6 : 0;
+}
 
 void Scene107::init(NextBigThingEngine &vm) const {
 	vm._map.change(RoomMap::kZone, 7, 0);
@@ -101,6 +113,14 @@ void Scene107::draw(NextBigThingEngine &vm) const {
 	else
 		vm.drawAnimation(kPhonographChunk, vm._actors[kPhonograph].frame());
 	vm.drawActor(false);
+}
+
+bool Scene107::isCovered(byte cover, Common::Point position, byte) const {
+	switch (cover) {
+	case 5: return position.y < 860;
+	case 9: return position.y < 648;
+	default: return true;
+	}
 }
 
 void Scene107::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
@@ -231,9 +251,7 @@ void Scene107::turnWall(NextBigThingEngine &vm) {
 	byte &changed = vm._state.flags[kChangedRecord];
 	vm._musics[changed ? kNewRecord : kOldRecord].fadeOut(kMusicFade);
 	changed = !changed;
-	vm._room.turnWall(changed);
-	if (!vm.loadBackground())
-		vm.fail("Cannot load a scene");
+	vm.changeBackground(changed ? 6 : 0);
 	updateRoom(vm);
 	vm.playEffect(93, 0.1f);
 	vm.playMusic(changed ? kNewRecord : kOldRecord, changed ? 21 : 20, 0.7f, 0.5f, kMusicFade, kAnywhere);

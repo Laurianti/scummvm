@@ -42,6 +42,7 @@ public:
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -55,9 +56,23 @@ private:
 	static void leaveTempleGuard(NextBigThingEngine &vm, bool walksBack = true);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 89, 989, 3, 0, 89, 989, 3}, {2, 705, 665, 3, 0, 705, 665, 3}, {3, 1747, 652, 5, 7, 1700, 677, 5},
+	{4, 1974, 661, 4, 3, 1974, 662, 4}, {5, 2360, 800, 5, 7, 2143, 796, 5}, {6, 2578, 980, 5, 7, 2356, 1008, 5},
+	{7, 1062, 614, 3, 7, 1071, 620, 3}, {8, 1974, 661, 4, 3, 1974, 662, 4}
+};
+
+static const Exit kExits[] = {
+	{1, kBedroom, 2}, {kOraclesDoorSpot, kOraclesRoom, 2}, {kCryptDoorSpot, kCrypt, 1}, {kAltarDoorSpot, kAltarRoom, 1},
+	{kOtherOraclesDoorSpot, kOraclesRoom, 1}
+};
+
 static const Scene303 kCourtyardScene;
 
-const Room kScene303 = {kCourtyard, kCourtyardScene};
+const Room kScene303 = {
+	kCourtyard, 0, {14, 0, 2356, 0}, {4, 15, 16, 17}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits),
+	kCourtyardScene
+};
 
 void Scene303::init(NextBigThingEngine &vm) const {
 	const byte *flags = vm._state.flags;
@@ -135,6 +150,15 @@ void Scene303::draw(NextBigThingEngine &vm) const {
 	if (!flags[kTookBookOfTheDead303])
 		vm.drawAnimation(kFountainChunk, vm._time / 40 % 48);
 	vm.drawActor(false);
+}
+
+bool Scene303::isCovered(byte cover, Common::Point position, byte zone) const {
+	switch (cover) {
+	case 15: return position.y < (position.x < 940 ? 936 : 819);
+	case 16: return position.y < 747;
+	case 17: return zone == 17 || (position.x > 1800 && position.y < 857);
+	default: return true;
+	}
 }
 
 void Scene303::advance(NextBigThingEngine &vm) const {

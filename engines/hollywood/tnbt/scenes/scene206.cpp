@@ -30,6 +30,7 @@ enum { kExitSpot = 1, kBeltSpot, kTrapdoorSpot, kPosterSpot, kBoothSpot, kBoiler
 
 class Scene206 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void init(NextBigThingEngine &vm) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void draw(NextBigThingEngine &vm) const override;
@@ -48,9 +49,24 @@ private:
 	static void getUpFromSofa(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1632, 590, 6, 0, 1022, 765, 5}, {2, 930, 719, 3, 0, 930, 719, 3}, {3, 636, 739, 5, 0, 636, 739, 5}
+};
+
 static const Scene206 kStoreroomScene;
 
-const Room kScene206 = {kStoreroom, kStoreroomScene};
+const Room kScene206 = {
+	kStoreroom, 3, {403, 0, 1022, 0}, {4, 5}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kStoreroomScene
+};
+
+void Scene206::adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const {
+	// The storeroom changes when the trapdoor is open, and when the booth is there.
+	if (!vm._state.flags[kUsedBeltWithTobby202])
+		return;
+	room.maps = vm._state.flags[kAsked204_92_23] ? 16 : 13;
+	room.routes = room.maps + 2;
+	room.floor.left = 453;
+}
 
 void Scene206::init(NextBigThingEngine &vm) const {
 	vm._map.change(RoomMap::kZone, 1, 0);

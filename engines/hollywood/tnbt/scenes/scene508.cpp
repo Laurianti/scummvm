@@ -34,6 +34,7 @@ enum { kFlowerRests, kFlowerOpens, kFlowerPlays, kFlowerCloses = 4, kFlowerWilts
 
 class Scene508 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void init(NextBigThingEngine &vm) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void advance(NextBigThingEngine &vm) const override;
@@ -45,9 +46,16 @@ private:
 	static void wiltFlowers(NextBigThingEngine &vm);
 };
 
+static const Exit kExits[] = {{kExitSpot, kBallroom, 2}, {kOtherExitSpot, kBallroom, 2}};
+
 static const Scene508 kFlowerpotScene;
 
-const Room kScene508 = {kFlowerpot, kFlowerpotScene};
+const Room kScene508 = {kFlowerpot, -1, {}, {}, nullptr, 0, kExits, ARRAYSIZE(kExits), kFlowerpotScene};
+
+void Scene508::adjustRoom(const NextBigThingEngine &, RoomInfo &room) const {
+	// A close-up is a part of another room, and has its lines.
+	room.texts = kBallroom;
+}
 
 void Scene508::init(NextBigThingEngine &vm) const {
 	static const AnimationState flowerStates[] = {

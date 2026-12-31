@@ -52,7 +52,7 @@ private:
 
 static const Scene501 kElevatorPanelScene;
 
-const Room kScene501 = {kElevatorPanel, kElevatorPanelScene};
+const Room kScene501 = {kElevatorPanel, -1, {}, {}, nullptr, 0, nullptr, 0, kElevatorPanelScene};
 
 void Scene501::init(NextBigThingEngine &vm) const {
 	for (uint i = 0; i < kHoleCount; ++i) {

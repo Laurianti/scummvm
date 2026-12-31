@@ -259,6 +259,7 @@ enum { kElevator = 7 };
 enum ElevatorState { kElevatorOpens, kElevatorIsHalfOpen, kElevatorIsOpen, kElevatorCloses, kElevatorIsClosed };
 
 class NextBigThingEngine;
+struct RoomInfo;
 
 // Room descriptors share immutable scene handlers. The engine owns the runtime state.
 class NextBigThingScene {
@@ -266,6 +267,8 @@ protected:
 	~NextBigThingScene() = default;
 
 public:
+	// Some rooms change with the story, or are not like the other ones: their picture, their maps, where one can walk.
+	virtual void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const {}
 	// The characters and the hotspots of the room. A saved game that starts here runs only init.
 	virtual void init(NextBigThingEngine &vm) const {}
 	// The player comes in from the place of the entrance, unless the way in is a part of the story.
@@ -281,6 +284,8 @@ public:
 	virtual void draw(NextBigThingEngine &vm) const;
 	// 0 in front of all that a scene draws, 1 behind it. In some rooms the player can be behind something more.
 	virtual uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const { return 0; }
+	// Some of the things in front of the player hide it only when it is behind them.
+	virtual bool isCovered(byte cover, Common::Point position, byte zone) const { return true; }
 	// Something else can move together with the player, behind it or in front.
 	virtual bool isCompanionInFront() const { return false; }
 
@@ -291,8 +296,37 @@ public:
 	virtual bool interrupt(NextBigThingEngine &vm) const { return false; }
 };
 
+// The player comes into the room from a point, in the middle of a step, and walks to another one.
+struct Entrance {
+	byte way;
+	int16 fromX, fromY;
+	byte fromFacing, frame;
+	int16 x, y;
+	byte facing;
+};
+
+// Where an exit goes when it is always open. The scenes open the other ones.
+struct Exit {
+	byte spot;
+	uint16 room;
+	byte way;
+};
+
+// What the program of the original knows of a room. The rest is in RESOURCE.TAB.
 struct Room {
 	SceneId id;
+	// The pictures of the player, for more or less light. It is negative where there is no player.
+	int8 sprites;
+	// Where a click can take the player. A side that is 0 is the one of the room.
+	struct {
+		uint16 left, top, right, bottom;
+	} floor;
+	// The chunks with what hides the player.
+	byte covers[4];
+	const Entrance *entrances;
+	uint entranceCount;
+	const Exit *exits;
+	uint exitCount;
 	const NextBigThingScene &scene;
 };
 

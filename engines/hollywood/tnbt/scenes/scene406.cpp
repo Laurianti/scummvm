@@ -44,6 +44,7 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point, byte zone) const override { return zone == 4 || zone == 7; }
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -64,9 +65,18 @@ private:
 	static void leaveRobotTheme(NextBigThingEngine &vm, uint channel);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1347, 841, 5, 0, 1347, 841, 5}, {2, 1870, 1179, 7, 4, 1499, 1036, 7}, {3, 243, 940, 2, 7, 283, 942, 3},
+	{4, 1347, 841, 5, 0, 1347, 841, 5}
+};
+
+static const Exit kExits[] = {{kDiningRoomSpot, kDiningRoom, 2}, {kTrophyRoomSpot, kTrophyRoom, 1}};
+
 static const Scene406 kLoungeScene;
 
-const Room kScene406 = {kLounge, kLoungeScene};
+const Room kScene406 = {
+	kLounge, 1, {218, 0, 1573, 1079}, {4, 9, 18}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kLoungeScene
+};
 
 void Scene406::init(NextBigThingEngine &vm) const {
 	// Adrian makes buns without end. To talk he finishes the last one and looks up, and then he looks down again.
@@ -177,6 +187,14 @@ void Scene406::draw(NextBigThingEngine &vm) const {
 		vm.drawAnimation(kAdrianChunk, frame);
 	}
 	vm.drawActor(false);
+}
+
+bool Scene406::isCovered(byte cover, Common::Point, byte zone) const {
+	switch (cover) {
+	case 9: return zone == 4 || zone == 7;
+	case 18: return zone == 2;
+	default: return true;
+	}
 }
 
 void Scene406::advance(NextBigThingEngine &vm) const {

@@ -53,7 +53,7 @@ private:
 
 static const Scene404 kColdRoomScene;
 
-const Room kScene404 = {kColdRoom, kColdRoomScene};
+const Room kScene404 = {kColdRoom, -1, {}, {}, nullptr, 0, nullptr, 0, kColdRoomScene};
 
 void Scene404::init(NextBigThingEngine &vm) const {
 	static const AnimationState lizStates[] = {

@@ -51,7 +51,7 @@ private:
 
 static const Scene512 kTreeRingsScene;
 
-const Room kScene512 = {kTreeRings, kTreeRingsScene};
+const Room kScene512 = {kTreeRings, -1, {}, {}, nullptr, 0, nullptr, 0, kTreeRingsScene};
 
 void Scene512::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {

@@ -29,9 +29,11 @@ enum { kHallwaySpot = 1, kOfficeSpot, kMugSpot, kBookshelvesSpot, kBedSpot, kArm
 
 class Scene108 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void init(NextBigThingEngine &vm) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -39,9 +41,30 @@ private:
 	static void armorAction(NextBigThingEngine &vm, Verb verb, byte item);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 488, 1063, 0, 3, 488, 1001, 0}, {2, 154, 930, 3, 3, 237, 936, 3}
+};
+
+static const Exit kExits[] = {{kHallwaySpot, kHallway, 2}, {kOfficeSpot, kOffice, 1}};
+
 static const Scene108 kBeverleysOfficeScene;
 
-const Room kScene108 = {kBeverleysOffice, kBeverleysOfficeScene};
+const Room kScene108 = {
+	kBeverleysOffice, 2, {237, 0, 1335, 0}, {10, 11, 4}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits),
+	kBeverleysOfficeScene
+};
+
+void Scene108::adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const {
+	// The wall between the two offices turns, and there is another room behind it.
+	if (!vm._state.flags[kChangedRecord])
+		return;
+	room.background = 5;
+	room.maps = 6;
+	room.routes = 8;
+	room.sprites = 1;
+	room.floor.right = 1293;
+	room.covers.back() = 9;
+}
 
 void Scene108::init(NextBigThingEngine &vm) const {
 	vm._map.change(RoomMap::kZone, 5, 0);
@@ -83,6 +106,15 @@ void Scene108::draw(NextBigThingEngine &vm) const {
 	vm.drawActor(false);
 	if (!flags[kChangedRecord])
 		vm.drawAnimation(kMugChunk, flags[kTakenPencil] ? 1 : 0);
+}
+
+bool Scene108::isCovered(byte cover, Common::Point, byte zone) const {
+	switch (cover) {
+	case 4: return zone == 2 || zone == 3;
+	case 9: return zone == 1 || zone == 2;
+	case 11: return zone != 5;
+	default: return true;
+	}
 }
 
 void Scene108::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {

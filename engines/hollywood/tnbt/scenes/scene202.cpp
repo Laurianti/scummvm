@@ -39,6 +39,7 @@ public:
 	void init(NextBigThingEngine &vm) const override;
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point, byte zone) const override { return cover != 10 || zone == 26; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -56,9 +57,17 @@ private:
 	static void leaveTobby(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 0, 1078, 3, 2, 107, 1075, 3}, {2, 2918, 1079, 7, 2, 2635, 1022, 7}, {3, 2887, 837, 5, 2, 2732, 880, 5}
+};
+
+static const Exit kExits[] = {{1, kParkingLotByDay, 1}, {4, kBackyard, 1}};
+
 static const Scene202 kMansionByDayScene;
 
-const Room kScene202 = {kMansionByDay, kMansionByDayScene};
+const Room kScene202 = {
+	kMansionByDay, 1, {}, {9, 10}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kMansionByDayScene
+};
 
 void Scene202::init(NextBigThingEngine &vm) const {
 	static const AnimationState robotStates[] = {

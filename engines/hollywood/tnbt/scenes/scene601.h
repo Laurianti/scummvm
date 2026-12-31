@@ -34,6 +34,7 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	bool areActorsStill(const NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 	// From the bridge in the cave one sees them too.

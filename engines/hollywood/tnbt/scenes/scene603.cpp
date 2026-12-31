@@ -32,9 +32,11 @@ enum { kZelssius = 2, kSleepingLiz };
 
 class Scene603 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void init(NextBigThingEngine &vm) const override;
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -43,9 +45,23 @@ private:
 	static void lookAtBarrel(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {{1, 1423, 726, 4, 3, 1565, 922, 5}};
+
+static const Exit kExits[] = {{1, kLaboratory, 3}};
+
 static const Scene603 kCaveBridgeScene;
 
-const Room kScene603 = {kCaveBridge, kCaveBridgeScene};
+const Room kScene603 = {
+	kCaveBridge, 0, {456, 0, 1665, 0}, {4, 5, 6}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits),
+	kCaveBridgeScene
+};
+
+void Scene603::adjustRoom(const NextBigThingEngine &, RoomInfo &room) const {
+	static const RoomInfo::Turn turns[] = {
+		{1, 1, 0, 0}, {1, 2, 4, 4}, {2, 1, 0, 0}, {2, 3, 4, 4}, {3, 2, 0, 0}, {3, 4, 4, 4}
+	};
+	room.turns = Common::Array<RoomInfo::Turn>(turns, ARRAYSIZE(turns));
+}
 
 void Scene603::init(NextBigThingEngine &vm) const {
 	static const byte closed[] = {1, 2, 3, 4};
@@ -72,6 +88,14 @@ void Scene603::draw(NextBigThingEngine &vm) const {
 	if (!vm._state.flags[kTookRobotHead603])
 		vm.drawAnimation(kHeadChunk, 0);
 	vm.drawActor(false);
+}
+
+bool Scene603::isCovered(byte cover, Common::Point, byte zone) const {
+	switch (cover) {
+	case 5: return zone >= 1 && zone <= 3;
+	case 6: return zone == 1;
+	default: return true;
+	}
 }
 
 void Scene603::advance(NextBigThingEngine &vm) const {

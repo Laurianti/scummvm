@@ -109,20 +109,20 @@ static void readPlanes(Common::File &file, Common::HashMap<byte, RoomInfo::Plane
 	}
 }
 
-bool RoomInfo::load(uint room) {
+bool RoomInfo::load(const Room &room) {
 	Common::File file;
 	if (!file.open("RESOURCE.TAB"))
 		return false;
 	const uint count = file.readByte();
 	// The close-up of the armchair is a part of the dining room, and it is not in the file.
-	const uint described = room == kArmchair ? (uint)kDiningRoom : room;
+	const uint described = room.id == kArmchair ? kDiningRoom : room.id;
 	uint index = 0;
 	while (index < count && file.readUint16LE() != described)
 		++index;
 	if (index == count || !file.seek(1 + count * 2 + index * 4) || !file.seek(file.readUint32LE()))
 		return false;
 
-	id = room;
+	id = room.id;
 	width = file.readUint16LE();
 	height = file.readUint16LE();
 	scrolling = readRect(file);
@@ -180,8 +180,34 @@ bool RoomInfo::load(uint room) {
 				hotspots[spot].approaches[action] = approach;
 		}
 	}
-	loadScene();
+	// What the program of the original knows.
+	_room = &room;
+	texts = id;
+	background = 0;
+	maps = 1;
+	routes = 3;
+	hasPlayer = room.sprites >= 0;
+	sprites = hasPlayer ? room.sprites : 0;
+	floor = Common::Rect(room.floor.left, room.floor.top, room.floor.right ? room.floor.right + 1 : width,
+		room.floor.bottom ? room.floor.bottom + 1 : height);
+	covers.clear();
+	for (byte cover : room.covers) {
+		if (cover)
+			covers.push_back(cover);
+	}
+	for (uint i = 0; i < room.exitCount; ++i)
+		hotspots[room.exits[i].spot].exit = room.exits[i].room * 10 + room.exits[i].way;
+	followsZones = false;
+	turns.clear();
 	return !file.err() && !file.eos();
+}
+
+const Entrance *RoomInfo::findEntrance(uint way) const {
+	for (uint i = 0; i < _room->entranceCount; ++i) {
+		if (_room->entrances[i].way == way)
+			return &_room->entrances[i];
+	}
+	return nullptr;
 }
 
 static int scroll(int position, int first, int last, int cameraFirst, int cameraLast) {

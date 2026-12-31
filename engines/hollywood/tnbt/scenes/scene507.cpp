@@ -52,9 +52,13 @@ private:
 	static void nameBox(NextBigThingEngine &vm, byte spot);
 };
 
+static const Entrance kEntrances[] = {{1, 87, 777, 3, 0, 202, 814, 3}};
+
 static const Scene507 kFilmSetScene;
 
-const Room kScene507 = {kFilmSet, kFilmSetScene};
+const Room kScene507 = {
+	kFilmSet, 3, {143, 0, 1132, 0}, {8}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kFilmSetScene
+};
 
 void Scene507::init(NextBigThingEngine &vm) const {
 	static const AnimationState otherLizStates[] = {

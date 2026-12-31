@@ -50,7 +50,7 @@ private:
 
 static const Scene605 kProducersOfficeScene;
 
-const Room kScene605 = {kProducersOffice, kProducersOfficeScene};
+const Room kScene605 = {kProducersOffice, -1, {}, {}, nullptr, 0, nullptr, 0, kProducersOfficeScene};
 
 void Scene605::init(NextBigThingEngine &vm) const {
 	updateRoom(vm);

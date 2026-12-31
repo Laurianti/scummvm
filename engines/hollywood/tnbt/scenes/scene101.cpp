@@ -31,6 +31,7 @@ enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDan
 
 class Scene101 final : public NextBigThingScene {
 public:
+	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void init(NextBigThingEngine &vm) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void advance(NextBigThingEngine &vm) const override;
@@ -38,6 +39,7 @@ public:
 	void runDialogueEvent(NextBigThingEngine &vm, byte event) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point, byte zone) const override { return zone == 6; }
+	bool isCovered(byte, Common::Point, byte zone) const override { return zone >= 6; }
 	bool adjustWalkTarget(const NextBigThingEngine &vm, Common::Point &target) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
@@ -56,9 +58,26 @@ private:
 	static void hoodAction(NextBigThingEngine &vm, Verb verb, byte item);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1973, 942, 7, 0, 1797, 926, 5}, {2, 1267, 957, 7, 0, 1267, 957, 7}
+};
+
+static const Exit kExits[] = {{kMansionSpot, kMansion, 1}};
+
 static const Scene101 kParkingLotScene;
 
-const Room kScene101 = {kParkingLot, kParkingLotScene};
+const Room kScene101 = {
+	kParkingLot, 3, {471, 0, 2019, 0}, {5}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kParkingLotScene
+};
+
+void Scene101::adjustRoom(const NextBigThingEngine &, RoomInfo &room) const {
+	static const RoomInfo::Turn turns[] = {
+		{1, 1, 3, 7}, {2, 2, 1, 5}, {3, 3, 3, 7}, {4, 4, 3, 7}, {5, 5, 3, 7}, {6, 6, 1, 5}, {1, 2, 7, 7}, {2, 1, 1, 1},
+		{2, 3, 5, 5}, {3, 4, 7, 7}, {4, 3, 3, 3}, {4, 5, 7, 7}, {5, 4, 3, 3}, {5, 6, 7, 7}, {6, 5, 5, 5}
+	};
+	room.followsZones = true;
+	room.turns = Common::Array<RoomInfo::Turn>(turns, ARRAYSIZE(turns));
+}
 
 void Scene101::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {

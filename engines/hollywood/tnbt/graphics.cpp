@@ -177,7 +177,7 @@ void NextBigThingEngine::drawPlayerPart(const Figure &figure, float opacity, Roo
 	const Common::Point feet = figure.position - _camera;
 	Common::Array<const byte *> covers;
 	for (uint i = 0; i < _covers.size(); ++i) {
-		if (_room.isCovered(_room.covers[i], figure.position, figure.zone))
+		if (_scene->isCovered(_room.covers[i], figure.position, figure.zone))
 			covers.push_back(_covers[i].data());
 	}
 

@@ -64,9 +64,13 @@ private:
 	static void talkToOrchestra(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1976, 959, 5, 7, 1743, 992, 5}, {2, 1485, 831, 1, 0, 1485, 831, 1}, {3, 988, 871, 7, 0, 988, 871, 7}
+};
+
 static const Scene504 kBallroomScene;
 
-const Room kScene504 = {kBallroom, kBallroomScene};
+const Room kScene504 = {kBallroom, 3, {}, {}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kBallroomScene};
 
 void Scene504::init(NextBigThingEngine &vm) const {
 	static const AnimationState armandoStates[] = {{0, 0, 0}, {1, 14, 0}, {15, 34, 0}, {41, 45, 4}, {46, 46, 4}, {45, 41, 0}};

@@ -67,9 +67,17 @@ static uint laterLine(byte &count, byte first, Common::RandomSource &random) {
 	return count < first + 2 ? count++ - first : random.getRandomBit();
 }
 
+static const Entrance kEntrances[] = {
+	{2, 571, 721, 3, 7, 1370, 920, 3}, {3, 1587, 939, 5, 0, 1587, 939, 5}, {4, 1215, 854, 1, 0, 1215, 854, 1}
+};
+
+static const Exit kExits[] = {{kZelssiusPlaceSpot, kIceCave, 1}};
+
 static const Scene601 kLaboratoryScene;
 
-const Room kScene601 = {kLaboratory, kLaboratoryScene};
+const Room kScene601 = {
+	kLaboratory, 0, {730, 0, 0, 0}, {4, 5}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kLaboratoryScene
+};
 
 void Scene601::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {
@@ -218,6 +226,14 @@ void Scene601::draw(NextBigThingEngine &vm) const {
 	vm.drawActor(false);
 	vm.drawAnimation(kZelssiusChunk,
 		zelssius.frame() + (zelssius.state() == kZelssiusTalks ? vm.face(vm._speaking && vm._speaker == kZelssiusSpeaker) : 0));
+}
+
+bool Scene601::isCovered(byte cover, Common::Point position, byte zone) const {
+	switch (cover) {
+	case 4: return zone == 1 || zone == 5 || (zone == 3 && position.y < 890);
+	case 5: return zone == 1 || zone == 5;
+	default: return true;
+	}
 }
 
 void Scene601::drawCaptives(NextBigThingEngine &vm) {

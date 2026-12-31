@@ -32,6 +32,9 @@ class ChunkArchive;
 
 namespace NextBigThing {
 
+struct Entrance;
+struct Room;
+
 // Each pixel of a room belongs to an area. Nine maps give the walking zone, the hotspot, the lights... of the areas.
 class RoomMap {
 public:
@@ -55,7 +58,7 @@ private:
 };
 
 // RESOURCE.TAB describes every room: its size, scrolling, perspective, lighting and hotspots. The program of the original
-// knows the rest, that is in scenes/rooms.cpp.
+// knows the rest, that is in the Room of each scene.
 struct RoomInfo {
 	enum { kHotspotCount = 32, kLightGroups = 4 };
 
@@ -102,25 +105,13 @@ struct RoomInfo {
 		Common::HashMap<byte, byte> itemApproaches;
 	};
 
-	// The player comes into the room from a point, in the middle of a step, and walks to another one.
-	struct Entrance {
-		Common::Point from, to;
-		byte fromFacing, frame, facing;
-	};
-
 	// Where the player faces when it goes from a zone to the next one, or inside a zone, to the right and to the left.
 	struct Turn {
 		byte from, to, right, left;
 	};
 
-	bool load(uint room);
-	// The wall between the two offices turns, and there is another room behind it.
-	void turnWall(bool turned);
-	// The storeroom changes when the trapdoor is open, and when the booth is there.
-	void openTrapdoor(bool booth);
-	bool findEntrance(uint way, Entrance &entrance) const;
-	// Whether something in front of the player hides it: some things only do it when the player is behind them.
-	bool isCovered(byte cover, Common::Point position, byte zone) const;
+	bool load(const Room &room);
+	const Entrance *findEntrance(uint way) const;
 	// The corner of the screen when the player is at a point.
 	Common::Point camera(Common::Point position) const;
 	// The size of the player at a point, in thousandths, and how much it leans, in radians.
@@ -150,7 +141,7 @@ struct RoomInfo {
 	Common::Array<Turn> turns;
 
 private:
-	void loadScene();
+	const Room *_room = nullptr;
 };
 
 } // End of namespace NextBigThing

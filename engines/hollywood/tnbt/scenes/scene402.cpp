@@ -48,9 +48,15 @@ private:
 	static void lookAtFootbridge(NextBigThingEngine &vm);
 };
 
+static const Entrance kEntrances[] = {{1, 829, 796, 3, 3, 904, 821, 3}};
+
+static const Exit kExits[] = {{kExitSpot, kDiningRoom, 1}};
+
 static const Scene402 kBalconyScene;
 
-const Room kScene402 = {kBalcony, kBalconyScene};
+const Room kScene402 = {
+	kBalcony, 1, {904, 0, 1034, 0}, {}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kBalconyScene
+};
 
 void Scene402::init(NextBigThingEngine &vm) const {
 	vm._map.change(RoomMap::kZone, 2, 0);

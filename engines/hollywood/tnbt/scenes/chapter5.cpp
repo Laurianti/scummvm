@@ -264,12 +264,12 @@ void NextBigThingEngine::comeFromElevator(bool atOnce) {
 }
 
 void NextBigThingEngine::takeElevator() {
-	RoomInfo::Entrance entrance;
-	if (!_atOnce && _room.findEntrance(1, entrance)) {
+	const Entrance *entrance = _room.findEntrance(1);
+	if (!_atOnce && entrance) {
 		waitForActor(kElevator, kElevatorIsClosed);
 		_actors[kElevator].set(kElevatorOpens);
 		waitForActor(kElevator, kElevatorIsHalfOpen);
-		walkInView(entrance.from, entrance.fromFacing);
+		walkInView(Common::Point(entrance->fromX, entrance->fromY), entrance->fromFacing);
 		waitForActor(kElevator, kElevatorIsClosed);
 	}
 	enter(isSecondDream() ? kOtherElevatorPanel : kElevatorPanel, 1, _atOnce);

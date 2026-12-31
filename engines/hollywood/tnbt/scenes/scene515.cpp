@@ -51,6 +51,7 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 643; }
+	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 16 || position.y < 643; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -72,9 +73,13 @@ private:
 	static void anneMarieReply(NextBigThingEngine &vm, uint option);
 };
 
+static const Entrance kEntrances[] = {{1, 1589, 631, 3, 7, 1716, 664, 3}};
+
 static const Scene515 kPianoRoomScene;
 
-const Room kScene515 = {kPianoRoom, kPianoRoomScene};
+const Room kScene515 = {
+	kPianoRoom, 2, {210, 0, 2323, 0}, {16, 17}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kPianoRoomScene
+};
 
 void Scene515::init(NextBigThingEngine &vm) const {
 	static const AnimationState anneMarieStates[] = {

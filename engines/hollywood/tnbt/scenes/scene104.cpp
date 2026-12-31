@@ -48,6 +48,7 @@ public:
 	void runDialogueEvent(NextBigThingEngine &vm, byte event) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 850; }
+	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -64,9 +65,20 @@ private:
 	static void guardReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 1004, 1119, 0, 2, 1004, 1000, 0}, {2, 467, 766, 3, 3, 837, 793, 3}, {3, 1292, 749, 5, 3, 1130, 761, 5},
+	{4, 1552, 772, 5, 3, 1240, 820, 5}, {5, 711, 747, 3, 3, 899, 750, 3}, {6, 1289, 775, 5, 3, 1202, 797, 5}
+};
+
+static const Exit kExits[] = {
+	{kExitSpot, kMansion, 2}, {kCoatCheckSpot, kCoatCheck, 1}, {kSeatsSpot, kHall, 1}, {kReadingRoomSpot, kReadingRoom, 1}
+};
+
 static const Scene104 kVestibuleScene;
 
-const Room kScene104 = {kVestibule, kVestibuleScene};
+const Room kScene104 = {
+	kVestibule, 1, {397, 0, 1760, 0}, {4, 5}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kVestibuleScene
+};
 
 void Scene104::init(NextBigThingEngine &vm) const {
 	static const AnimationState guardStates[] = {
@@ -181,6 +193,14 @@ void Scene104::draw(NextBigThingEngine &vm) const {
 	if (!vm._actors[kGardener].isAtEnd())
 		vm.drawAnimation(kGardenerChunk, vm._actors[kGardener].frame());
 	vm.drawActor(false);
+}
+
+bool Scene104::isCovered(byte cover, Common::Point position, byte) const {
+	switch (cover) {
+	case 4: return position.y < 850;
+	case 5: return position.y < 760;
+	default: return true;
+	}
 }
 
 void Scene104::advance(NextBigThingEngine &vm) const {

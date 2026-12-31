@@ -40,7 +40,7 @@ public:
 
 static const Scene511 kOtherElevatorPanelScene;
 
-const Room kScene511 = {kOtherElevatorPanel, kOtherElevatorPanelScene};
+const Room kScene511 = {kOtherElevatorPanel, -1, {}, {}, nullptr, 0, nullptr, 0, kOtherElevatorPanelScene};
 
 void Scene511::init(NextBigThingEngine &vm) const {
 	uint floor = 0;

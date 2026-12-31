@@ -42,6 +42,7 @@ public:
 	bool areActorsStill(const NextBigThingEngine &vm) const override { return isHostStill(vm) && isGuestStill(vm); }
 	void runDialogueEvent(NextBigThingEngine &vm, byte event) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 11 || position.y < 767; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -54,9 +55,15 @@ private:
 	static void fitzReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {{1, 1919, 867, 5, 3, 1571, 847, 5}};
+
+static const Exit kExits[] = {{kVestibuleSpot, kVestibule, 3}, {kOtherVestibuleSpot, kVestibule, 6}};
+
 static const Scene103 kHallScene;
 
-const Room kScene103 = {kHall, kHallScene};
+const Room kScene103 = {
+	kHall, 1, {478, 0, 1571, 0}, {4, 11}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kHallScene
+};
 
 void Scene103::init(NextBigThingEngine &vm) const {
 	static const AnimationState hostStates[] = {

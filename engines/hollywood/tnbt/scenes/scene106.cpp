@@ -45,6 +45,7 @@ public:
 	bool areActorsStill(const NextBigThingEngine &vm) const override { return isJimmyStill(vm); }
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 826; }
+	bool isCovered(byte, Common::Point position, byte) const override { return position.x > 598 && position.y < 417; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 
 private:
@@ -70,9 +71,17 @@ private:
 	static void jimmyReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 550, 1179, 0, 3, 570, 995, 0}, {2, 644, 408, 5, 3, 598, 417, 5}
+};
+
+static const Exit kExits[] = {{kVestibuleSpot, kVestibule, 4}};
+
 static const Scene106 kHallwayScene;
 
-const Room kScene106 = {kHallway, kHallwayScene};
+const Room kScene106 = {
+	kHallway, 1, {224, 0, 1402, 0}, {15}, kEntrances, ARRAYSIZE(kEntrances), kExits, ARRAYSIZE(kExits), kHallwayScene
+};
 
 void Scene106::init(NextBigThingEngine &vm) const {
 	static const AnimationState jimmyStates[] = {

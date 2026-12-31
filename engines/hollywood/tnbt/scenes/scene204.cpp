@@ -91,9 +91,15 @@ private:
 	static void flyReply(NextBigThingEngine &vm, uint menu, uint option);
 };
 
+static const Entrance kEntrances[] = {
+	{1, 798, 959, 3, 0, 798, 959, 3}, {2, 1510, 892, 1, 0, 1510, 892, 1}
+};
+
 static const Scene204 kFlysShipScene;
 
-const Room kScene204 = {kFlysShip, kFlysShipScene};
+const Room kScene204 = {
+	kFlysShip, 3, {737, 0, 2678, 0}, {4}, kEntrances, ARRAYSIZE(kEntrances), nullptr, 0, kFlysShipScene
+};
 
 void Scene204::init(NextBigThingEngine &vm) const {
 	// He sits down in front of the console, and moves now and then.

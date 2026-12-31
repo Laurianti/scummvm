@@ -34,7 +34,7 @@ enum { kTobbyIsAway, kTobbyComes, kTobbyLooksAround, kTobbyLeaves };
 
 static const Scene506 kJungleScene;
 
-const Room kScene506 = {kJungle, kJungleScene};
+const Room kScene506 = {kJungle, 3, {}, {5, 6}, nullptr, 0, nullptr, 0, kJungleScene};
 
 void Scene506::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {{0, 10, 1}, {43, 45, 2}, {46, 46, 2}, {64, 68, 4}, {68, 68, 4}};

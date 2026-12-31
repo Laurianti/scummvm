@@ -47,7 +47,7 @@ private:
 
 static const Scene608 kEndingScene;
 
-const Room kScene608 = {kLastScene, kEndingScene};
+const Room kScene608 = {kLastScene, -1, {}, {}, nullptr, 0, nullptr, 0, kEndingScene};
 
 void Scene608::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {
