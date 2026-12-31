@@ -99,8 +99,10 @@ private:
 	friend class Scene503;
 	friend class Scene504;
 	friend class Scene505;
+	friend class Scene506;
 	friend class Scene508;
 	friend class Scene511;
+	friend class Scene516;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -493,13 +495,6 @@ private:
 	void filmSetTableAction(Verb verb, byte item);
 	void boxAction(byte spot, Verb verb);
 	void nameBox(byte spot);
-	void enterJungle();
-	bool playJungleEntrance();
-	void drawJungle();
-	void advanceJungle();
-	void setUpJungleTobby();
-	void advanceJungleTobby();
-	void talkToWish();
 	void enterIceCave();
 	bool playIceCaveEntrance(uint way);
 	void drawIceCave();
@@ -584,18 +579,6 @@ private:
 	void advanceTreeRings();
 	void guideKnife();
 	void throwKnife();
-	void enterOtherJungle();
-	void updateOtherJungle();
-	bool playOtherJungleEntrance(uint way, bool atOnce);
-	void drawOtherJungle();
-	void advanceOtherJungle();
-	void otherJungleAction(byte spot, Verb verb, byte item);
-	void jungleDanAction(Verb verb, byte item);
-	void callJungleDan(uint row, uint variant);
-	void giveTicketsToWitchDoctor();
-	void talkToJungleDan();
-	void setUpJungleDanDialogue();
-	void jungleDanReply(uint menu, uint option);
 	void enterMachineHall();
 	void updateMachineHall();
 	bool playMachineHallEntrance(bool atOnce);

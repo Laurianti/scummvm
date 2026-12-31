@@ -20,7 +20,7 @@
  */
 
 
-#include "hollywood/tnbt/engine.h"
+#include "hollywood/tnbt/scenes/scene506.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -32,74 +32,77 @@ enum { kDanSeesLiz, kDanTalks = 2, kDanGrabs, kDanHasGrabbed };
 // Tobby lives in the trees. It comes down, looks around for a while and goes away.
 enum { kTobbyIsAway, kTobbyComes, kTobbyLooksAround, kTobbyLeaves };
 
-void NextBigThingEngine::enterJungle() {
+static const Scene506 kJungleScene;
+
+const Room kScene506 = {kJungle, kJungleScene};
+
+void Scene506::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {{0, 10, 1}, {43, 45, 2}, {46, 46, 2}, {64, 68, 4}, {68, 68, 4}};
-	setUpElevator();
-	_actors[kJungleDan].setStates(danStates);
-	setUpJungleTobby();
+	vm.setUpElevator();
+	vm._actors[kJungleDan].setStates(danStates);
+	setUpTobby(vm);
 }
 
-bool NextBigThingEngine::playJungleEntrance() {
+void Scene506::enter(NextBigThingEngine &vm, uint, bool) const {
 	// Here is the one true wish of Liz, and it is the end of the first part of her dream.
-	Music &music = _musics[kJungleMusic];
-	_state.flags[kFoundWish506] = 1;
-	_actors[kJungleDan].set(kDanSeesLiz);
-	_actors[kElevator].set(kElevatorCloses);
-	playTheme(96, 0.3f, 0, 0, kJungleMusic);
-	placePlayer(Common::Point(418, 842), 3, 7);
-	walkTo(538, 945, 3);
-	walkTo(947, 939, 1);
-	say(90, 1);
-	waitForActor(kJungleDan, kDanTalks);
-	talkToWish();
+	Music &music = vm._musics[kJungleMusic];
+	vm._state.flags[kFoundWish506] = 1;
+	vm._actors[kJungleDan].set(kDanSeesLiz);
+	vm._actors[kElevator].set(kElevatorCloses);
+	vm.playTheme(96, 0.3f, 0, 0, kJungleMusic);
+	vm.placePlayer(Common::Point(418, 842), 3, 7);
+	vm.walkTo(538, 945, 3);
+	vm.walkTo(947, 939, 1);
+	vm.say(90, 1);
+	vm.waitForActor(kJungleDan, kDanTalks);
+	talkToWish(vm);
 
-	showGoal(23, TextStore::textId(_room.id, 93, 40));
+	vm.showGoal(23, TextStore::textId(vm._room.id, 93, 40));
 	for (uint i = 50; i <= 52; ++i) {
-		say(92, i);
+		vm.say(92, i);
 		if (i == 52)
 			music.fadeTo(1, 2000);
-		say(93, i);
+		vm.say(93, i);
 	}
-	_actors[kJungleDan].set(kDanGrabs);
-	waitForActor(kJungleDan, kDanHasGrabbed);
-	_ownEffects[3].fadeOut(1000);
-	playMovie("VE17");
+	vm._actors[kJungleDan].set(kDanGrabs);
+	vm.waitForActor(kJungleDan, kDanHasGrabbed);
+	vm._ownEffects[3].fadeOut(1000);
+	vm.playMovie("VE17");
 	music.fadeOut(3000);
-	wait(3200);
-	stopSounds();
-	startChapter6();
-	return true;
+	vm.wait(3200);
+	vm.stopSounds();
+	vm.startChapter6();
 }
 
-void NextBigThingEngine::drawJungle() {
-	const Actor &dan = _actors[kJungleDan];
-	drawActor(true);
-	drawAnimation(kElevatorChunk, _actors[kElevator].frame());
-	drawAnimation(kTobbyChunk, _actors[kTobby].frame());
-	drawAnimation(kDanChunk, dan.frame() + (dan.state() == kDanTalks ? face(_speaking && !isPlayerTalking()) : 0));
-	drawActor(false);
+void Scene506::draw(NextBigThingEngine &vm) const {
+	const Actor &dan = vm._actors[kJungleDan];
+	vm.drawActor(true);
+	vm.drawAnimation(kElevatorChunk, vm._actors[kElevator].frame());
+	vm.drawAnimation(kTobbyChunk, vm._actors[kTobby].frame());
+	vm.drawAnimation(kDanChunk, dan.frame() + (dan.state() == kDanTalks ? vm.face(vm._speaking && !vm.isPlayerTalking()) : 0));
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::advanceJungle() {
-	advanceElevator();
-	_actors[kJungleDan].advance();
-	advanceJungleTobby();
+void Scene506::advance(NextBigThingEngine &vm) const {
+	vm.advanceElevator();
+	vm._actors[kJungleDan].advance();
+	advanceTobby(vm);
 }
 
-void NextBigThingEngine::setUpJungleTobby() {
+void Scene506::setUpTobby(NextBigThingEngine &vm) {
 	// It is in the jungle of the second part of the dream too.
 	static const AnimationState tobbyStates[] = {{29, 29, 0}, {32, 38, 2}, {0, 19, 2}, {21, 29, 0}};
-	_actors[kTobby].setStates(tobbyStates);
-	_sceneValues[kTobbyPause] = gameTime() + _random.getRandomNumber(9999);
+	vm._actors[kTobby].setStates(tobbyStates);
+	vm._sceneValues[kTobbyPause] = vm.gameTime() + vm._random.getRandomNumber(9999);
 }
 
-void NextBigThingEngine::advanceJungleTobby() {
-	const bool first = _state.room == kJungle;
+void Scene506::advanceTobby(NextBigThingEngine &vm) {
+	const bool first = vm._state.room == kJungle;
 	const float side = first ? 0.7f : 0.3f;
-	Actor &tobby = _actors[kTobby];
-	Effect &voice = _ownEffects[3];
-	int &pause = _sceneValues[kTobbyPause], &turns = _sceneValues[kTobbyTurns];
-	if (tobby.state() == kTobbyIsAway && pause < (int)gameTime())
+	Actor &tobby = vm._actors[kTobby];
+	Effect &voice = vm._ownEffects[3];
+	int &pause = vm._sceneValues[kTobbyPause], &turns = vm._sceneValues[kTobbyTurns];
+	if (tobby.state() == kTobbyIsAway && pause < (int)vm.gameTime())
 		tobby.set(kTobbyComes);
 	else if (tobby.state() == kTobbyLooksAround && tobby.isAtEnd())
 		tobby.set(turns-- ? kTobbyLooksAround : kTobbyLeaves);
@@ -109,38 +112,38 @@ void NextBigThingEngine::advanceJungleTobby() {
 	switch (tobby.state()) {
 	case kTobbyComes:
 		if (tobby.frame() == 34)
-			playEffect(_ownEffects[2], 141, side, 1);
+			vm.playEffect(vm._ownEffects[2], 141, side, 1);
 		else if (tobby.frame() == 35)
-			playEffect(voice, 140, side, 1, GameAudio::kLoop);
-		turns = 3 + _random.getRandomNumber(3);
+			vm.playEffect(voice, 140, side, 1, GameAudio::kLoop);
+		turns = 3 + vm._random.getRandomNumber(3);
 		break;
 	case kTobbyLeaves:
 		if (tobby.frame() == (first ? 27u : 23u))
 			voice.fadeOut(1000);
 		else if (tobby.frame() == 27)
-			playEffect(_ownEffects[2], 144, side, 0.5f);
-		pause = gameTime() + 5000 + _random.getRandomNumber(9999);
+			vm.playEffect(vm._ownEffects[2], 144, side, 0.5f);
+		pause = vm.gameTime() + 5000 + vm._random.getRandomNumber(9999);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::talkToWish() {
+void Scene506::talkToWish(NextBigThingEngine &vm) {
 	// Dan does not know many words: he has the same answer for whatever Liz says.
-	_dialogue.clear();
+	vm._dialogue.clear();
 	for (uint menu = 0; menu < 3; ++menu) {
 		const uint line = 10 * (menu + 1), next = menu < 2 ? menu + 1 : (uint)Dialogue::kEnd;
 		for (uint i = 0; i < 3; ++i)
-			_dialogue.setOption(menu, i, true, next, 92, line + i, 93, line + 2);
+			vm._dialogue.setOption(menu, i, true, next, 92, line + i, 93, line + 2);
 	}
-	_inConversation = true;
-	while (running()) {
-		choose();
-		if (!_dialogue.advance())
+	vm._inConversation = true;
+	while (vm.running()) {
+		vm.choose();
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
+	vm._inConversation = false;
 }
 
 } // End of namespace NextBigThing
