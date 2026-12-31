@@ -22,7 +22,7 @@
 #ifndef HOLLYWOOD_TNBT_SCENES_SCENE_H
 #define HOLLYWOOD_TNBT_SCENES_SCENE_H
 
-#include "common/scummsys.h"
+#include "common/rect.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -239,6 +239,64 @@ enum Flag {
 	kVisitedRoom517, kWentToElevator517,
 	kFlagCount
 };
+
+enum { kNightNoise, kPartyNoise };
+enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord, kThemeMusic, kSceneMusic };
+// In chapter 2 the ship and the storeroom have a music of their own. The one of a movie can go on after it.
+enum { kDayMusic, kShipMusic, kStoreroomMusic, kMovieMusic = 7 };
+// In the temple of chapter 3 the characters have their own music, and another one is for the embraces.
+enum { kTempleMusic, kCharacterMusic, kLoveMusic, kShellGameMusic = 6 };
+// In the dream of chapter 5 each place has its own music, and a moment of the story can have another one. The instruments
+// of the orchestra take the first channels, one each.
+enum { kMomentMusic, kOrchestraMusic, kPaintingMusic, kCrocodileMusic, kStudioMusic = 5, kJungleMusic, kFilmSetMusic };
+// In chapter 4 some rooms have their own music, and the robot is the theme. When Liz whistles one hears her in the music.
+enum { kZeppelinMusic, kTrophyRoomMusic, kBoxMusic, kStaircaseMusic = 5, kArmchairMusic, kWhistleMusic, kLastMusic };
+// Chapter 6 has a music for the laboratory and its caves, and one for the studios above them. Dan has one for his great
+// moments, and one for his thoughts.
+enum { kLaboratoryMusic, kCorridorMusic, kGreatMomentMusic, kThoughtMusic };
+// The doors of the elevator are the last actor of the rooms of the dream. Liz can go in when they are half open.
+enum { kElevator = 7 };
+enum ElevatorState { kElevatorOpens, kElevatorIsHalfOpen, kElevatorIsOpen, kElevatorCloses, kElevatorIsClosed };
+
+class NextBigThingEngine;
+
+// Room descriptors share immutable scene handlers. The engine owns the runtime state.
+class NextBigThingScene {
+protected:
+	~NextBigThingScene() = default;
+
+public:
+	// The characters and the hotspots of the room. A saved game that starts here runs only init.
+	virtual void init(NextBigThingEngine &vm) const {}
+	// The player comes in from the place of the entrance, unless the way in is a part of the story.
+	virtual void enter(NextBigThingEngine &vm, uint way, bool atOnce) const;
+
+	virtual void advance(NextBigThingEngine &vm) const {}
+	// A dialogue goes on when everybody is in a place where one can talk.
+	virtual bool areActorsStill(const NextBigThingEngine &vm) const { return true; }
+	virtual void runDialogueEvent(NextBigThingEngine &vm, byte event) const {}
+	// A close-up shows who says a line.
+	virtual void showSpeaker(NextBigThingEngine &vm, uint row, uint variant) const {}
+
+	virtual void draw(NextBigThingEngine &vm) const;
+	// 0 in front of all that a scene draws, 1 behind it. In some rooms the player can be behind something more.
+	virtual uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const { return 0; }
+	// Something else can move together with the player, behind it or in front.
+	virtual bool isCompanionInFront() const { return false; }
+
+	// It is false where a click on the floor does nothing.
+	virtual bool adjustWalkTarget(const NextBigThingEngine &vm, Common::Point &target) const { return true; }
+	virtual void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {}
+	// A click can end what the characters are doing. It is true when nothing more has to come from that click.
+	virtual bool interrupt(NextBigThingEngine &vm) const { return false; }
+};
+
+struct Room {
+	SceneId id;
+	const NextBigThingScene &scene;
+};
+
+extern const Room kScene101;
 
 } // End of namespace NextBigThing
 } // End of namespace Hollywood

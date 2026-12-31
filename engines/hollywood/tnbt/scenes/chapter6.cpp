@@ -271,6 +271,7 @@ void NextBigThingEngine::playEnding() {
 	_closeup.free();
 	_light = 1;
 	_state = State();
+	_scene = &kScene101.scene;
 	if (chooseDifficulty())
 		startChapter1(0);
 }

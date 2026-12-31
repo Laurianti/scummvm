@@ -162,6 +162,7 @@ Common::Error NextBigThingEngine::loadGameStream(Common::SeekableReadStream *str
 		stopSounds();
 		_state = previous.state;
 		_room = RoomInfo();
+		_scene = &kScene101.scene;
 	} else if (!resumeGame(previous)) {
 		fail("Cannot load a scene");
 	}

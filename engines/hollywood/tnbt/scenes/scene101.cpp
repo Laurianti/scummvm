@@ -26,47 +26,87 @@ namespace NextBigThing {
 
 enum { kGrassChunk = 4, kCarChunk, kDanChunk, kHeadlightChunk, kTakeChunk, kTicketsChunk, kTrunkChunk, kTrunkLidChunk, kTalkChunk };
 enum { kMansionSpot = 1, kDanSpot, kTrunkSpot, kHipFlaskSpot, kHoodSpot, kHeadlightSpot };
+enum { kDanActor };
+enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
 
-void NextBigThingEngine::enterParkingLot() {
+class Scene101 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	bool areActorsStill(const NextBigThingEngine &vm) const override { return isDanStill(vm); }
+	void runDialogueEvent(NextBigThingEngine &vm, byte event) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &, Common::Point, byte zone) const override { return zone == 6; }
+	bool adjustWalkTarget(const NextBigThingEngine &vm, Common::Point &target) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static bool isDanStill(const NextBigThingEngine &vm);
+	static void danAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void giveTicketsToDan(NextBigThingEngine &vm);
+	static void quarrelWithDan(NextBigThingEngine &vm);
+	static void leanOnCar(NextBigThingEngine &vm, bool closer);
+	static void talkToDan(NextBigThingEngine &vm);
+	static void setUpDanDialogue(NextBigThingEngine &vm);
+	static void danReply(NextBigThingEngine &vm, uint menu, uint option);
+	static void trunkAction(NextBigThingEngine &vm, Verb verb);
+	static void hipFlaskAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void hoodAction(NextBigThingEngine &vm, Verb verb, byte item);
+};
+
+static const Scene101 kParkingLotScene;
+
+const Room kScene101 = {kParkingLot, kParkingLotScene};
+
+void Scene101::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {
 		{0, 0, kDanAway}, {24, 24, kDanWaits}, {1, 24, kDanWaits}, {43, 69, kDanWaits}, {71, 99, kDanWaits},
 		{101, 104, kDanListens}, {105, 105, kDanListens}, {104, 101, kDanWaits}
 	};
-	Actor &dan = _actors[kDanActor];
+	Actor &dan = vm._actors[kDanActor];
 	dan.setStates(danStates);
-	updateParkingLot();
-	if (_state.flags[kChapter1Phase]) {
+	updateRoom(vm);
+	if (vm._state.flags[kChapter1Phase]) {
 		dan.set(kDanAway);
 	} else {
 		static const DanState states[] = {kDanGestures, kDanLooksUp, kDanDrinks};
-		dan.set(states[_random.getRandomNumber(2)]);
-		dan.setFrame(dan.frame() + _random.getRandomNumber(23));
+		dan.set(states[vm._random.getRandomNumber(2)]);
+		dan.setFrame(dan.frame() + vm._random.getRandomNumber(23));
 	}
 }
 
-void NextBigThingEngine::updateParkingLot() {
-	// Dan leaves his hip flask on the car. He does not let anybody go to the trunk.
-	const bool away = _state.flags[kChapter1Phase] != 0;
-	const bool flask = away && !_state.flags[kTakenHipFlask];
-	_map.change(RoomMap::kZone, 4, 0);
-	_map.change(RoomMap::kHotspot, kDanSpot, away ? 0 : kDanSpot);
-	_map.change(RoomMap::kHotspot, kHipFlaskSpot, flask ? kHipFlaskSpot : 0);
-	_map.change(RoomMap::kHotspot, kHeadlightSpot, flask ? kHipFlaskSpot : kHoodSpot);
-	_room.hotspots[kTrunkSpot].approaches[kUse] = away ? RoomInfo::kWalk : RoomInfo::kTurn;
+void Scene101::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
+	if (way == 2)
+		quarrelWithDan(vm);
+	else
+		vm.comeIn(way, atOnce);
 }
 
-bool NextBigThingEngine::isDanStill() const {
-	const byte state = _actors[kDanActor].state();
+void Scene101::updateRoom(NextBigThingEngine &vm) {
+	// Dan leaves his hip flask on the car. He does not let anybody go to the trunk.
+	const bool away = vm._state.flags[kChapter1Phase] != 0;
+	const bool flask = away && !vm._state.flags[kTakenHipFlask];
+	vm._map.change(RoomMap::kZone, 4, 0);
+	vm._map.change(RoomMap::kHotspot, kDanSpot, away ? 0 : kDanSpot);
+	vm._map.change(RoomMap::kHotspot, kHipFlaskSpot, flask ? kHipFlaskSpot : 0);
+	vm._map.change(RoomMap::kHotspot, kHeadlightSpot, flask ? kHipFlaskSpot : kHoodSpot);
+	vm._room.hotspots[kTrunkSpot].approaches[kUse] = away ? RoomInfo::kWalk : RoomInfo::kTurn;
+}
+
+bool Scene101::isDanStill(const NextBigThingEngine &vm) {
+	const byte state = vm._actors[kDanActor].state();
 	return state == kDanWaits || state == kDanListens;
 }
 
-void NextBigThingEngine::advanceDan() {
-	Actor &dan = _actors[kDanActor];
+void Scene101::advance(NextBigThingEngine &vm) const {
+	Actor &dan = vm._actors[kDanActor];
 	if (dan.state() != kDanWaits) {
 		dan.advance();
 		return;
 	}
-	const uint roll = _inConversation ? 0 : _random.getRandomNumber(99);
+	const uint roll = vm._inConversation ? 0 : vm._random.getRandomNumber(99);
 	if (roll == 1 || roll == 2)
 		dan.set(kDanDrinks);
 	else if (roll >= 3 && roll <= 5)
@@ -75,356 +115,368 @@ void NextBigThingEngine::advanceDan() {
 		dan.set(kDanLooksUp);
 }
 
-void NextBigThingEngine::drawParkingLot() {
-	if (_state.flags[kChapter1Phase])
-		drawAnimation(kHeadlightChunk, _state.flags[kTakenHipFlask] ? 0 : 1);
-	// Behind the car the player is also behind Dan.
-	drawActor(true);
-	if (!_state.flags[kChapter1Phase]) {
-		drawAnimation(kDanChunk, _actors[kDanActor].frame() + (isDanStill() ? face(_speaking && _speaker == TextStore::kDanSpeaker) : 0));
-	}
-	drawActor(false);
-	drawAnimation(kGrassChunk, 0);
+void Scene101::runDialogueEvent(NextBigThingEngine &vm, byte event) const {
+	vm._actors[kDanActor].set(event == 1 ? kDanTurns : kDanDrinks);
 }
 
-void NextBigThingEngine::parkingLotAction(byte spot, Verb verb, byte item) {
+void Scene101::draw(NextBigThingEngine &vm) const {
+	if (vm._state.flags[kChapter1Phase])
+		vm.drawAnimation(kHeadlightChunk, vm._state.flags[kTakenHipFlask] ? 0 : 1);
+	// Behind the car the player is also behind Dan.
+	vm.drawActor(true);
+	if (!vm._state.flags[kChapter1Phase]) {
+		vm.drawAnimation(kDanChunk, vm._actors[kDanActor].frame() +
+			(isDanStill(vm) ? vm.face(vm._speaking && vm._speaker == TextStore::kDanSpeaker) : 0));
+	}
+	vm.drawActor(false);
+	vm.drawAnimation(kGrassChunk, 0);
+}
+
+bool Scene101::adjustWalkTarget(const NextBigThingEngine &, Common::Point &target) const {
+	// The player does not stop in front of Dan.
+	if (target.x > 739 && target.x < 808)
+		target.x = target.x > 773 ? 808 : 739;
+	return true;
+}
+
+void Scene101::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
 	switch (spot) {
 	case kDanSpot:
-		danAction(verb, item);
+		danAction(vm, verb, item);
 		break;
 	case kTrunkSpot:
-		trunkAction(verb);
+		trunkAction(vm, verb);
 		break;
 	case kHipFlaskSpot:
-		hipFlaskAction(verb, item);
+		hipFlaskAction(vm, verb, item);
 		break;
 	case kHoodSpot:
-		hoodAction(verb, item);
+		hoodAction(vm, verb, item);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::danAction(Verb verb, byte item) {
+void Scene101::danAction(NextBigThingEngine &vm, Verb verb, byte item) {
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook)
-			say(2, _state.flags[kVisitedHall] ? 1 : 0);
+			vm.say(2, vm._state.flags[kVisitedHall] ? 1 : 0);
 		else
-			talkToDan();
+			talkToDan(vm);
 		break;
 	case kTapeRecorder:
 	case kPressPass:
-		say(4, 0);
+		vm.say(4, 0);
 		break;
 	case kGlasses:
 	case kVest:
 	case kPigment:
-		say(5, 0);
+		vm.say(5, 0);
 		break;
 	case kJacket:
-		say(6, 0);
+		vm.say(6, 0);
 		break;
 	case kTickets:
-		_state.flags[kTriedTickets] = 1;
-		if (_state.flags[kVisitedHall])
-			giveTicketsToDan();
+		vm._state.flags[kTriedTickets] = 1;
+		if (vm._state.flags[kVisitedHall])
+			giveTicketsToDan(vm);
 		else
-			say(7, 0);
+			vm.say(7, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::giveTicketsToDan() {
-	const RoomInfo::Hotspot &hotspot = _room.hotspots[kDanSpot];
-	_held = 0;
-	walkInView(hotspot.walkPoint, hotspot.facing);
-	_inConversation = true;
-	say(7, 1);
-	waitForActor(kDanActor, kDanWaits);
-	_actors[kDanActor].set(kDanTurns);
-	waitForActor(kDanActor, kDanListens);
-	say(7, 2);
-	say(7, 3);
-	_inConversation = false;
-	animate(kTicketsChunk, 1, 12);
+void Scene101::giveTicketsToDan(NextBigThingEngine &vm) {
+	const RoomInfo::Hotspot &hotspot = vm._room.hotspots[kDanSpot];
+	vm._held = 0;
+	vm.walkInView(hotspot.walkPoint, hotspot.facing);
+	vm._inConversation = true;
+	vm.say(7, 1);
+	vm.waitForActor(kDanActor, kDanWaits);
+	vm._actors[kDanActor].set(kDanTurns);
+	vm.waitForActor(kDanActor, kDanListens);
+	vm.say(7, 2);
+	vm.say(7, 3);
+	vm._inConversation = false;
+	vm.animate(kTicketsChunk, 1, 12);
 
 	// Dan goes to the party, and the owner of the office leaves his place to follow him.
 	const uint kFade = 4000;
-	_musics[kNightMusic].leave();
-	playMovie("VA07");
-	_musics[kPartyMusic].fadeTo(0, kFade);
-	_noises[kPartyNoise].fadeOut(kFade);
-	playNoise(kNightNoise, 0, kNoiseVolume, 0.5f, kFade);
-	resumeMusic(kNightMusic, kMusicVolume, 0.5f, kFade);
-	_state.flags[kChapter1Phase] = 1;
-	_actors[kDanActor].set(kDanAway);
-	updateParkingLot();
-	showGoal(2, TextStore::textId(_room.id, 7, 40));
+	vm._musics[kNightMusic].leave();
+	vm.playMovie("VA07");
+	vm._musics[kPartyMusic].fadeTo(0, kFade);
+	vm._noises[kPartyNoise].fadeOut(kFade);
+	vm.playNoise(kNightNoise, 0, kNoiseVolume, 0.5f, kFade);
+	vm.resumeMusic(kNightMusic, kMusicVolume, 0.5f, kFade);
+	vm._state.flags[kChapter1Phase] = 1;
+	vm._actors[kDanActor].set(kDanAway);
+	updateRoom(vm);
+	vm.showGoal(2, TextStore::textId(vm._room.id, 7, 40));
 }
 
-void NextBigThingEngine::quarrelWithDan() {
+void Scene101::quarrelWithDan(NextBigThingEngine &vm) {
 	// The player has seen the hall, and cannot get to the office without some help.
-	const RoomInfo::Hotspot &hotspot = _room.hotspots[kDanSpot];
-	placePlayer(hotspot.walkPoint, hotspot.facing);
-	hold(kTalkChunk, 34, -1, true);
-	_actors[kDanActor].set(kDanListens);
-	_inConversation = true;
+	const RoomInfo::Hotspot &hotspot = vm._room.hotspots[kDanSpot];
+	vm.placePlayer(hotspot.walkPoint, hotspot.facing);
+	vm.hold(kTalkChunk, 34, -1, true);
+	vm._actors[kDanActor].set(kDanListens);
+	vm._inConversation = true;
 	for (uint i = 80; i <= 90; ++i)
-		say(0, i);
-	_inConversation = false;
-	_actors[kDanActor].set(kDanTurnsBack);
-	_state.flags[kQuarrelled] = 1;
-	showGoal(2, TextStore::textId(_room.id, 0, 91));
-	_animation = -1;
+		vm.say(0, i);
+	vm._inConversation = false;
+	vm._actors[kDanActor].set(kDanTurnsBack);
+	vm._state.flags[kQuarrelled] = 1;
+	vm.showGoal(2, TextStore::textId(vm._room.id, 0, 91));
+	vm._animation = -1;
 }
 
-void NextBigThingEngine::leanOnCar(bool closer) {
+void Scene101::leanOnCar(NextBigThingEngine &vm, bool closer) {
 	if (closer) {
-		animate(kTalkChunk, 27, 32);
-		playStep(0.63f);
-		playEffect(41, 0.57f);
+		vm.animate(kTalkChunk, 27, 32);
+		vm.playStep(0.63f);
+		vm.playEffect(41, 0.57f);
 	} else {
-		animate(kTalkChunk, 33, 28);
-		playEffect(40, 0.62f, 0.6f);
+		vm.animate(kTalkChunk, 33, 28);
+		vm.playEffect(40, 0.62f, 0.6f);
 	}
-	hold(kTalkChunk, closer ? 34 : 8, -1, true);
+	vm.hold(kTalkChunk, closer ? 34 : 8, -1, true);
 }
 
-void NextBigThingEngine::talkToDan() {
-	animate(kTalkChunk, 1, 7);
-	playEffect(40, 0.62f, 0.6f);
-	hold(kTalkChunk, 8, -1, true);
-	_inConversation = true;
-	say(90, 0);
-	waitForActor(kDanActor, kDanWaits);
-	_actors[kDanActor].set(kDanTurns);
-	waitForActors();
-	say(91, 0);
-	_actors[kDanActor].set(kDanTurnsBack);
-	waitForActors();
+void Scene101::talkToDan(NextBigThingEngine &vm) {
+	vm.animate(kTalkChunk, 1, 7);
+	vm.playEffect(40, 0.62f, 0.6f);
+	vm.hold(kTalkChunk, 8, -1, true);
+	vm._inConversation = true;
+	vm.say(90, 0);
+	vm.waitForActor(kDanActor, kDanWaits);
+	vm._actors[kDanActor].set(kDanTurns);
+	vm.waitForActors();
+	vm.say(91, 0);
+	vm._actors[kDanActor].set(kDanTurnsBack);
+	vm.waitForActors();
 
-	setUpDanDialogue();
-	while (running()) {
-		const int option = choose();
+	setUpDanDialogue(vm);
+	while (vm.running()) {
+		const int option = vm.choose();
 		if (option < 0) {
-			if (_frame == 34)
-				leanOnCar(false);
-			say(92, 40);
-			if (_random.getRandomBit())
-				say(93, 40);
+			if (vm._frame == 34)
+				leanOnCar(vm, false);
+			vm.say(92, 40);
+			if (vm._random.getRandomBit())
+				vm.say(93, 40);
 			break;
 		}
-		danReply(_dialogue.menu(), option);
-		if (!_dialogue.advance())
+		danReply(vm, vm._dialogue.menu(), option);
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
-	animate(kTalkChunk, 7, 1);
-	playStep(0.63f);
+	vm._inConversation = false;
+	vm.animate(kTalkChunk, 7, 1);
+	vm.playStep(0.63f);
 }
 
-void NextBigThingEngine::setUpDanDialogue() {
-	const byte *flags = _state.flags;
-	_dialogue.clear();
+void Scene101::setUpDanDialogue(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
+	vm._dialogue.clear();
 	// What to talk about. The question about the punishment comes out when Dan knows who writes the interviews.
 	if (!flags[kThreatenedDan])
-		_dialogue.setOption(0, 0, true, 0, 92, 0, 93, 0);
-	_dialogue.setOption(0, 1, flags[kThreatenedDan], 1, 92, 3);
+		vm._dialogue.setOption(0, 0, true, 0, 92, 0, 93, 0);
+	vm._dialogue.setOption(0, 1, flags[kThreatenedDan], 1, 92, 3);
 	if (!flags[kVisitedVestibule])
-		_dialogue.setOption(0, 2, true, 2, 92, 10);
+		vm._dialogue.setOption(0, 2, true, 2, 92, 10);
 	else if (!flags[kAskedForHelp])
-		_dialogue.setOption(0, 6, true, 4, 92, 30, 93, 30);
+		vm._dialogue.setOption(0, 6, true, 4, 92, 30, 93, 30);
 	else
-		_dialogue.setOption(0, 7, true, 4, 92, 32);
+		vm._dialogue.setOption(0, 7, true, 4, 92, 32);
 	if (!flags[kAccusedDan] && flags[kToldStory])
-		_dialogue.setOption(0, 3, true, 3, 92, 15, 93, 15, true, false, 2, 1);
+		vm._dialogue.setOption(0, 3, true, 3, 92, 15, 93, 15, true, false, 2, 1);
 	else if (!flags[kAskedAntifreeze])
-		_dialogue.setOption(0, 4, true, 0, 92, 16, 93, 16);
+		vm._dialogue.setOption(0, 4, true, 0, 92, 16, 93, 16);
 	else
-		_dialogue.setOption(0, 5, true, 0, 92, 20, 93, 20);
-	if (_random.getRandomBit())
-		_dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 40, 93, 40);
+		vm._dialogue.setOption(0, 5, true, 0, 92, 20, 93, 20);
+	if (vm._random.getRandomBit())
+		vm._dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 40, 93, 40);
 	else
-		_dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 40);
+		vm._dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 40);
 
 	// Why has Dan been punished? There are three guesses each time.
-	_dialogue.setOption(1, 0, false, 1, 94, 0, 95, 0);
-	_dialogue.setOption(1, 1, false, 1, 94, 1, 95, 1);
-	_dialogue.setOption(1, 2, false, 1, 94, 3, 95, 3);
-	_dialogue.setOption(1, 3, false, 1, 94, 10, 95, 10);
-	_dialogue.setOption(1, 4, false, 1, 94, 11, 95, 11);
-	_dialogue.setOption(1, 5, false, 1, 94, 12, 95, 12, true, false, 2, 1);
-	_dialogue.setOption(1, 6, false, 1, 94, 13, 95, 13);
-	_dialogue.setOption(1, 7, false, 1, 94, 14, 95, 14);
-	_dialogue.setOption(1, 8, false, 1, 94, 4, 0, 0, true, true);
-	_dialogue.showOptions(1, 3, flags[kAskedFault] ? 9 : 8, _random);
-	_dialogue.setOption(1, 19, true, 0, 94, 20, 95, 20);
+	vm._dialogue.setOption(1, 0, false, 1, 94, 0, 95, 0);
+	vm._dialogue.setOption(1, 1, false, 1, 94, 1, 95, 1);
+	vm._dialogue.setOption(1, 2, false, 1, 94, 3, 95, 3);
+	vm._dialogue.setOption(1, 3, false, 1, 94, 10, 95, 10);
+	vm._dialogue.setOption(1, 4, false, 1, 94, 11, 95, 11);
+	vm._dialogue.setOption(1, 5, false, 1, 94, 12, 95, 12, true, false, 2, 1);
+	vm._dialogue.setOption(1, 6, false, 1, 94, 13, 95, 13);
+	vm._dialogue.setOption(1, 7, false, 1, 94, 14, 95, 14);
+	vm._dialogue.setOption(1, 8, false, 1, 94, 4, 0, 0, true, true);
+	vm._dialogue.showOptions(1, 3, flags[kAskedFault] ? 9 : 8, vm._random);
+	vm._dialogue.setOption(1, 19, true, 0, 94, 20, 95, 20);
 
 	// Big Albert.
-	_dialogue.setOption(2, 0, true, 2, 94, 30, 95, 30);
-	_dialogue.setOption(2, 1, true, 2, 94, 32);
-	_dialogue.setOption(2, 2, true, 2, 94, 40, 95, 40);
-	_dialogue.setOption(2, 3, true, 2, 94, 42, 95, 42);
-	_dialogue.setOption(2, 19, true, 0, 94, 44);
+	vm._dialogue.setOption(2, 0, true, 2, 94, 30, 95, 30);
+	vm._dialogue.setOption(2, 1, true, 2, 94, 32);
+	vm._dialogue.setOption(2, 2, true, 2, 94, 40, 95, 40);
+	vm._dialogue.setOption(2, 3, true, 2, 94, 42, 95, 42);
+	vm._dialogue.setOption(2, 19, true, 0, 94, 44);
 
 	// Dan has to apologize.
-	_dialogue.setOption(3, 0, true, 3, 96, 0, 97, 0, true, false, 2, 2);
-	_dialogue.setOption(3, 1, true, 3, 96, 1, 97, 1);
-	_dialogue.setOption(3, 2, true, 3, 96, 2, 97, 2);
-	_dialogue.setOption(3, 19, true, 0, 96, 3, 97, 3);
+	vm._dialogue.setOption(3, 0, true, 3, 96, 0, 97, 0, true, false, 2, 2);
+	vm._dialogue.setOption(3, 1, true, 3, 96, 1, 97, 1);
+	vm._dialogue.setOption(3, 2, true, 3, 96, 2, 97, 2);
+	vm._dialogue.setOption(3, 19, true, 0, 96, 3, 97, 3);
 
 	// The boxing match.
-	_dialogue.setOption(4, 0, true, 4, 96, 10, 97, 10);
+	vm._dialogue.setOption(4, 0, true, 4, 96, 10, 97, 10);
 	if (!flags[kAskedPunishment])
-		_dialogue.setOption(4, 1, true, 4, 96, 11, 97, 11);
+		vm._dialogue.setOption(4, 1, true, 4, 96, 11, 97, 11);
 	else
-		_dialogue.setOption(4, 2, true, 4, 96, 14, 97, 14, true, false, 2, 1);
+		vm._dialogue.setOption(4, 2, true, 4, 96, 14, 97, 14, true, false, 2, 1);
 	if (flags[kMetEdgar])
-		_dialogue.setOption(4, 3, true, 4, 96, 20);
-	_dialogue.setOption(4, 19, true, 0, 96, 22);
+		vm._dialogue.setOption(4, 3, true, 4, 96, 20);
+	vm._dialogue.setOption(4, 19, true, 0, 96, 22);
 }
 
-void NextBigThingEngine::danReply(uint menu, uint option) {
-	byte *flags = _state.flags;
+void Scene101::danReply(NextBigThingEngine &vm, uint menu, uint option) {
+	byte *flags = vm._state.flags;
 	switch (menu * 100 + option) {
 	case 0:
-		_actors[kDanActor].set(kDanTurns);
-		say(92, 1);
-		say(93, 1);
-		say(92, 2);
-		_actors[kDanActor].set(kDanTurnsBack);
-		waitForActors();
-		_dialogue.showOption(0, 1);
+		vm._actors[kDanActor].set(kDanTurns);
+		vm.say(92, 1);
+		vm.say(93, 1);
+		vm.say(92, 2);
+		vm._actors[kDanActor].set(kDanTurnsBack);
+		vm.waitForActors();
+		vm._dialogue.showOption(0, 1);
 		flags[kThreatenedDan] = 1;
 		break;
 	case 1:
 		if (!flags[kAskedFault]) {
-			say(93, 3);
-			say(92, 4);
+			vm.say(93, 3);
+			vm.say(92, 4);
 		} else {
-			say(93, flags[kAskedFault] == 1 ? 5 : 6);
+			vm.say(93, flags[kAskedFault] == 1 ? 5 : 6);
 		}
 		if (flags[kAskedFault] < 2)
 			++flags[kAskedFault];
 		break;
 	case 2: {
-		const bool needlepoint = flags[kAskedOffice] == 1 || (flags[kAskedOffice] && _random.getRandomBit());
+		const bool needlepoint = flags[kAskedOffice] == 1 || (flags[kAskedOffice] && vm._random.getRandomBit());
 		if (needlepoint) {
-			say(93, 12);
+			vm.say(93, 12);
 		} else {
-			_actors[kDanActor].set(kDanTurns);
-			waitForActors();
-			say(93, 10);
+			vm._actors[kDanActor].set(kDanTurns);
+			vm.waitForActors();
+			vm.say(93, 10);
 			if (!flags[kAskedOffice])
-				say(93, 11);
-			_actors[kDanActor].set(kDanTurnsBack);
-			waitForActors();
+				vm.say(93, 11);
+			vm._actors[kDanActor].set(kDanTurnsBack);
+			vm.waitForActors();
 		}
 		if (flags[kAskedOffice] < 2)
 			++flags[kAskedOffice];
 		break;
 	}
 	case 3:
-		_actors[kDanActor].set(kDanTurnsBack);
-		leanOnCar(true);
-		waitForActors();
+		vm._actors[kDanActor].set(kDanTurnsBack);
+		leanOnCar(vm, true);
+		vm.waitForActors();
 		flags[kAccusedDan] = 1;
 		break;
 	case 4:
-		say(92, 17);
+		vm.say(92, 17);
 		flags[kAskedAntifreeze] = 1;
 		break;
 	case 6:
-		leanOnCar(true);
-		say(92, 31);
-		say(93, 31);
-		leanOnCar(false);
+		leanOnCar(vm, true);
+		vm.say(92, 31);
+		vm.say(93, 31);
+		leanOnCar(vm, false);
 		flags[kAskedForHelp] = 1;
 		break;
 	case 101:
-		_actors[kDanActor].set(kDanLooksUp);
-		waitForActors();
-		_actors[kDanActor].set(kDanTurns);
-		waitForActors();
-		say(95, 2);
-		_actors[kDanActor].set(kDanTurnsBack);
-		waitForActors();
+		vm._actors[kDanActor].set(kDanLooksUp);
+		vm.waitForActors();
+		vm._actors[kDanActor].set(kDanTurns);
+		vm.waitForActors();
+		vm.say(95, 2);
+		vm._actors[kDanActor].set(kDanTurnsBack);
+		vm.waitForActors();
 		break;
 	case 105:
 	case 402:
-		_actors[kDanActor].set(kDanTurnsBack);
-		waitForActors();
+		vm._actors[kDanActor].set(kDanTurnsBack);
+		vm.waitForActors();
 		if (menu == 4)
-			say(97, 13);
+			vm.say(97, 13);
 		break;
 	case 107:
-		leanOnCar(true);
-		say(94, 15);
-		_actors[kDanActor].set(kDanTurns);
-		waitForActors();
-		say(95, 15);
-		say(95, 16);
-		_actors[kDanActor].set(kDanTurnsBack);
-		leanOnCar(false);
-		waitForActors();
+		leanOnCar(vm, true);
+		vm.say(94, 15);
+		vm._actors[kDanActor].set(kDanTurns);
+		vm.waitForActors();
+		vm.say(95, 15);
+		vm.say(95, 16);
+		vm._actors[kDanActor].set(kDanTurnsBack);
+		leanOnCar(vm, false);
+		vm.waitForActors();
 		break;
 	case 108:
-		say(94, 5);
-		_actors[kDanActor].set(kDanTurns);
-		waitForActors();
-		say(95, 5);
-		say(94, 6);
-		say(95, 6);
-		_actors[kDanActor].set(kDanTurnsBack);
-		waitForActors();
+		vm.say(94, 5);
+		vm._actors[kDanActor].set(kDanTurns);
+		vm.waitForActors();
+		vm.say(95, 5);
+		vm.say(94, 6);
+		vm.say(95, 6);
+		vm._actors[kDanActor].set(kDanTurnsBack);
+		vm.waitForActors();
 		break;
 	case 119:
-		if (flags[kStoppedGuessing] == 1 || (flags[kStoppedGuessing] == 2 && _random.getRandomNumber(99) < 25))
-			say(95, 21);
+		if (flags[kStoppedGuessing] == 1 || (flags[kStoppedGuessing] == 2 && vm._random.getRandomNumber(99) < 25))
+			vm.say(95, 21);
 		if (flags[kStoppedGuessing] < 2)
 			++flags[kStoppedGuessing];
 		break;
 	case 200:
-		say(94, 31);
+		vm.say(94, 31);
 		break;
 	case 201: {
-		const uint variant = 32 + (flags[kDiscussedMonsters] < 3 ? flags[kDiscussedMonsters]++ : _random.getRandomNumber(2));
-		say(95, variant);
+		const uint variant = 32 + (flags[kDiscussedMonsters] < 3 ? flags[kDiscussedMonsters]++ : vm._random.getRandomNumber(2));
+		vm.say(95, variant);
 		if (variant == 34)
-			say(94, 35);
+			vm.say(94, 35);
 		break;
 	}
 	case 202:
-		say(95, 41);
+		vm.say(95, 41);
 		break;
 	case 203:
-		leanOnCar(true);
-		say(94, 43);
-		say(95, 43);
-		leanOnCar(false);
+		leanOnCar(vm, true);
+		vm.say(94, 43);
+		vm.say(95, 43);
+		leanOnCar(vm, false);
 		break;
 	case 319:
-		leanOnCar(false);
+		leanOnCar(vm, false);
 		break;
 	case 401:
-		say(97, 12);
-		say(97, 13);
+		vm.say(97, 12);
+		vm.say(97, 13);
 		flags[kAskedPunishment] = 1;
 		break;
 	case 403:
 		if (!flags[kTakenTickets]) {
-			say(97, 20);
-			say(96, 21);
+			vm.say(97, 20);
+			vm.say(96, 21);
 		} else {
-			_actors[kDanActor].set(kDanTurns);
-			waitForActors();
-			say(97, 21);
-			_actors[kDanActor].set(kDanTurnsBack);
-			waitForActors();
+			vm._actors[kDanActor].set(kDanTurns);
+			vm.waitForActors();
+			vm.say(97, 21);
+			vm._actors[kDanActor].set(kDanTurnsBack);
+			vm.waitForActors();
 		}
 		break;
 	default:
@@ -432,103 +484,103 @@ void NextBigThingEngine::danReply(uint menu, uint option) {
 	}
 }
 
-void NextBigThingEngine::trunkAction(Verb verb) {
+void Scene101::trunkAction(NextBigThingEngine &vm, Verb verb) {
 	if (verb == kLook) {
-		if (_state.flags[kChapter1Phase]) {
-			speak(TextStore::textId(0, 5, 1));
+		if (vm._state.flags[kChapter1Phase]) {
+			vm.speak(TextStore::textId(0, 5, 1));
 		} else {
 			// The player wonders what is in there, until Dan has said that it cannot open it. Then either thing.
-			const bool tried = _state.flags[kTriedTrunk] && (!_state.flags[kSeenTrunk] || _random.getRandomBit());
+			const bool tried = vm._state.flags[kTriedTrunk] && (!vm._state.flags[kSeenTrunk] || vm._random.getRandomBit());
 			if (tried)
-				_state.flags[kSeenTrunk] = 1;
-			say(8, tried ? 1 : 0);
+				vm._state.flags[kSeenTrunk] = 1;
+			vm.say(8, tried ? 1 : 0);
 		}
-	} else if (_state.flags[kChapter1Phase]) {
-		animate(kTrunkChunk, 1, 5, kTrunkLidChunk);
-		playEffect(42, 0.32f, 0.7f);
-		animate(kTrunkChunk, 6, 13, kTrunkLidChunk);
-		hold(kTrunkChunk, 13, kTrunkLidChunk);
-		if (_state.flags[kTakenCan]) {
-			say(9, 13);
+	} else if (vm._state.flags[kChapter1Phase]) {
+		vm.animate(kTrunkChunk, 1, 5, kTrunkLidChunk);
+		vm.playEffect(42, 0.32f, 0.7f);
+		vm.animate(kTrunkChunk, 6, 13, kTrunkLidChunk);
+		vm.hold(kTrunkChunk, 13, kTrunkLidChunk);
+		if (vm._state.flags[kTakenCan]) {
+			vm.say(9, 13);
 		} else {
-			say(9, 10);
-			take(kCan, 9, 11);
-			if (_state.flags[kTriedTrunk])
-				say(9, 12);
-			_state.flags[kTakenCan] = 1;
+			vm.say(9, 10);
+			vm.take(kCan, 9, 11);
+			if (vm._state.flags[kTriedTrunk])
+				vm.say(9, 12);
+			vm._state.flags[kTakenCan] = 1;
 		}
-		animate(kTrunkChunk, 12, 7, kTrunkLidChunk);
-		playEffect(43, 0.32f, 0.7f);
-		animate(kTrunkChunk, 6, 1, kTrunkLidChunk);
-	} else if (_state.flags[kTriedTrunk]) {
-		say(8, 1);
+		vm.animate(kTrunkChunk, 12, 7, kTrunkLidChunk);
+		vm.playEffect(43, 0.32f, 0.7f);
+		vm.animate(kTrunkChunk, 6, 1, kTrunkLidChunk);
+	} else if (vm._state.flags[kTriedTrunk]) {
+		vm.say(8, 1);
 	} else {
-		walkInView(_room.hotspots[kDanSpot].walkPoint, _room.hotspots[kDanSpot].facing);
-		_inConversation = true;
-		say(9, 0);
-		waitForActor(kDanActor, kDanWaits);
-		_actors[kDanActor].set(kDanTurns);
-		waitForActor(kDanActor, kDanListens);
+		vm.walkInView(vm._room.hotspots[kDanSpot].walkPoint, vm._room.hotspots[kDanSpot].facing);
+		vm._inConversation = true;
+		vm.say(9, 0);
+		vm.waitForActor(kDanActor, kDanWaits);
+		vm._actors[kDanActor].set(kDanTurns);
+		vm.waitForActor(kDanActor, kDanListens);
 		for (uint i = 1; i < 8; ++i)
-			say(9, i);
-		_actors[kDanActor].set(kDanTurnsBack);
-		_inConversation = false;
-		_state.flags[kTriedTrunk] = 1;
+			vm.say(9, i);
+		vm._actors[kDanActor].set(kDanTurnsBack);
+		vm._inConversation = false;
+		vm._state.flags[kTriedTrunk] = 1;
 	}
 }
 
-void NextBigThingEngine::hipFlaskAction(Verb verb, byte item) {
+void Scene101::hipFlaskAction(NextBigThingEngine &vm, Verb verb, byte item) {
 	if (verb == kLook && !item) {
-		say(11, 0);
+		vm.say(11, 0);
 		return;
 	}
 	if (item)
-		say(13, 0);
-	animate(kTakeChunk, 1, 6);
-	_state.flags[kTakenHipFlask] = 1;
-	updateParkingLot();
-	take(kHipFlask, item ? 13 : 12, item ? 1 : 0);
+		vm.say(13, 0);
+	vm.animate(kTakeChunk, 1, 6);
+	vm._state.flags[kTakenHipFlask] = 1;
+	updateRoom(vm);
+	vm.take(kHipFlask, item ? 13 : 12, item ? 1 : 0);
 	if (item) {
 		// The punch goes from the flask to the can.
-		const ItemInfo &info = itemInfo(kCan);
-		playMovie("VA00", true, info.firstFrame, info.lastFrame);
-		say(13, 2);
-		_closeup.free();
-		_state.flags[kFilledCan] = 1;
+		const NextBigThingEngine::ItemInfo &info = vm.itemInfo(kCan);
+		vm.playMovie("VA00", true, info.firstFrame, info.lastFrame);
+		vm.say(13, 2);
+		vm._closeup.free();
+		vm._state.flags[kFilledCan] = 1;
 	}
 }
 
-void NextBigThingEngine::hoodAction(Verb verb, byte item) {
+void Scene101::hoodAction(NextBigThingEngine &vm, Verb verb, byte item) {
 	switch (item) {
 	case kNoItem:
 		break;
 	case kCan:
-		say(_state.flags[kFilledCan] ? 17 : 16, _state.flags[kFilledCan] ? 1 : 0);
+		vm.say(vm._state.flags[kFilledCan] ? 17 : 16, vm._state.flags[kFilledCan] ? 1 : 0);
 		return;
 	case kCrank:
-		say(17, 0);
+		vm.say(17, 0);
 		return;
 	case kHipFlask:
-		say(16, 1);
+		vm.say(16, 1);
 		return;
 	case kCaviar:
-		say(19, 0);
+		vm.say(19, 0);
 		return;
 	default:
 		return;
 	}
-	const uint roll = _state.flags[kSeenHood] ? _random.getRandomNumber(99) : 0;
+	const uint roll = vm._state.flags[kSeenHood] ? vm._random.getRandomNumber(99) : 0;
 	if (verb == kUse) {
-		say(15, _state.flags[kSeenHood] ? roll % 2 : 0);
+		vm.say(15, vm._state.flags[kSeenHood] ? roll % 2 : 0);
 	} else if (roll >= 50) {
-		say(14, 2);
+		vm.say(14, 2);
 	} else {
-		say(14, 0);
+		vm.say(14, 0);
 		if (roll < 25) {
-			wait(160);
-			say(14, 1);
+			vm.wait(160);
+			vm.say(14, 1);
 		}
-		_state.flags[kSeenHood] = 1;
+		vm._state.flags[kSeenHood] = 1;
 	}
 }
 

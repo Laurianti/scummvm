@@ -68,16 +68,28 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 	return true;
 }
 
+const Room *NextBigThingEngine::findRoom(uint id) {
+	static const Room *const rooms[] = {
+		&kScene101
+	};
+	for (const Room *room : rooms) {
+		if ((uint)room->id == id)
+			return room;
+	}
+	return nullptr;
+}
+
 bool NextBigThingEngine::loadRoom(uint id) {
 	_graphics.clear();
 	_archive.close();
-	// Room 101 is in RESOURCE.A01 and room 507 in RESOURCE.E07.
+	const Room *room = findRoom(id);
 	if (id < 100 || !_room.load(id))
 		return false;
 	if (id == kOffice || id == kBeverleysOffice)
 		_room.turnWall(_state.flags[kChangedRecord]);
 	if (id == kStoreroom && _state.flags[kUsedBeltWithTobby202])
 		_room.openTrapdoor(_state.flags[kAsked204_92_23]);
+	// Room 101 is in RESOURCE.A01 and room 507 in RESOURCE.E07.
 	const Common::Path name(Common::String::format("RESOURCE.%c%02u", 'A' + id / 100 - 1, id % 100));
 	if (!openArchive(_archive, name) || !loadBackground())
 		return false;
@@ -88,7 +100,10 @@ bool NextBigThingEngine::loadRoom(uint id) {
 	// Where nobody walks there can be no routes.
 	if (_room.hasPlayer && !_walkMap.load(_archive, _room.routes))
 		return false;
-	return loadCovers() && (!_room.hasPlayer || loadPlayer(id / 100, _room.sprites));
+	if (!loadCovers() || (_room.hasPlayer && !loadPlayer(id / 100, _room.sprites)))
+		return false;
+	_scene = room ? &room->scene : nullptr;
+	return true;
 }
 
 bool NextBigThingEngine::openRoom(uint id) {
@@ -116,8 +131,11 @@ bool NextBigThingEngine::openRoom(uint id) {
 	_spot = _exitSpot = 0;
 	_inventory = false;
 	updateSounds();
+	if (_scene) {
+		_scene->init(*this);
+		return _error.getCode() == Common::kNoError;
+	}
 	switch (id) {
-	case kParkingLot: enterParkingLot(); break;
 	case kMansion: enterMansion(); break;
 	case kHall: enterHall(); break;
 	case kVestibule: enterVestibule(); break;
@@ -176,8 +194,16 @@ bool NextBigThingEngine::openRoom(uint id) {
 
 void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {
 	_way = way;
-	if (openRoom(id) && !playEntrance(way, atOnce))
+	if (!openRoom(id))
+		return;
+	if (_scene)
+		_scene->enter(*this, way, atOnce);
+	else if (!playEntrance(way, atOnce))
 		comeIn(way, atOnce);
+}
+
+void NextBigThingScene::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
+	vm.comeIn(way, atOnce);
 }
 
 void NextBigThingEngine::comeIn(uint way, bool atOnce) {
@@ -194,10 +220,6 @@ void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 
 bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	switch (_state.room) {
-	case kParkingLot:
-		if (way == 2)
-			quarrelWithDan();
-		return way == 2;
 	case kMansion:
 		_state.flags[kVisitedMansion] = 1;
 		return false;
@@ -490,9 +512,8 @@ void NextBigThingEngine::startAction(byte spot, Verb verb) {
 		if (!_room.hasPlayer || (_state.room == kTheater && _state.position.y > kHeight))
 			return;
 		Common::Point target = _mouse + _camera;
-		// The player does not stop in front of Dan.
-		if (_state.room == kParkingLot && target.x > 739 && target.x < 808)
-			target.x = target.x > 773 ? 808 : 739;
+		if (_scene && !_scene->adjustWalkTarget(*this, target))
+			return;
 		WalkMap::projectToFloor(_map, _room.floor, target);
 		if (!wandering || !_walk.goesTo(target))
 			startWalk(target, 0xff);
@@ -532,9 +553,10 @@ void NextBigThingEngine::runAction() {
 		refuse();
 	} else if (!action.item && action.verb == kGo && hotspot.exit) {
 		enter(hotspot.exit / 10, hotspot.exit % 10, action.atOnce);
+	} else if (_scene) {
+		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
 		switch (_state.room) {
-		case kParkingLot: parkingLotAction(action.spot, action.verb, action.item); break;
 		case kMansion: mansionAction(action.spot, action.verb, action.item); break;
 		case kHall: hallAction(action.spot, action.verb, action.item); break;
 		case kVestibule: vestibuleAction(action.spot, action.verb, action.item); break;
@@ -602,8 +624,9 @@ bool NextBigThingEngine::jump() {
 }
 
 uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
+	if (_scene)
+		return _scene->isBehind(*this, position, zone);
 	switch (_state.room) {
-	case kParkingLot: return zone == 6;
 	case kVestibule: return position.y < 850;
 	case kHallway: return position.y < 826;
 	case kStoreroom: return zone == 7;
@@ -627,10 +650,17 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	}
 }
 
+void NextBigThingScene::draw(NextBigThingEngine &vm) const {
+	vm.drawActor(0);
+}
+
 void NextBigThingEngine::drawRoom() {
 	_screen.simpleBlitFrom(_background, Common::Rect(_camera.x, _camera.y, _camera.x + kWidth, _camera.y + kHeight), Common::Point());
+	if (_scene) {
+		_scene->draw(*this);
+		return;
+	}
 	switch (_state.room) {
-	case kParkingLot: drawParkingLot(); break;
 	case kMansion: drawMansion(); break;
 	case kHall: drawHall(); break;
 	case kVestibule: drawVestibule(); break;
@@ -686,8 +716,11 @@ void NextBigThingEngine::drawRoom() {
 }
 
 void NextBigThingEngine::advanceActors() {
+	if (_scene) {
+		_scene->advance(*this);
+		return;
+	}
 	switch (_state.room) {
-	case kParkingLot: advanceDan(); break;
 	case kMansion: advanceRobot(); break;
 	case kHall: advanceHall(); break;
 	case kVestibule: advanceVestibule(); break;
@@ -741,8 +774,9 @@ void NextBigThingEngine::waitForActor(uint actor, byte state) {
 }
 
 bool NextBigThingEngine::areActorsStill() const {
+	if (_scene)
+		return _scene->areActorsStill(*this);
 	switch (_state.room) {
-	case kParkingLot: return isDanStill();
 	case kMansion: return isRobotStill();
 	case kHall: return isHostStill() && isGuestStill();
 	case kVestibule: return isGuardStill();
@@ -769,8 +803,11 @@ void NextBigThingEngine::waitForActors() {
 }
 
 void NextBigThingEngine::runDialogueEvent(byte event) {
+	if (_scene) {
+		_scene->runDialogueEvent(*this, event);
+		return;
+	}
 	switch (_state.room) {
-	case kParkingLot: _actors[kDanActor].set(event == 1 ? kDanTurns : kDanDrinks); break;
 	case kMansion: _robotWanted = event == 1 ? kRobotListens : kRobotStands; break;
 	case kHall: _actors[kFitz].set(event == 1 ? kHostLeansForward : kHostDrawsBack); break;
 	case kVestibule: _guardWanted[_guard] = event == 1 ? kGuardListens : kGuardThreatens; break;

@@ -67,6 +67,9 @@ protected:
 	void pauseEngineIntern(bool pause) override;
 
 private:
+	friend class NextBigThingScene;
+	friend class Scene101;
+
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
 	enum { kPlayerSize = 1080, kPlayerFrames = 123, kFadeSteps = 10 };
@@ -76,33 +79,16 @@ private:
 	enum { kSceneValueCount = 16 };
 	// The noises and the music go on from a room to another one, on channels of their own.
 	enum { kNoiseCount = 3, kMusicCount = 9, kEffectCount = 8, kOwnEffectCount = 10 };
-	enum { kNightNoise, kPartyNoise };
-	// A piece that starts from any point.
-	static const uint32 kAnywhere = 0xffffffff;
-	enum { kNightMusic, kPartyMusic, kOldRecord, kNewRecord, kThemeMusic, kSceneMusic };
-	// In chapter 2 the ship and the storeroom have a music of their own. The one of a movie can go on after it.
-	enum { kDayMusic, kShipMusic, kStoreroomMusic, kMovieMusic = 7 };
-	// In the temple of chapter 3 the characters have their own music, and another one is for the embraces.
-	enum { kTempleMusic, kCharacterMusic, kLoveMusic, kShellGameMusic = 6 };
-	// In the dream of chapter 5 each place has its own music, and a moment of the story can have another one. The instruments
-	// of the orchestra take the first channels, one each.
-	enum { kMomentMusic, kOrchestraMusic, kPaintingMusic, kCrocodileMusic, kStudioMusic = 5, kJungleMusic, kFilmSetMusic };
 	enum { kInstrumentCount = 6, kTangoInstruments = 4, kBeatTime = 500 };
 	// What happens when the player touches an instrument.
 	enum Performance { kInstrumentFits, kInstrumentIsOffBeat, kInstrumentIsWrong, kTangoIsReady };
-	// In chapter 4 some rooms have their own music, and the robot is the theme. When Liz whistles one hears her in the music.
-	enum { kZeppelinMusic, kTrophyRoomMusic, kBoxMusic, kStaircaseMusic = 5, kArmchairMusic, kWhistleMusic, kLastMusic };
-	// Chapter 6 has a music for the laboratory and its caves, and one for the studios above them. Dan has one for his great
-	// moments, and one for his thoughts.
-	enum { kLaboratoryMusic, kCorridorMusic, kGreatMomentMusic, kThoughtMusic };
 	// The buttons of the bar at the top of the screen have a number like the hotspots.
 	enum { kHelpButton = 50, kHotspotsButton, kInventoryButton, kSummaryButton, kMenuButton, kButtonCount = 5 };
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
-	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount = 8 };
-	enum DanState { kDanAway, kDanWaits, kDanGestures, kDanLooksUp, kDanDrinks, kDanTurns, kDanListens, kDanTurnsBack };
+	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount = kElevator + 1 };
 	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
 	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
 	// The two robots that guard the stairs look around, and turn to the player when it talks to them.
@@ -128,9 +114,6 @@ private:
 		kJimmyRuns, kJimmyIsGone
 	};
 	enum FitzState { kFitzIsAway, kFitzWaits, kFitzSmokes, kFitzTakesPipe, kFitzListens, kFitzPutsPipeBack };
-	// The doors of the elevator are the last actor of the rooms of the dream. Liz can go in when they are half open.
-	enum { kElevator = kActorCount - 1 };
-	enum ElevatorState { kElevatorOpens, kElevatorIsHalfOpen, kElevatorIsOpen, kElevatorCloses, kElevatorIsClosed };
 
 	struct State {
 		uint room = kParkingLot;
@@ -203,6 +186,7 @@ private:
 	bool readGame(Common::SeekableReadStream &stream, SavedGame &game) const;
 	bool resumeGame(const SavedGame &game);
 	bool loadChapter(uint chapter);
+	static const Room *findRoom(uint id);
 	bool loadRoom(uint id);
 	bool loadBackground();
 	void changeBackground(uint chunk);
@@ -463,22 +447,6 @@ private:
 	ItemInfo chapter5Item(byte item) const;
 	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
-	void enterParkingLot();
-	void updateParkingLot();
-	bool isDanStill() const;
-	void advanceDan();
-	void drawParkingLot();
-	void parkingLotAction(byte spot, Verb verb, byte item);
-	void danAction(Verb verb, byte item);
-	void giveTicketsToDan();
-	void quarrelWithDan();
-	void talkToDan();
-	void leanOnCar(bool closer);
-	void setUpDanDialogue();
-	void danReply(uint menu, uint option);
-	void trunkAction(Verb verb);
-	void hipFlaskAction(Verb verb, byte item);
-	void hoodAction(Verb verb, byte item);
 	void enterMansion();
 	void drawMansion();
 	void advanceRobot();
@@ -1193,6 +1161,7 @@ private:
 	RoomGraphic _itemIcons, _toolbar[kButtonCount], _pageArrows[2];
 	Common::Array<Goal> _goals;
 	State _state;
+	const NextBigThingScene *_scene = &kScene101.scene;
 	// The archive with the items of the chapter, or of its part.
 	Common::Path _itemArchive;
 	RunawayStrings _strings;
