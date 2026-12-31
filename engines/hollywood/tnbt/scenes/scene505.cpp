@@ -60,80 +60,115 @@ static const struct {
 	{kCactusButton, kUsedCactusButtonWithQueenie505, kSeenBigThing505, 8, 0, kBigThingSpot, 0, 36, "VE12", 94}
 };
 
-void NextBigThingEngine::enterQueeniesStudio() {
+class Scene505 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	bool areActorsStill(const NextBigThingEngine &vm) const override { return isQueenieStill(vm); }
+	void runDialogueEvent(NextBigThingEngine &vm, byte event) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static bool isQueenieStill(const NextBigThingEngine &vm);
+	static void moveQueenie(NextBigThingEngine &vm, byte state);
+	static void queenieAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void tellMemory(NextBigThingEngine &vm, uint number);
+	static void finishPaintings(NextBigThingEngine &vm);
+	static void lookAtPainting(NextBigThingEngine &vm, byte spot);
+	static void canvasAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void findStudio(NextBigThingEngine &vm);
+	static void sayToQueenie(NextBigThingEngine &vm, uint row, uint variant, byte state);
+	static void talkToQueenie(NextBigThingEngine &vm);
+	static void setUpQueenieDialogue(NextBigThingEngine &vm);
+	static void queenieReply(NextBigThingEngine &vm, uint menu, uint option);
+};
+
+static const Scene505 kQueeniesStudioScene;
+
+const Room kScene505 = {kQueeniesStudio, kQueeniesStudioScene};
+
+void Scene505::init(NextBigThingEngine &vm) const {
 	// Queenie looks at her painting, steps back, or goes on with it. She turns to talk with Liz.
 	static const AnimationState queenieStates[] = {
 		{0, 0, 0}, {0, 0, 1}, {11, 15, 6}, {18, 25, 8}, {1, 4, 11}, {46, 58, 13}, {16, 16, 7}, {15, 11, 1}, {26, 26, 9},
 		{25, 18, 1}, {28, 44, 1}, {5, 8, 12}, {4, 1, 1}, {59, 59, 13}, {58, 46, 1}, {78, 81, 16}, {82, 82, 16}, {81, 78, 13},
 		{101, 103, 19}, {103, 103, 19}, {107, 101, 21}, {101, 101, 21}
 	};
-	setUpElevator();
-	_actors[kQueenie].setStates(queenieStates);
-	if (_state.flags[kSeenCanvas505]) {
-		_sceneValues[kStudioAppears] = kWholeStudio;
-		moveQueenie(1 + _random.getRandomNumber(3));
+	vm.setUpElevator();
+	vm._actors[kQueenie].setStates(queenieStates);
+	if (vm._state.flags[kSeenCanvas505]) {
+		vm._sceneValues[kStudioAppears] = kWholeStudio;
+		moveQueenie(vm, 1 + vm._random.getRandomNumber(3));
 	}
-	_map.change(RoomMap::kZone, 3, 0);
-	updateQueeniesStudio();
+	vm._map.change(RoomMap::kZone, 3, 0);
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateQueeniesStudio() {
+void Scene505::updateRoom(NextBigThingEngine &vm) {
 	// At first there is only a canvas in the dark.
-	const byte *flags = _state.flags;
+	const byte *flags = vm._state.flags;
 	const bool seen = flags[kSeenCanvas505];
 	static const byte things[] = {kQueenieSpot, kWindowSpot, kHaySpot, kDresserSpot, kShelfSpot};
 	for (byte thing : things)
-		_map.change(RoomMap::kHotspot, thing, seen ? thing : 0);
-	_map.change(RoomMap::kHotspot, kSharedSpot, seen ? kQueenieSpot : kCanvasSpot);
+		vm._map.change(RoomMap::kHotspot, thing, seen ? thing : 0);
+	vm._map.change(RoomMap::kHotspot, kSharedSpot, seen ? kQueenieSpot : kCanvasSpot);
 	for (const auto &memory : memories)
-		_map.change(RoomMap::kHotspot, memory.spot, flags[memory.told] ? memory.spot : 0);
+		vm._map.change(RoomMap::kHotspot, memory.spot, flags[memory.told] ? memory.spot : 0);
 }
 
-bool NextBigThingEngine::playQueeniesStudioEntrance(bool atOnce) {
+void Scene505::enter(NextBigThingEngine &vm, uint, bool atOnce) const {
 	// While nobody was looking Queenie has begun another painting.
-	byte &visits = _state.flags[kVisitedRoom505];
+	byte &visits = vm._state.flags[kVisitedRoom505];
 	if (!visits)
 		visits = 1;
-	else if (_state.flags[kPaintings505] == ARRAYSIZE(memories))
+	else if (vm._state.flags[kPaintings505] == ARRAYSIZE(memories))
 		visits = 2;
-	comeFromElevator(atOnce);
-	return true;
+	vm.comeFromElevator(atOnce);
 }
 
-void NextBigThingEngine::drawQueeniesStudio() {
-	const byte *flags = _state.flags;
-	const auto visible = [&](uint part) { return CLIP<int>(_sceneValues[kStudioAppears] - part * kNextPart, 0, 255); };
-	drawAnimation(kHammockShadowChunk, 0, visible(0));
-	drawAnimation(kShelfChunk, 0, visible(2));
+void Scene505::draw(NextBigThingEngine &vm) const {
+	const byte *flags = vm._state.flags;
+	const auto visible = [&](uint part) { return CLIP<int>(vm._sceneValues[kStudioAppears] - part * kNextPart, 0, 255); };
+	vm.drawAnimation(kHammockShadowChunk, 0, visible(0));
+	vm.drawAnimation(kShelfChunk, 0, visible(2));
 	for (const auto &memory : memories) {
 		if (flags[memory.told])
-			drawAnimation(kPaintingsChunk, memory.frame);
+			vm.drawAnimation(kPaintingsChunk, memory.frame);
 	}
 	if (flags[kVisitedRoom505] == 2)
-		drawAnimation(kPaintedCanvasChunk, 0);
-	drawActor(2);
-	drawAnimation(kElevatorChunk, _actors[kElevator].frame());
-	drawAnimation(kDresserChunk, 0, visible(1));
-	drawActor(1);
-	drawAnimation(kQueenieChunk, _actors[kQueenie].frame() + (isQueenieStill() ? face(_speaking && !isPlayerTalking()) : 0),
+		vm.drawAnimation(kPaintedCanvasChunk, 0);
+	vm.drawActor(2);
+	vm.drawAnimation(kElevatorChunk, vm._actors[kElevator].frame());
+	vm.drawAnimation(kDresserChunk, 0, visible(1));
+	vm.drawActor(1);
+	vm.drawAnimation(kQueenieChunk,
+		vm._actors[kQueenie].frame() + (isQueenieStill(vm) ? vm.face(vm._speaking && !vm.isPlayerTalking()) : 0),
 		visible(3));
-	drawActor(0);
-	drawAnimation(kHammockChunk, 0, visible(0));
+	vm.drawActor(0);
+	vm.drawAnimation(kHammockChunk, 0, visible(0));
 }
 
-bool NextBigThingEngine::isQueenieStill() const {
-	return _actors[kQueenie].state() == kQueenieTalks || _actors[kQueenie].state() == kQueenieIsProud;
+uint Scene505::isBehind(const NextBigThingEngine &, Common::Point position, byte) const {
+	return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
 }
 
-void NextBigThingEngine::moveQueenie(byte state) {
-	_actors[kQueenie].set(state);
+bool Scene505::isQueenieStill(const NextBigThingEngine &vm) {
+	return vm._actors[kQueenie].state() == kQueenieTalks || vm._actors[kQueenie].state() == kQueenieIsProud;
+}
+
+void Scene505::moveQueenie(NextBigThingEngine &vm, byte state) {
+	vm._actors[kQueenie].set(state);
 	if (state == kQueenieLooks || state == kQueenieRests || state == kQueenieStepsBack)
-		_actors[kQueenie].pause(50 + _random.getRandomNumber(99));
+		vm._actors[kQueenie].pause(50 + vm._random.getRandomNumber(99));
 	else if (state == kQueeniePaints)
-		_sceneValues[kPaintingTurns] = 2 + _random.getRandomNumber(9);
+		vm._sceneValues[kPaintingTurns] = 2 + vm._random.getRandomNumber(9);
 }
 
-void NextBigThingEngine::advanceQueeniesStudio() {
+void Scene505::advance(NextBigThingEngine &vm) const {
 	static const struct {
 		byte state, frame, sample;
 		float side;
@@ -141,27 +176,27 @@ void NextBigThingEngine::advanceQueeniesStudio() {
 		{kQueenieTurns, 53, 87, 0.2f}, {kQueenieTurns, 58, 88, 0.21f}, {kQueenieTalks + 1, 50, 87, 0.2f},
 		{kQueenieTalks + 1, 46, 88, 0.21f}
 	};
-	Actor &queenie = _actors[kQueenie];
+	Actor &queenie = vm._actors[kQueenie];
 	const byte state = queenie.state();
-	const bool listens = _sceneValues[kQueenieListens];
-	advanceElevator();
+	const bool listens = vm._sceneValues[kQueenieListens];
+	vm.advanceElevator();
 	switch (state) {
 	case kQueenieLooks:
 		if (listens) {
-			moveQueenie(kQueenieTurns);
+			moveQueenie(vm, kQueenieTurns);
 		} else if (!queenie.isPaused()) {
 			static const byte gestures[] = {2, 3, 4, 10};
-			moveQueenie(gestures[_random.getRandomNumber(3)]);
+			moveQueenie(vm, gestures[vm._random.getRandomNumber(3)]);
 		}
 		break;
 	case kQueenieRests:
 	case kQueenieStepsBack:
 		if (listens || !queenie.isPaused())
-			moveQueenie(state + 1);
+			moveQueenie(vm, state + 1);
 		break;
 	case kQueeniePaints:
-		if (queenie.isAtEnd() && !listens && _sceneValues[kPaintingTurns]) {
-			--_sceneValues[kPaintingTurns];
+		if (queenie.isAtEnd() && !listens && vm._sceneValues[kPaintingTurns]) {
+			--vm._sceneValues[kPaintingTurns];
 			queenie.setFrame(5);
 		} else {
 			queenie.advance();
@@ -169,372 +204,377 @@ void NextBigThingEngine::advanceQueeniesStudio() {
 		break;
 	case kQueenieTalks:
 		if (!listens)
-			moveQueenie(state + 1);
+			moveQueenie(vm, state + 1);
 		break;
 	default:
 		queenie.advance();
 		if (queenie.state() != state)
-			moveQueenie(queenie.state());
+			moveQueenie(vm, queenie.state());
 		break;
 	}
 	for (const auto &step : steps) {
 		if (queenie.state() == step.state && queenie.frame() == step.frame)
-			playEffect(step.sample, step.side, 0.8f);
+			vm.playEffect(step.sample, step.side, 0.8f);
 	}
 }
 
-void NextBigThingEngine::queeniesStudioAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene505::runDialogueEvent(NextBigThingEngine &vm, byte) const {
+	moveQueenie(vm, kQueeniePoses);
+}
+
+void Scene505::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
 	switch (spot) {
 	case kElevatorSpot:
-		takeElevator();
+		vm.takeElevator();
 		break;
 	case kQueenieSpot:
-		queenieAction(verb, item);
+		queenieAction(vm, verb, item);
 		break;
 	case kWindowSpot:
 		if (item)
-			say(16, 0);
+			vm.say(16, 0);
 		else if (verb == kLook)
-			say(14, nextLine(kSeenWindow505, 4));
+			vm.say(14, vm.nextLine(kSeenWindow505, 4));
 		else
-			say(15, nextLine(kUsedWindow505, 2));
+			vm.say(15, vm.nextLine(kUsedWindow505, 2));
 		break;
 	case kHaySpot:
 		if (verb == kLook) {
-			say(17, nextLine(kSeenHay505, 2));
+			vm.say(17, vm.nextLine(kSeenHay505, 2));
 		} else if (flags[kTookSewingKit505]) {
-			say(18, 2 + nextLine(kUsedHay505, 3));
+			vm.say(18, 2 + vm.nextLine(kUsedHay505, 3));
 		} else {
-			say(18, 0);
-			walkToSpot(kHaySpot);
-			animate(kTakeSewingKitChunk, 1, 5);
-			playStep(0.28f);
-			animate(kTakeSewingKitChunk, 6, 9);
-			playEffect(86, 0.28f, 0.8f);
-			animate(kTakeSewingKitChunk, 10, 20);
-			addItem(kSewingKit);
-			showItem(kSewingKit, 18, 1, -1, -1, _room.id);
+			vm.say(18, 0);
+			vm.walkToSpot(kHaySpot);
+			vm.animate(kTakeSewingKitChunk, 1, 5);
+			vm.playStep(0.28f);
+			vm.animate(kTakeSewingKitChunk, 6, 9);
+			vm.playEffect(86, 0.28f, 0.8f);
+			vm.animate(kTakeSewingKitChunk, 10, 20);
+			vm.addItem(kSewingKit);
+			vm.showItem(kSewingKit, 18, 1, -1, -1, vm._room.id);
 			flags[kTookSewingKit505] = 1;
 		}
 		break;
 	case kCanvasSpot:
-		canvasAction(verb, item);
+		canvasAction(vm, verb, item);
 		break;
 	case kDresserSpot:
 		if (!item) {
 			if (verb == kLook)
-				say(23, nextLine(kSeenDresser505, 3));
+				vm.say(23, vm.nextLine(kSeenDresser505, 3));
 			else
-				say(24, nextLine(kUsedDresser505, 2));
+				vm.say(24, vm.nextLine(kUsedDresser505, 2));
 			break;
 		}
-		if (!flags[kUsedItemWithDresser505] || _random.getRandomNumber(99) < 75)
-			say(25, 0);
+		if (!flags[kUsedItemWithDresser505] || vm._random.getRandomNumber(99) < 75)
+			vm.say(25, 0);
 		else
-			speak(TextStore::textId(0, 3, 0));
+			vm.speak(TextStore::textId(0, 3, 0));
 		flags[kUsedItemWithDresser505] = 1;
 		break;
 	case kShelfSpot:
 		if (verb == kLook)
-			say(26, nextLine(kSeenShelf505, 2));
+			vm.say(26, vm.nextLine(kSeenShelf505, 2));
 		else
-			say(27, nextLine(kUsedShelf505, 2));
+			vm.say(27, vm.nextLine(kUsedShelf505, 2));
 		break;
 	default:
 		if (verb == kLook)
-			lookAtPainting(spot);
-		else if (flags[kUsedPaintings505] < 4 || _random.getRandomNumber(99) < 80)
-			say(29, nextLine(kUsedPaintings505, 4));
+			lookAtPainting(vm, spot);
+		else if (flags[kUsedPaintings505] < 4 || vm._random.getRandomNumber(99) < 80)
+			vm.say(29, vm.nextLine(kUsedPaintings505, 4));
 		else
-			speak(TextStore::textId(0, 7, 0));
+			vm.speak(TextStore::textId(0, 7, 0));
 		break;
 	}
 }
 
-void NextBigThingEngine::queenieAction(Verb verb, byte item) {
+void Scene505::queenieAction(NextBigThingEngine &vm, Verb verb, byte item) {
 	for (uint i = 0; i < ARRAYSIZE(memories); ++i) {
 		if (item == memories[i].item) {
-			tellMemory(i);
+			tellMemory(vm, i);
 			return;
 		}
 	}
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook)
-			say(2, nextLine(kSeenQueenie505, 4));
+			vm.say(2, vm.nextLine(kSeenQueenie505, 4));
 		else
-			talkToQueenie();
+			talkToQueenie(vm);
 		break;
 	case kPaint:
-		if (_state.flags[kPaintings505] < ARRAYSIZE(memories)) {
-			say(10, 0);
+		if (vm._state.flags[kPaintings505] < ARRAYSIZE(memories)) {
+			vm.say(10, 0);
 			break;
 		}
-		walkToSpot(kQueenieSpot);
-		_sceneValues[kQueenieListens] = 1;
-		say(4, 1);
-		say(10, 1);
-		waitForActor(kQueenie, kQueenieTalks);
-		say(10, 2);
-		say(10, 3);
-		removeItem(kPaint);
-		_state.flags[kUsedPaintWithQueenie505] = 1;
-		enter(kBathroom, 2, _atOnce);
+		vm.walkToSpot(kQueenieSpot);
+		vm._sceneValues[kQueenieListens] = 1;
+		vm.say(4, 1);
+		vm.say(10, 1);
+		vm.waitForActor(kQueenie, kQueenieTalks);
+		vm.say(10, 2);
+		vm.say(10, 3);
+		vm.removeItem(kPaint);
+		vm._state.flags[kUsedPaintWithQueenie505] = 1;
+		vm.enter(kBathroom, 2, vm._atOnce);
 		break;
 	case kSewingKit:
-		say(11, 0);
+		vm.say(11, 0);
 		break;
 	case kDanceCard:
-		say(13, 0);
+		vm.say(13, 0);
 		break;
 	default:
-		say(12, 0);
+		vm.say(12, 0);
 		break;
 	}
 }
 
-void NextBigThingEngine::tellMemory(uint number) {
+void Scene505::tellMemory(NextBigThingEngine &vm, uint number) {
 	const auto &memory = memories[number];
-	byte *flags = _state.flags;
-	Music &music = _musics[kStudioMusic];
+	byte *flags = vm._state.flags;
+	Music &music = vm._musics[kStudioMusic];
 	if (flags[memory.told]) {
-		speak(TextStore::textId(0, 3, 1));
+		vm.speak(TextStore::textId(0, 3, 1));
 		return;
 	}
 	flags[memory.told] = 1;
 	++flags[kPaintings505];
-	_quiet = true;
-	_held = 0;
-	say(4, 0);
-	walkToSpot(kQueenieSpot);
-	_sceneValues[kQueenieListens] = 1;
-	say(4, 1);
+	vm._quiet = true;
+	vm._held = 0;
+	vm.say(4, 0);
+	vm.walkToSpot(kQueenieSpot);
+	vm._sceneValues[kQueenieListens] = 1;
+	vm.say(4, 1);
 	if (memory.item == kDreamHipFlask)
-		say(4, 2);
-	startLine(_texts.find(TextStore::textId(_room.id, memory.row, memory.firstLine)));
+		vm.say(4, 2);
+	vm.startLine(vm._texts.find(TextStore::textId(vm._room.id, memory.row, memory.firstLine)));
 	if (music.isPlaying())
 		music.fadeTo(0, 3000);
 	// Her voice goes away with the light.
-	fadeLight(0, 0.02f);
-	while (running() && _light > 0) {
-		poll(false);
-		tick();
-		_audio.setSpeechVolume(_light);
+	vm.fadeLight(0, 0.02f);
+	while (vm.running() && vm._light > 0) {
+		vm.poll(false);
+		vm.tick();
+		vm._audio.setSpeechVolume(vm._light);
 	}
-	finishSpeech(UINT_MAX);
-	wait(1500);
-	_light = _lightWanted = 1;
-	playMusic(kJungleMusic, memory.music, 1);
-	playMovie(memory.movie, true, 1, 120);
+	vm.finishSpeech(UINT_MAX);
+	vm.wait(1500);
+	vm._light = vm._lightWanted = 1;
+	vm.playMusic(kJungleMusic, memory.music, 1);
+	vm.playMovie(memory.movie, true, 1, 120);
 	// The first memory has more lines before the painting.
 	const uint line = memory.firstLine ? 10 : 1;
-	say(memory.row, line);
-	say(memory.row, line + 1);
-	_closeup.free();
-	updateQueeniesStudio();
+	vm.say(memory.row, line);
+	vm.say(memory.row, line + 1);
+	vm._closeup.free();
+	updateRoom(vm);
 	if (music.isPlaying())
 		music.fadeTo(kMusicVolume, 3000);
 	if (flags[kPaintings505] < ARRAYSIZE(memories)) {
-		say(4, 12);
-		_sceneValues[kQueenieListens] = 0;
-		moveQueenie(1 + _random.getRandomNumber(3));
-		placePlayer(_room.hotspots[memory.spot].walkPoint, _room.hotspots[memory.spot].facing);
+		vm.say(4, 12);
+		vm._sceneValues[kQueenieListens] = 0;
+		moveQueenie(vm, 1 + vm._random.getRandomNumber(3));
+		vm.placePlayer(vm._room.hotspots[memory.spot].walkPoint, vm._room.hotspots[memory.spot].facing);
 	} else {
-		finishPaintings();
+		finishPaintings(vm);
 	}
-	_quiet = false;
+	vm._quiet = false;
 }
 
-void NextBigThingEngine::finishPaintings() {
+void Scene505::finishPaintings(NextBigThingEngine &vm) {
 	// All of them are there, but Queenie signs only with a color that she does not have.
-	showGoal(26, TextStore::textId(_room.id, 9, 0));
-	moveQueenie(kQueenieTalks);
-	say(9, 1);
-	say(9, 2);
-	moveQueenie(kQueenieShowsPalette);
-	waitForActor(kQueenie, kPaletteIsThere);
-	playMovie("VE13", false, 10);
-	say(9, 3);
-	say(9, 4);
-	moveQueenie(kQueenieHidesPalette);
-	waitForActor(kQueenie, kPaletteIsGone);
-	moveQueenie(kQueenieTalks);
-	say(9, 5);
-	sayToQueenie(9, 6, kQueeniePoses);
-	say(9, 7);
-	moveQueenie(kQueenieRelaxes);
-	_sceneValues[kQueenieListens] = 0;
+	vm.showGoal(26, TextStore::textId(vm._room.id, 9, 0));
+	moveQueenie(vm, kQueenieTalks);
+	vm.say(9, 1);
+	vm.say(9, 2);
+	moveQueenie(vm, kQueenieShowsPalette);
+	vm.waitForActor(kQueenie, kPaletteIsThere);
+	vm.playMovie("VE13", false, 10);
+	vm.say(9, 3);
+	vm.say(9, 4);
+	moveQueenie(vm, kQueenieHidesPalette);
+	vm.waitForActor(kQueenie, kPaletteIsGone);
+	moveQueenie(vm, kQueenieTalks);
+	vm.say(9, 5);
+	sayToQueenie(vm, 9, 6, kQueeniePoses);
+	vm.say(9, 7);
+	moveQueenie(vm, kQueenieRelaxes);
+	vm._sceneValues[kQueenieListens] = 0;
 }
 
-void NextBigThingEngine::lookAtPainting(byte spot) {
-	const bool isSigned = _state.flags[kUsedPaintWithQueenie505];
+void Scene505::lookAtPainting(NextBigThingEngine &vm, byte spot) {
+	const bool isSigned = vm._state.flags[kUsedPaintWithQueenie505];
 	for (const auto &memory : memories) {
 		if (memory.spot != spot)
 			continue;
-		startLine(_texts.find(TextStore::textId(_room.id, memory.lookRow, nextLine(memory.seen, 2))));
-		playMovie(memory.movie, true, isSigned ? 120 : 1, isSigned ? 240 : 120);
-		finishSpeech();
-		_closeup.free();
+		vm.startLine(vm._texts.find(TextStore::textId(vm._room.id, memory.lookRow, vm.nextLine(memory.seen, 2))));
+		vm.playMovie(memory.movie, true, isSigned ? 120 : 1, isSigned ? 240 : 120);
+		vm.finishSpeech();
+		vm._closeup.free();
 	}
 }
 
-void NextBigThingEngine::canvasAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene505::canvasAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	byte &seen = flags[kSeenCanvas505];
 	const bool painted = flags[kVisitedRoom505] == 2;
 	if (item == kSewingKit) {
-		say(21, nextLine(kUsedSewingKitWithCanvas505, 2));
+		vm.say(21, vm.nextLine(kUsedSewingKitWithCanvas505, 2));
 	} else if (item) {
-		say(20, 1);
+		vm.say(20, 1);
 	} else if (verb != kLook) {
 		byte &used = flags[kUsedCanvas505];
 		if (!flags[kTalkedToQueenie505]) {
-			say(20, 1);
+			vm.say(20, 1);
 		} else if (!painted) {
-			say(20, nextLine(kUsedCanvas505, 2));
+			vm.say(20, vm.nextLine(kUsedCanvas505, 2));
 		} else {
-			say(20, used < 3 || _random.getRandomNumber(99) < 75 ? 2 : 1);
+			vm.say(20, used < 3 || vm._random.getRandomNumber(99) < 75 ? 2 : 1);
 			used = 3;
 		}
 	} else if (!seen) {
-		findStudio();
+		findStudio(vm);
 	} else if (!painted) {
-		say(19, seen < 4 ? seen++ : 1 + _random.getRandomNumber(2));
+		vm.say(19, seen < 4 ? seen++ : 1 + vm._random.getRandomNumber(2));
 	} else if (!flags[kAsked505_92_22]) {
-		say(19, 4);
+		vm.say(19, 4);
 	} else {
-		say(19, seen < 5 ? 5 : 4 + _random.getRandomBit());
+		vm.say(19, seen < 5 ? 5 : 4 + vm._random.getRandomBit());
 		seen = 5;
 	}
 }
 
-void NextBigThingEngine::findStudio() {
+void Scene505::findStudio(NextBigThingEngine &vm) {
 	// Liz remembers her sister, and the studio comes out of the dark.
-	int &visible = _sceneValues[kStudioAppears];
-	walkToSpot(kQueenieSpot);
-	say(19, 0);
-	playEffect(89, 0.5f, kQuiet);
-	playMusic(kStudioMusic, 2, kMusicVolume);
-	wait(500);
-	moveQueenie(1 + _random.getRandomNumber(3));
-	while (running() && visible < kWholeStudio) {
+	int &visible = vm._sceneValues[kStudioAppears];
+	vm.walkToSpot(kQueenieSpot);
+	vm.say(19, 0);
+	vm.playEffect(89, 0.5f, kQuiet);
+	vm.playMusic(kStudioMusic, 2, kMusicVolume);
+	vm.wait(500);
+	moveQueenie(vm, 1 + vm._random.getRandomNumber(3));
+	while (vm.running() && visible < kWholeStudio) {
 		visible = MIN<int>(visible + 16, kWholeStudio);
-		wait(40);
+		vm.wait(40);
 	}
-	_state.flags[kSeenCanvas505] = 1;
-	updateQueeniesStudio();
-	talkToQueenie();
+	vm._state.flags[kSeenCanvas505] = 1;
+	updateRoom(vm);
+	talkToQueenie(vm);
 }
 
-void NextBigThingEngine::sayToQueenie(uint row, uint variant, byte state) {
+void Scene505::sayToQueenie(NextBigThingEngine &vm, uint row, uint variant, byte state) {
 	// She changes her pose while Liz speaks.
-	startLine(_texts.find(TextStore::textId(_room.id, row, variant)));
-	moveQueenie(state);
-	finishSpeech();
-	waitForActors();
+	vm.startLine(vm._texts.find(TextStore::textId(vm._room.id, row, variant)));
+	moveQueenie(vm, state);
+	vm.finishSpeech();
+	vm.waitForActors();
 }
 
-void NextBigThingEngine::talkToQueenie() {
-	_sceneValues[kQueenieListens] = 1;
-	_inConversation = true;
-	if (_state.flags[kTalkedToQueenie505]) {
-		say(90, 20);
-		say(91, 20);
+void Scene505::talkToQueenie(NextBigThingEngine &vm) {
+	vm._sceneValues[kQueenieListens] = 1;
+	vm._inConversation = true;
+	if (vm._state.flags[kTalkedToQueenie505]) {
+		vm.say(90, 20);
+		vm.say(91, 20);
 	} else {
-		_state.flags[kTalkedToQueenie505] = 1;
+		vm._state.flags[kTalkedToQueenie505] = 1;
 		for (uint i = 0; i < 8; ++i) {
 			if (i == 3 || i == 5)
-				sayToQueenie(90, i, i == 3 ? kQueeniePoses : kQueenieRelaxes);
+				sayToQueenie(vm, 90, i, i == 3 ? kQueeniePoses : kQueenieRelaxes);
 			else
-				say(90, i);
-			say(91, i);
+				vm.say(90, i);
+			vm.say(91, i);
 		}
-		showGoal(26, TextStore::textId(_room.id, 91, 10));
+		vm.showGoal(26, TextStore::textId(vm._room.id, 91, 10));
 	}
-	setUpQueenieDialogue();
-	while (running()) {
-		const uint menu = _dialogue.menu();
-		const int option = choose();
+	setUpQueenieDialogue(vm);
+	while (vm.running()) {
+		const uint menu = vm._dialogue.menu();
+		const int option = vm.choose();
 		if (option < 0) {
-			say(92, 40);
-			say(93, 40);
+			vm.say(92, 40);
+			vm.say(93, 40);
 			break;
 		}
-		queenieReply(menu, option);
-		if (!_dialogue.advance())
+		queenieReply(vm, menu, option);
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
-	_sceneValues[kQueenieListens] = 0;
+	vm._inConversation = false;
+	vm._sceneValues[kQueenieListens] = 0;
 }
 
-void NextBigThingEngine::setUpQueenieDialogue() {
-	const byte *flags = _state.flags;
+void Scene505::setUpQueenieDialogue(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
 	const bool all = flags[kPaintings505] == ARRAYSIZE(memories), isSigned = flags[kUsedPaintWithQueenie505];
-	_dialogue.clear();
+	vm._dialogue.clear();
 	// One question at a time, and then again the second one.
 	if (!flags[kAsked505_92_0])
-		_dialogue.setOption(0, 0, true, 0, 92, 0, 93, 0);
+		vm._dialogue.setOption(0, 0, true, 0, 92, 0, 93, 0);
 	else if (flags[kAsked505_92_3] && !flags[kAsked505_92_10])
-		_dialogue.setOption(0, 2, true, 0, 92, 10, 93, 10);
+		vm._dialogue.setOption(0, 2, true, 0, 92, 10, 93, 10);
 	else if (flags[kAsked505_92_10] && !flags[kAsked505_92_14])
-		_dialogue.setOption(0, 3, true, 0, 92, 14, 93, 14);
+		vm._dialogue.setOption(0, 3, true, 0, 92, 14, 93, 14);
 	else
-		_dialogue.setOption(0, 1, true, 0, 92, 3, 93, 3);
+		vm._dialogue.setOption(0, 1, true, 0, 92, 3, 93, 3);
 
 	// The opening, and then what she is painting now.
 	const bool askedFirst = flags[isSigned ? kAsked505_92_23 : kAsked505_92_21];
 	const bool askedNow = flags[kAsked505_92_22] > (isSigned ? 1 : 0);
-	const bool first = !askedFirst || (askedNow && _random.getRandomBit());
-	_dialogue.setOption(0, 4, !all, 1, 92, 20);
-	_dialogue.setOption(0, 5, all && !isSigned && first, 0, 92, 21, 93, 21);
-	_dialogue.setOption(0, 6, all && !first, 0, 92, 22, 93, 22);
-	_dialogue.setOption(0, 7, isSigned && first, 0, 92, 23, 93, 23);
-	_dialogue.setOption(0, 8, true, 2, 92, 30);
-	_dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 40, 93, 40);
+	const bool first = !askedFirst || (askedNow && vm._random.getRandomBit());
+	vm._dialogue.setOption(0, 4, !all, 1, 92, 20);
+	vm._dialogue.setOption(0, 5, all && !isSigned && first, 0, 92, 21, 93, 21);
+	vm._dialogue.setOption(0, 6, all && !first, 0, 92, 22, 93, 22);
+	vm._dialogue.setOption(0, 7, isSigned && first, 0, 92, 23, 93, 23);
+	vm._dialogue.setOption(0, 8, true, 2, 92, 30);
+	vm._dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 40, 93, 40);
 
-	_dialogue.setOption(1, 0, !all, 1, 94, 0, 95, flags[kPaintings505]);
-	_dialogue.setOption(1, 1, true, 1, 94, 10, 95, 10);
-	_dialogue.setOption(1, 2, flags[kAsked505_92_0], 1, 94, 12, 95, 12);
-	_dialogue.setOption(1, 3, true, 1, 94, 14, 95, 14);
-	_dialogue.setOption(1, 4, true, 0, 94, 15);
+	vm._dialogue.setOption(1, 0, !all, 1, 94, 0, 95, flags[kPaintings505]);
+	vm._dialogue.setOption(1, 1, true, 1, 94, 10, 95, 10);
+	vm._dialogue.setOption(1, 2, flags[kAsked505_92_0], 1, 94, 12, 95, 12);
+	vm._dialogue.setOption(1, 3, true, 1, 94, 14, 95, 14);
+	vm._dialogue.setOption(1, 4, true, 0, 94, 15);
 
 	// The family.
 	const byte sitters = flags[kAsked505_94_22];
-	_dialogue.setOption(2, 0, !flags[kAsked505_94_20], 2, 94, 20, 95, 20);
-	_dialogue.setOption(2, 1, flags[kAsked505_94_20], 2, 94, 22, 95, 22 + (sitters < 6 ? sitters : _random.getRandomNumber(5)));
-	_dialogue.setOption(2, 2, true, 2, 94, 30, 95, 30, true, false, 2, 3);
-	_dialogue.setOption(2, 3, true, 2, 94, 32, 95, 32);
-	_dialogue.setOption(2, 4, true, 0, 94, 35);
+	vm._dialogue.setOption(2, 0, !flags[kAsked505_94_20], 2, 94, 20, 95, 20);
+	vm._dialogue.setOption(2, 1, flags[kAsked505_94_20], 2, 94, 22, 95,
+		22 + (sitters < 6 ? sitters : vm._random.getRandomNumber(5)));
+	vm._dialogue.setOption(2, 2, true, 2, 94, 30, 95, 30, true, false, 2, 3);
+	vm._dialogue.setOption(2, 3, true, 2, 94, 32, 95, 32);
+	vm._dialogue.setOption(2, 4, true, 0, 94, 35);
 }
 
-void NextBigThingEngine::queenieReply(uint menu, uint option) {
-	byte *flags = _state.flags;
+void Scene505::queenieReply(NextBigThingEngine &vm, uint menu, uint option) {
+	byte *flags = vm._state.flags;
 	switch (menu * 100 + option) {
 	case 0:
-		say(92, 1);
-		say(93, 1);
-		say(92, 2);
-		say(93, 2);
+		vm.say(92, 1);
+		vm.say(93, 1);
+		vm.say(92, 2);
+		vm.say(93, 2);
 		flags[kAsked505_92_0] = 1;
 		break;
 	case 1:
 		if (!flags[kAsked505_92_3]) {
-			say(92, 4);
-			say(93, 4);
-			say(92, 5);
+			vm.say(92, 4);
+			vm.say(93, 4);
+			vm.say(92, 5);
 			flags[kAsked505_92_3] = 1;
 		}
 		break;
 	case 2:
-		say(92, 11);
-		say(93, 11);
-		say(92, 12);
-		say(93, 12);
-		sayToQueenie(92, 13, kQueeniePoses);
-		say(93, 13);
-		moveQueenie(kQueenieRelaxes);
+		vm.say(92, 11);
+		vm.say(93, 11);
+		vm.say(92, 12);
+		vm.say(93, 12);
+		sayToQueenie(vm, 92, 13, kQueeniePoses);
+		vm.say(93, 13);
+		moveQueenie(vm, kQueenieRelaxes);
 		flags[kAsked505_92_10] = 1;
 		break;
 	case 3:
@@ -547,38 +587,38 @@ void NextBigThingEngine::queenieReply(uint menu, uint option) {
 		flags[kAsked505_92_22] = flags[kUsedPaintWithQueenie505] ? 2 : 1;
 		break;
 	case 7:
-		say(92, 24);
-		say(93, 24);
-		sayToQueenie(92, 25, kQueeniePoses);
-		say(93, 25);
-		moveQueenie(kQueenieRelaxes);
+		vm.say(92, 24);
+		vm.say(93, 24);
+		sayToQueenie(vm, 92, 25, kQueeniePoses);
+		vm.say(93, 25);
+		moveQueenie(vm, kQueenieRelaxes);
 		flags[kAsked505_92_23] = 1;
 		break;
 	case 101:
-		say(94, 11);
-		say(95, 11);
+		vm.say(94, 11);
+		vm.say(95, 11);
 		break;
 	case 102:
-		say(94, 13);
-		say(95, 13);
+		vm.say(94, 13);
+		vm.say(95, 13);
 		break;
 	case 200:
-		say(94, 21);
+		vm.say(94, 21);
 		flags[kAsked505_94_20] = 1;
 		break;
 	case 201:
-		say(94, _random.getRandomBit() ? 28 : 21);
+		vm.say(94, vm._random.getRandomBit() ? 28 : 21);
 		flags[kAsked505_94_22] = MIN(flags[kAsked505_94_22] + 1, 6);
 		break;
 	case 202:
-		say(94, 31);
-		say(95, 31);
-		moveQueenie(kQueenieRelaxes);
+		vm.say(94, 31);
+		vm.say(95, 31);
+		moveQueenie(vm, kQueenieRelaxes);
 		break;
 	case 203:
-		say(95, 33);
-		say(94, 34);
-		say(95, 34);
+		vm.say(95, 33);
+		vm.say(94, 34);
+		vm.say(95, 34);
 		break;
 	default:
 		break;

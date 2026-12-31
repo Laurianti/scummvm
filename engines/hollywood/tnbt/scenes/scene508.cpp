@@ -32,126 +32,143 @@ enum { kInstruments, kLastBeat = 6, kNotes };
 enum { kNoteFlower, kNoteFrame, kNoteX, kNoteY, kNoteSize };
 enum { kFlowerRests, kFlowerOpens, kFlowerPlays, kFlowerCloses = 4, kFlowerWilts, kFlowerIsWilted, kFlowerRecovers };
 
-void NextBigThingEngine::enterFlowerpot() {
+class Scene508 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void shuffleInstruments(NextBigThingEngine &vm);
+	static void wiltFlowers(NextBigThingEngine &vm);
+};
+
+static const Scene508 kFlowerpotScene;
+
+const Room kScene508 = {kFlowerpot, kFlowerpotScene};
+
+void Scene508::init(NextBigThingEngine &vm) const {
 	static const AnimationState flowerStates[] = {
 		{18, 18, 0}, {17, 13, 2}, {0, 11, 2}, {0, 11, 4}, {13, 17, 0}, {19, 26, 6}, {26, 26, 6}, {27, 35, 0}
 	};
-	for (uint i = 0; i < kInstrumentCount; ++i) {
-		_actors[i].setStates(flowerStates);
-		_actors[i].set(kFlowerRests);
+	for (uint i = 0; i < NextBigThingEngine::kInstrumentCount; ++i) {
+		vm._actors[i].setStates(flowerStates);
+		vm._actors[i].set(kFlowerRests);
 	}
-	_room.hotspots[kOtherExitSpot].name = kExitSpot;
-	shuffleInstruments();
+	vm._room.hotspots[kOtherExitSpot].name = kExitSpot;
+	shuffleInstruments(vm);
 }
 
-void NextBigThingEngine::shuffleInstruments() {
-	int *instruments = _sceneValues + kInstruments;
-	for (uint i = 0; i < kInstrumentCount; ++i)
+void Scene508::shuffleInstruments(NextBigThingEngine &vm) {
+	int *instruments = vm._sceneValues + kInstruments;
+	for (uint i = 0; i < NextBigThingEngine::kInstrumentCount; ++i)
 		instruments[i] = i;
-	for (uint i = kInstrumentCount - 1; i; --i)
-		SWAP(instruments[i], instruments[_random.getRandomNumber(i)]);
+	for (uint i = NextBigThingEngine::kInstrumentCount - 1; i; --i)
+		SWAP(instruments[i], instruments[vm._random.getRandomNumber(i)]);
 }
 
-bool NextBigThingEngine::playFlowerpotEntrance() {
-	if (!_state.flags[kVisitedRoom508])
-		say(60, 0);
-	_state.flags[kVisitedRoom508] = 1;
-	return true;
+void Scene508::enter(NextBigThingEngine &vm, uint, bool) const {
+	if (!vm._state.flags[kVisitedRoom508])
+		vm.say(60, 0);
+	vm._state.flags[kVisitedRoom508] = 1;
 }
 
-void NextBigThingEngine::drawFlowerpot() {
-	for (int i = kInstrumentCount - 1; i >= 0; --i)
-		drawAnimation(kFirstFlowerChunk + i, _actors[i].frame());
+void Scene508::draw(NextBigThingEngine &vm) const {
+	for (int i = NextBigThingEngine::kInstrumentCount - 1; i >= 0; --i)
+		vm.drawAnimation(kFirstFlowerChunk + i, vm._actors[i].frame());
 	for (uint side = 0; side < 2; ++side) {
-		const int *note = _sceneValues + kNotes + side * kNoteSize;
+		const int *note = vm._sceneValues + kNotes + side * kNoteSize;
 		if (note[kNoteFlower])
-			drawAnimation(kFirstNoteChunk + note[kNoteFlower] - 1, note[kNoteFrame], 255, Common::Point(note[kNoteX], note[kNoteY]));
+			vm.drawAnimation(kFirstNoteChunk + note[kNoteFlower] - 1, note[kNoteFrame], 255,
+				Common::Point(note[kNoteX], note[kNoteY]));
 	}
 }
 
-void NextBigThingEngine::advanceFlowerpot() {
-	for (uint i = 0; i < kInstrumentCount; ++i)
-		_actors[i].advance();
-	int *notes[] = {_sceneValues + kNotes, _sceneValues + kNotes + kNoteSize};
+void Scene508::advance(NextBigThingEngine &vm) const {
+	for (uint i = 0; i < NextBigThingEngine::kInstrumentCount; ++i)
+		vm._actors[i].advance();
+	int *notes[] = {vm._sceneValues + kNotes, vm._sceneValues + kNotes + kNoteSize};
 	for (int *note : notes) {
 		if (note[kNoteFlower] && ++note[kNoteFrame] > 30)
 			note[kNoteFlower] = 0;
 	}
 	// On the first and on the third beat some of the flowers that play let a note go.
-	const int now = beat();
-	const bool isStrong = now != _sceneValues[kLastBeat] && now % 2 == 0;
-	_sceneValues[kLastBeat] = now;
-	for (uint i = 0; isStrong && i < kInstrumentCount; ++i) {
+	const int now = vm.beat();
+	const bool isStrong = now != vm._sceneValues[kLastBeat] && now % 2 == 0;
+	vm._sceneValues[kLastBeat] = now;
+	for (uint i = 0; isStrong && i < NextBigThingEngine::kInstrumentCount; ++i) {
 		const int flower = i + 1;
 		const bool hasNote = notes[0][kNoteFlower] == flower || notes[1][kNoteFlower] == flower;
-		if (_actors[i].state() != kFlowerPlays || hasNote || _random.getRandomBit())
+		if (vm._actors[i].state() != kFlowerPlays || hasNote || vm._random.getRandomBit())
 			continue;
-		uint side = _random.getRandomBit();
+		uint side = vm._random.getRandomBit();
 		if (notes[side][kNoteFlower])
 			side = !side;
 		if (notes[side][kNoteFlower])
 			break;
 		notes[side][kNoteFlower] = flower;
 		notes[side][kNoteFrame] = 0;
-		notes[side][kNoteX] = (side ? 1520 : 100) + _random.getRandomNumber(199);
-		notes[side][kNoteY] = _random.getRandomNumber(119);
+		notes[side][kNoteX] = (side ? 1520 : 100) + vm._random.getRandomNumber(199);
+		notes[side][kNoteY] = vm._random.getRandomNumber(119);
 	}
 }
 
-void NextBigThingEngine::flowerpotAction(byte spot) {
-	byte *flags = _state.flags;
+void Scene508::performAction(NextBigThingEngine &vm, byte spot, Verb, byte) const {
+	byte *flags = vm._state.flags;
 	if (spot >= kExitSpot) {
-		stopInstruments();
-		enter(kBallroom, 2, _atOnce);
+		vm.stopInstruments();
+		vm.enter(kBallroom, 2, vm._atOnce);
 		return;
 	}
-	const uint flower = spot - kFirstFlowerSpot, instrument = _sceneValues[kInstruments + flower];
-	_actors[flower].set(_musics[instrument].isHeard() ? kFlowerCloses : kFlowerOpens);
-	switch (switchInstrument(instrument)) {
-	case kInstrumentFits:
+	const uint flower = spot - kFirstFlowerSpot, instrument = vm._sceneValues[kInstruments + flower];
+	vm._actors[flower].set(vm._musics[instrument].isHeard() ? kFlowerCloses : kFlowerOpens);
+	switch (vm.switchInstrument(instrument)) {
+	case NextBigThingEngine::kInstrumentFits:
 		if (!flags[kPlayedInstrument508])
-			say(61, 1);
+			vm.say(61, 1);
 		flags[kPlayedInstrument508] = 1;
 		break;
-	case kInstrumentIsOffBeat:
-		wiltFlowers();
-		say(61, 3);
+	case NextBigThingEngine::kInstrumentIsOffBeat:
+		wiltFlowers(vm);
+		vm.say(61, 3);
 		// Now and then Armando explains it.
 		if (!(flags[kOffBeatInstruments508] % 5))
-			say(61, 5);
+			vm.say(61, 5);
 		++flags[kOffBeatInstruments508];
-		shuffleInstruments();
+		shuffleInstruments(vm);
 		break;
-	case kInstrumentIsWrong:
-		wiltFlowers();
-		say(61, flags[kWrongInstruments508] % 5 ? 4 : 2);
+	case NextBigThingEngine::kInstrumentIsWrong:
+		wiltFlowers(vm);
+		vm.say(61, flags[kWrongInstruments508] % 5 ? 4 : 2);
 		++flags[kWrongInstruments508];
-		shuffleInstruments();
+		shuffleInstruments(vm);
 		break;
-	case kTangoIsReady:
-		say(63, 30);
-		say(63, 31);
-		stopInstruments();
-		say(62, 32);
+	case NextBigThingEngine::kTangoIsReady:
+		vm.say(63, 30);
+		vm.say(63, 31);
+		vm.stopInstruments();
+		vm.say(62, 32);
 		flags[kTunedOrchestra504] = 1;
-		playMovie("VE07");
-		showGoal(25, TextStore::textId(_room.texts, 63, 40));
-		enter(kBallroom, 2);
+		vm.playMovie("VE07");
+		vm.showGoal(25, TextStore::textId(vm._room.texts, 63, 40));
+		vm.enter(kBallroom, 2);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::wiltFlowers() {
-	wait(3000);
-	for (uint i = 0; i < kInstrumentCount; ++i)
-		_actors[i].set(kFlowerWilts);
-	slowInstruments();
-	waitForActor(0, kFlowerIsWilted);
-	for (uint i = 0; i < kInstrumentCount; ++i)
-		_actors[i].set(kFlowerRecovers);
-	startInstruments();
+void Scene508::wiltFlowers(NextBigThingEngine &vm) {
+	vm.wait(3000);
+	for (uint i = 0; i < NextBigThingEngine::kInstrumentCount; ++i)
+		vm._actors[i].set(kFlowerWilts);
+	vm.slowInstruments();
+	vm.waitForActor(0, kFlowerIsWilted);
+	for (uint i = 0; i < NextBigThingEngine::kInstrumentCount; ++i)
+		vm._actors[i].set(kFlowerRecovers);
+	vm.startInstruments();
 }
 
 } // End of namespace NextBigThing
