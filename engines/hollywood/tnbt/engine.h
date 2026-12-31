@@ -112,6 +112,9 @@ private:
 	friend class Scene602;
 	friend class Scene603;
 	friend class Scene604;
+	friend class Scene605;
+	friend class Scene607;
+	friend class Scene608;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -130,8 +133,7 @@ private:
 	enum ToolbarState { kToolbarHidden, kToolbarOpens, kToolbarOpen, kToolbarLeaves, kToolbarReturns };
 
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
-	// The characters of each scene.
-	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount = kElevator + 1 };
+	enum { kActorCount = kElevator + 1 };
 
 	struct State {
 		uint room = kParkingLot;
@@ -212,8 +214,6 @@ private:
 	bool openRoom(uint id);
 	void enter(uint id, uint way, bool atOnce = false);
 	void comeIn(uint way, bool atOnce);
-	// Some entrances are a part of the story. It is true when the player is already in its place.
-	bool playEntrance(uint way, bool &atOnce);
 	void placePlayer(Common::Point position, byte facing, byte frame = 0);
 	void updatePlace();
 	// The screen goes to another corner of the room, while the player stays where it is.
@@ -232,16 +232,10 @@ private:
 	// The player gets to a frame where it can talk, and in the end goes back.
 	void startGesture(uint chunk, uint frame);
 	void endGesture();
-	// 0 in front of all that a scene draws, 1 behind it. In some rooms it can be behind something more.
-	uint isBehind(Common::Point position, byte zone) const;
 	void drawRoom();
 	void drawActor(uint behind);
-	void advanceActors();
 	void waitForActor(uint actor, byte state);
-	// A dialogue goes on when everybody is in a place where one can talk.
-	bool areActorsStill() const;
 	void waitForActors();
-	void runDialogueEvent(byte event);
 	void startAction(byte spot, Verb verb);
 	void runAction();
 	bool hasItem(byte item) const;
@@ -466,40 +460,6 @@ private:
 	ItemInfo chapter5Item(byte item) const;
 	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
-	void enterProducersOffice();
-	void updateProducersOffice();
-	void sitWithFitz();
-	void drawProducersOffice();
-	void setUpProducerDialogue();
-	void producerReply(uint option);
-	void askAboutMasseur();
-	void enterStudio();
-	bool playStudioEntrance(bool atOnce);
-	void drawStudio();
-	void advanceStudio();
-	void studioAction(byte spot, Verb verb, byte item);
-	void purseAction(Verb verb, byte item);
-	void openPurse();
-	void closePurse(uint frame);
-	void findBigThing();
-	void chairAction(Verb verb);
-	void reaperAction(Verb verb, byte item);
-	void evaAction(Verb verb, byte item);
-	void talkToEva(bool first);
-	void meetEva();
-	void turnEva(byte state);
-	void turnDan(bool toReaper);
-	void callReaper(byte state);
-	void leaveReaper();
-	void quarrel();
-	void setUpEvaDialogue();
-	void evaReply(uint option);
-	void enterLastScene();
-	bool playLastSceneEntrance();
-	void drawLastScene();
-	void advanceLastScene();
-	void lastSceneAction(byte spot, Verb verb, byte item);
-	void giveTicketsAway();
 
 	Common::RandomSource _random;
 	Graphics::FrameLimiter _limiter;

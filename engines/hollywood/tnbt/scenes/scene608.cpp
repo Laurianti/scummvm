@@ -33,119 +33,134 @@ enum { kStandingDan };
 enum { kDanRests, kDanBreathes, kDanRaisesHead, kDanTalks, kDanLowersHead, kDanGivesTickets, kDanHasGivenTickets };
 enum { kReaperSpeaker = 16, kEvaSpeaker = 38 };
 
-void NextBigThingEngine::enterLastScene() {
+class Scene608 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void giveTicketsAway(NextBigThingEngine &vm);
+};
+
+static const Scene608 kEndingScene;
+
+const Room kScene608 = {kLastScene, kEndingScene};
+
+void Scene608::init(NextBigThingEngine &vm) const {
 	static const AnimationState danStates[] = {
 		{0, 0, 0}, {1, 19, 0}, {21, 24, 3}, {25, 25, 3}, {24, 21, 0}, {44, 56, 6}, {56, 56, 6}
 	};
-	_actors[kStandingDan].setStates(danStates);
+	vm._actors[kStandingDan].setStates(danStates);
 }
 
-bool NextBigThingEngine::playLastSceneEntrance() {
+void Scene608::enter(NextBigThingEngine &vm, uint, bool) const {
 	// Nobody moves from here until Dan has done something that he will hate himself for.
-	byte &visited = _state.flags[kVisitedRoom608];
+	byte &visited = vm._state.flags[kVisitedRoom608];
 	visited = 1;
-	playMovie("VF09");
-	showGoal(35, TextStore::textId(_room.id, 0, 40));
-	playMovie("VF10");
+	vm.playMovie("VF09");
+	vm.showGoal(35, TextStore::textId(vm._room.id, 0, 40));
+	vm.playMovie("VF10");
 	visited = 2;
-	showGoal(34, TextStore::textId(_room.id, 0, 85));
-	_sceneValues[kDanCalled] = 1;
-	_actors[kStandingDan].set(kDanTalks);
-	playTheme(11, 1, 0, 0, kThoughtMusic);
+	vm.showGoal(34, TextStore::textId(vm._room.id, 0, 85));
+	vm._sceneValues[kDanCalled] = 1;
+	vm._actors[kStandingDan].set(kDanTalks);
+	vm.playTheme(11, 1, 0, 0, kThoughtMusic);
 	for (uint i = 90; i <= 92; ++i)
-		say(0, i);
-	_actors[kStandingDan].set(kDanLowersHead);
-	_sceneValues[kDanCalled] = 0;
-	return true;
+		vm.say(0, i);
+	vm._actors[kStandingDan].set(kDanLowersHead);
+	vm._sceneValues[kDanCalled] = 0;
 }
 
-void NextBigThingEngine::drawLastScene() {
-	const Actor &dan = _actors[kStandingDan];
-	drawAnimation(kDanChunk, dan.frame() + (dan.state() == kDanTalks ? face(isPlayerTalking()) : 0));
-	drawAnimation(kEvaChunk, face(_speaking && _speaker == kEvaSpeaker));
-	drawAnimation(kReaperChunk, face(_speaking && _speaker == kReaperSpeaker));
-	drawAnimation(kLizChunk, face(_speaking && _speaker == TextStore::kLizSpeaker));
+void Scene608::draw(NextBigThingEngine &vm) const {
+	const Actor &dan = vm._actors[kStandingDan];
+	vm.drawAnimation(kDanChunk, dan.frame() + (dan.state() == kDanTalks ? vm.face(vm.isPlayerTalking()) : 0));
+	vm.drawAnimation(kEvaChunk, vm.face(vm._speaking && vm._speaker == kEvaSpeaker));
+	vm.drawAnimation(kReaperChunk, vm.face(vm._speaking && vm._speaker == kReaperSpeaker));
+	vm.drawAnimation(kLizChunk, vm.face(vm._speaking && vm._speaker == TextStore::kLizSpeaker));
 }
 
-void NextBigThingEngine::advanceLastScene() {
-	Actor &dan = _actors[kStandingDan];
-	if (dan.state() == kDanRests && !_sceneValues[kDanCalled])
+void Scene608::advance(NextBigThingEngine &vm) const {
+	Actor &dan = vm._actors[kStandingDan];
+	if (dan.state() == kDanRests && !vm._sceneValues[kDanCalled])
 		dan.set(kDanBreathes);
 	else
 		dan.advance();
 }
 
-void NextBigThingEngine::lastSceneAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
-	Actor &dan = _actors[kStandingDan];
-	_sceneValues[kDanCalled] = 1;
-	waitForActor(kStandingDan, kDanRests);
+void Scene608::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
+	Actor &dan = vm._actors[kStandingDan];
+	vm._sceneValues[kDanCalled] = 1;
+	vm.waitForActor(kStandingDan, kDanRests);
 	dan.set(kDanRaisesHead);
-	waitForActor(kStandingDan, kDanTalks);
+	vm.waitForActor(kStandingDan, kDanTalks);
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook && spot == kLizSpot) {
-			say(5, nextLine(kSeenLiz608, 2));
+			vm.say(5, vm.nextLine(kSeenLiz608, 2));
 		} else if (verb == kLook) {
-			say(spot, nextLine(spot == kEvaSpot ? kSeenEvaMorte608 : kSeenGrimReaper608, 2));
+			vm.say(spot, vm.nextLine(spot == kEvaSpot ? kSeenEvaMorte608 : kSeenGrimReaper608, 2));
 		} else if (spot == kLizSpot) {
-			const uint pair = nextLine(kTalkedToLiz608, 2);
-			say(6, 2 * pair);
-			say(6, 2 * pair + 1);
+			const uint pair = vm.nextLine(kTalkedToLiz608, 2);
+			vm.say(6, 2 * pair);
+			vm.say(6, 2 * pair + 1);
 		} else {
 			// What he says to one of them he says to both.
 			const uint count = flags[kTalkedToGrimReaper608];
-			say(3, nextLine(kTalkedToGrimReaper608, 3));
+			vm.say(3, vm.nextLine(kTalkedToGrimReaper608, 3));
 			if (spot == kEvaSpot)
-				say(4, nextLine(kTalkedToEvaMorte608, 2));
+				vm.say(4, vm.nextLine(kTalkedToEvaMorte608, 2));
 			else
-				say(3, 3 + (count < 2 ? count : _random.getRandomBit()));
+				vm.say(3, 3 + (count < 2 ? count : vm._random.getRandomBit()));
 		}
 		break;
 	case kReallyBigThing:
 		if (spot != kLizSpot) {
-			giveTicketsAway();
+			giveTicketsAway(vm);
 			return;
 		}
-		say(7, 0);
+		vm.say(7, 0);
 		break;
 	case kNote:
-		say(8, 0);
+		vm.say(8, 0);
 		break;
 	case kChipExtractor:
-		say(spot == kLizSpot ? 9 : 10, 0);
+		vm.say(spot == kLizSpot ? 9 : 10, 0);
 		break;
 	case kRoboticBat:
 		if (spot == kEvaSpot)
-			say(11, 0);
+			vm.say(11, 0);
 		else
-			say(12, 1);
+			vm.say(12, 1);
 		break;
 	default:
 		break;
 	}
 	dan.set(kDanLowersHead);
-	_sceneValues[kDanCalled] = 0;
+	vm._sceneValues[kDanCalled] = 0;
 }
 
-void NextBigThingEngine::giveTicketsAway() {
-	removeItem(kReallyBigThing);
-	_state.flags[kChapter6Phase600] = 3;
-	_musics[kThoughtMusic].fadeOut(4000);
-	playMusic(kGreatMomentMusic, 12, kMusicVolume);
-	say(13, 0);
-	wait(160);
+void Scene608::giveTicketsAway(NextBigThingEngine &vm) {
+	vm.removeItem(kReallyBigThing);
+	vm._state.flags[kChapter6Phase600] = 3;
+	vm._musics[kThoughtMusic].fadeOut(4000);
+	vm.playMusic(kGreatMomentMusic, 12, kMusicVolume);
+	vm.say(13, 0);
+	vm.wait(160);
 	for (uint i = 1; i <= 4; ++i)
-		say(13, i);
-	wait(160);
-	say(13, 5);
-	_actors[kStandingDan].set(kDanGivesTickets);
-	waitForActor(kStandingDan, kDanHasGivenTickets);
-	showGoal(34, TextStore::textId(_room.id, 13, 10));
-	_musics[kGreatMomentMusic].fadeOut(1000);
-	playMovie("VF12");
-	_musics[kThoughtMusic].stop();
-	enter(kCorridor, 2);
+		vm.say(13, i);
+	vm.wait(160);
+	vm.say(13, 5);
+	vm._actors[kStandingDan].set(kDanGivesTickets);
+	vm.waitForActor(kStandingDan, kDanHasGivenTickets);
+	vm.showGoal(34, TextStore::textId(vm._room.id, 13, 10));
+	vm._musics[kGreatMomentMusic].fadeOut(1000);
+	vm.playMovie("VF12");
+	vm._musics[kThoughtMusic].stop();
+	vm.enter(kCorridor, 2);
 }
 
 } // End of namespace NextBigThing

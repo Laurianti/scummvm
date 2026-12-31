@@ -260,7 +260,7 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 		updatePlace();
 	}
 	if (_event && gameTime() >= _eventTime) {
-		runDialogueEvent(_event);
+		_scene->runDialogueEvent(*this, _event);
 		_event = 0;
 	}
 	// Like in the original there is at most one step for each picture: who waits for a state of a character always sees it.
@@ -273,7 +273,7 @@ void NextBigThingEngine::advanceScene(uint elapsed) {
 		_idleTime = 0;
 	else
 		advancePlayerIdle();
-	advanceActors();
+	_scene->advance(*this);
 }
 
 void NextBigThingEngine::wait(uint duration) {

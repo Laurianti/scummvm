@@ -48,7 +48,38 @@ enum {
 };
 enum { kDanIsSilent, kDanGetsNearer, kDanLooksAtEva, kDanDrawsBack, kDanTurnsToReaper, kDanLooksAtReaper, kDanTurnsToEva };
 
-void NextBigThingEngine::enterStudio() {
+class Scene607 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void purseAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void openPurse(NextBigThingEngine &vm);
+	static void closePurse(NextBigThingEngine &vm, uint frame);
+	static void findBigThing(NextBigThingEngine &vm);
+	static void chairAction(NextBigThingEngine &vm, Verb verb);
+	static void reaperAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void evaAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void talkToEva(NextBigThingEngine &vm, bool first);
+	static void meetEva(NextBigThingEngine &vm);
+	static void turnEva(NextBigThingEngine &vm, byte state);
+	static void turnDan(NextBigThingEngine &vm, bool toReaper);
+	static void callReaper(NextBigThingEngine &vm, byte state);
+	static void leaveReaper(NextBigThingEngine &vm);
+	static void quarrel(NextBigThingEngine &vm);
+	static void setUpEvaDialogue(NextBigThingEngine &vm);
+	static void evaReply(NextBigThingEngine &vm, uint option);
+};
+
+static const Scene607 kStudioScene;
+
+const Room kScene607 = {kStudio, kStudioScene};
+
+void Scene607::init(NextBigThingEngine &vm) const {
 	static const AnimationState evaStates[] = {
 		{0, 0, 0}, {1, 15, 0}, {17, 20, 3}, {21, 21, 3}, {20, 17, 0}, {40, 43, 6}, {44, 44, 6}, {43, 40, 3}
 	};
@@ -58,120 +89,119 @@ void NextBigThingEngine::enterStudio() {
 	static const AnimationState danStates[] = {
 		{0, 0, 0}, {1, 7, 2}, {8, 8, 2}, {7, 1, 0}, {27, 32, 5}, {33, 33, 5}, {32, 27, 2}
 	};
-	_actors[kEva].setStates(evaStates);
-	_actors[kEva].pause(36 + _random.getRandomNumber(36));
-	_actors[kReaper].setStates(reaperStates);
-	_actors[kTalkingDan].setStates(danStates);
+	vm._actors[kEva].setStates(evaStates);
+	vm._actors[kEva].pause(36 + vm._random.getRandomNumber(36));
+	vm._actors[kReaper].setStates(reaperStates);
+	vm._actors[kTalkingDan].setStates(danStates);
 }
 
-bool NextBigThingEngine::playStudioEntrance(bool atOnce) {
+void Scene607::enter(NextBigThingEngine &vm, uint, bool atOnce) const {
 	if (!atOnce) {
-		animate(kGoThroughDoorChunk, 26, 28);
-		playStep(0.9f);
-		animate(kGoThroughDoorChunk, 29, 31);
-		playEffect(62, 0.9f);
-		animate(kGoThroughDoorChunk, 32, 33);
+		vm.animate(kGoThroughDoorChunk, 26, 28);
+		vm.playStep(0.9f);
+		vm.animate(kGoThroughDoorChunk, 29, 31);
+		vm.playEffect(62, 0.9f);
+		vm.animate(kGoThroughDoorChunk, 32, 33);
 	}
-	placePlayer(_room.hotspots[kHallwaySpot].walkPoint, 5);
-	if (!_state.flags[kVisitedRoom607]) {
-		say(90, 0);
-		walkToSpot(kEvaSpot);
-		talkToEva(true);
-		_state.flags[kVisitedRoom607] = 1;
+	vm.placePlayer(vm._room.hotspots[kHallwaySpot].walkPoint, 5);
+	if (!vm._state.flags[kVisitedRoom607]) {
+		vm.say(90, 0);
+		vm.walkToSpot(kEvaSpot);
+		talkToEva(vm, true);
+		vm._state.flags[kVisitedRoom607] = 1;
 	}
-	return true;
 }
 
-void NextBigThingEngine::drawStudio() {
-	const Actor &eva = _actors[kEva], &reaper = _actors[kReaper];
+void Scene607::draw(NextBigThingEngine &vm) const {
+	const Actor &eva = vm._actors[kEva], &reaper = vm._actors[kReaper];
 	// The purse and the door move together with Dan.
 	uint door = 0;
-	if (_animation == kGoThroughDoorChunk && _frame < 32)
-		door = _frame > 25 ? _frame - 17 : CLIP<int>(_frame - 5, 0, 7);
+	if (vm._animation == kGoThroughDoorChunk && vm._frame < 32)
+		door = vm._frame > 25 ? vm._frame - 17 : CLIP<int>(vm._frame - 5, 0, 7);
 	uint evaFrame = eva.frame(), reaperFrame = reaper.frame();
 	if (eva.state() == kEvaLooksAtDan || eva.state() == kEvaLooksAtReaper)
-		evaFrame += face(_speaking && _speaker == kEvaSpeaker);
-	else if (eva.state() == kEvaAdmiresHerself && isBlinking())
+		evaFrame += vm.face(vm._speaking && vm._speaker == kEvaSpeaker);
+	else if (eva.state() == kEvaAdmiresHerself && vm.isBlinking())
 		evaFrame = kEvaBlinks;
 	if (reaper.state() == kReaperLooksAtDan || reaper.state() == kReaperLooksAtEva)
-		reaperFrame += face(_speaking && _speaker == kReaperSpeaker);
-	drawAnimation(kPurseChunk, _animation == kSearchPurseChunk && _frame > 15 ? _frame - 15 : 0);
-	if (!_state.flags[kTookNote607])
-		drawAnimation(kNoteChunk, 0);
-	drawAnimation(kDoorChunk, door);
-	drawAnimation(kEvaChunk, evaFrame);
-	drawAnimation(kReaperChunk, reaperFrame);
-	drawActor(false);
+		reaperFrame += vm.face(vm._speaking && vm._speaker == kReaperSpeaker);
+	vm.drawAnimation(kPurseChunk, vm._animation == kSearchPurseChunk && vm._frame > 15 ? vm._frame - 15 : 0);
+	if (!vm._state.flags[kTookNote607])
+		vm.drawAnimation(kNoteChunk, 0);
+	vm.drawAnimation(kDoorChunk, door);
+	vm.drawAnimation(kEvaChunk, evaFrame);
+	vm.drawAnimation(kReaperChunk, reaperFrame);
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::advanceStudio() {
-	Actor &eva = _actors[kEva], &reaper = _actors[kReaper], &dan = _actors[kTalkingDan];
+void Scene607::advance(NextBigThingEngine &vm) const {
+	Actor &eva = vm._actors[kEva], &reaper = vm._actors[kReaper], &dan = vm._actors[kTalkingDan];
 	if (eva.state() != kEvaAdmiresHerself) {
 		eva.advance();
 		if (eva.state() == kEvaAdmiresHerself)
-			eva.pause(36 + _random.getRandomNumber(36));
-	} else if (!_sceneValues[kEvaCalled] && !eva.isPaused()) {
+			eva.pause(36 + vm._random.getRandomNumber(36));
+	} else if (!vm._sceneValues[kEvaCalled] && !eva.isPaused()) {
 		eva.set(kEvaLicksHerLips);
 	}
-	if (reaper.state() == kReaperRests && !_sceneValues[kReaperCalled])
+	if (reaper.state() == kReaperRests && !vm._sceneValues[kReaperCalled])
 		reaper.set(kReaperIsBored);
 	else
 		reaper.advance();
 
 	if (dan.state() != kDanIsSilent) {
 		dan.advance();
-		hold(kTalkChunk, dan.frame(), -1, dan.state() == kDanLooksAtEva || dan.state() == kDanLooksAtReaper);
+		vm.hold(kTalkChunk, dan.frame(), -1, dan.state() == kDanLooksAtEva || dan.state() == kDanLooksAtReaper);
 		if (dan.state() == kDanIsSilent)
-			_animation = -1;
+			vm._animation = -1;
 	}
 	// While he talks he goes on looking for something in the purse.
-	int &step = _sceneValues[kSearchStep];
+	int &step = vm._sceneValues[kSearchStep];
 	if (step) {
-		if (_frame == 24 || _frame == 32)
-			step = _frame == 24 ? 1 : -1;
-		hold(kSearchPurseChunk, _frame + step);
+		if (vm._frame == 24 || vm._frame == 32)
+			step = vm._frame == 24 ? 1 : -1;
+		vm.hold(kSearchPurseChunk, vm._frame + step);
 	}
 }
 
-void NextBigThingEngine::studioAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene607::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
 	switch (spot) {
 	case kHallwaySpot:
-		if (!_atOnce) {
-			animate(kGoThroughDoorChunk, 1, 5);
-			playEffect(61, 0.91f);
-			animate(kGoThroughDoorChunk, 6, 17);
-			playStep(0.9f);
-			animate(kGoThroughDoorChunk, 18, 23);
+		if (!vm._atOnce) {
+			vm.animate(kGoThroughDoorChunk, 1, 5);
+			vm.playEffect(61, 0.91f);
+			vm.animate(kGoThroughDoorChunk, 6, 17);
+			vm.playStep(0.9f);
+			vm.animate(kGoThroughDoorChunk, 18, 23);
 		}
-		enter(kCorridor, 2, _atOnce);
+		vm.enter(kCorridor, 2, vm._atOnce);
 		break;
 	case kPurseSpot:
-		purseAction(verb, item);
+		purseAction(vm, verb, item);
 		break;
 	case kChairSpot:
-		chairAction(verb);
+		chairAction(vm, verb);
 		break;
 	case kReaperSpot:
-		reaperAction(verb, item);
+		reaperAction(vm, verb, item);
 		break;
 	case kEvaSpot:
-		evaAction(verb, item);
+		evaAction(vm, verb, item);
 		break;
 	case kJacketSpot:
 		if (verb == kLook) {
-			say(20, nextLine(kSeenJacket607, 2));
+			vm.say(20, vm.nextLine(kSeenJacket607, 2));
 		} else {
 			byte &used = flags[kUsedJacket607];
 			if (!used) {
-				animate(kSearchJacketChunk, 1, 4);
-				playEffect(63, 0.8f);
-				animate(kSearchJacketChunk, 5, 26);
+				vm.animate(kSearchJacketChunk, 1, 4);
+				vm.playEffect(63, 0.8f);
+				vm.animate(kSearchJacketChunk, 5, 26);
 			}
-			if (!used || (used > 1 && _random.getRandomBit()))
-				say(0, 0);
+			if (!used || (used > 1 && vm._random.getRandomBit()))
+				vm.say(0, 0);
 			else
-				say(21, 1);
+				vm.say(21, 1);
 			used = MIN(used + 1, 2);
 		}
 		break;
@@ -180,221 +210,221 @@ void NextBigThingEngine::studioAction(byte spot, Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::purseAction(Verb verb, byte item) {
-	byte &took = _state.flags[kTookBigThing607];
+void Scene607::purseAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte &took = vm._state.flags[kTookBigThing607];
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
-			say(2, took > 0);
+			vm.say(2, took > 0);
 		} else if (!took) {
-			findBigThing();
+			findBigThing(vm);
 		} else if (took == 1) {
-			say(3, 20);
-			openPurse();
-			animate(kSearchPurseChunk, 31, 25);
-			_ownEffects[9].stop();
-			closePurse(24);
-			say(3, 21);
+			vm.say(3, 20);
+			openPurse(vm);
+			vm.animate(kSearchPurseChunk, 31, 25);
+			vm._ownEffects[9].stop();
+			closePurse(vm, 24);
+			vm.say(3, 21);
 			took = 2;
 		} else {
-			say(3, took < 4 ? 20 + took++ : 22 + _random.getRandomBit());
+			vm.say(3, took < 4 ? 20 + took++ : 22 + vm._random.getRandomBit());
 		}
 		break;
 	case kBracelet:
-		say(4, 0);
+		vm.say(4, 0);
 		break;
 	case kReallyBigThing:
-		say(5, 0);
+		vm.say(5, 0);
 		break;
 	default:
 		if (took)
-			say(6, 0);
+			vm.say(6, 0);
 		else
-			refuse();
+			vm.refuse();
 		break;
 	}
 }
 
-void NextBigThingEngine::openPurse() {
-	walkToSpot(kPurseSpot);
-	animate(kSearchPurseChunk, 1, 10);
-	playStep(0.2f);
-	animate(kSearchPurseChunk, 11, 18);
-	playEffect(_ownEffects[9], 60, 0.25f, 1, GameAudio::kLoop);
-	animate(kSearchPurseChunk, 19, 32);
+void Scene607::openPurse(NextBigThingEngine &vm) {
+	vm.walkToSpot(kPurseSpot);
+	vm.animate(kSearchPurseChunk, 1, 10);
+	vm.playStep(0.2f);
+	vm.animate(kSearchPurseChunk, 11, 18);
+	vm.playEffect(vm._ownEffects[9], 60, 0.25f, 1, GameAudio::kLoop);
+	vm.animate(kSearchPurseChunk, 19, 32);
 }
 
-void NextBigThingEngine::closePurse(uint frame) {
-	animate(kSearchPurseChunk, frame, 2);
-	playStep(0.2f);
-	animate(kSearchPurseChunk, 1, 0);
+void Scene607::closePurse(NextBigThingEngine &vm, uint frame) {
+	vm.animate(kSearchPurseChunk, frame, 2);
+	vm.playStep(0.2f);
+	vm.animate(kSearchPurseChunk, 1, 0);
 }
 
-void NextBigThingEngine::findBigThing() {
+void Scene607::findBigThing(NextBigThingEngine &vm) {
 	// It is the purse of Liz, and in it there is what Dan has been looking for since the first chapter.
 	static const byte parts[] = {1, 27, 40, 56};
-	Effect &noise = _ownEffects[9];
-	Music &music = _musics[kCorridorMusic];
-	int &step = _sceneValues[kSearchStep];
-	say(3, 0);
-	openPurse();
-	hold(kSearchPurseChunk, 32);
+	Effect &noise = vm._ownEffects[9];
+	Music &music = vm._musics[kCorridorMusic];
+	int &step = vm._sceneValues[kSearchStep];
+	vm.say(3, 0);
+	openPurse(vm);
+	vm.hold(kSearchPurseChunk, 32);
 	step = -1;
-	say(3, 1);
-	addItem(kBracelet);
+	vm.say(3, 1);
+	vm.addItem(kBracelet);
 	noise.set(0, 0.25f);
-	showItem(kBracelet, 3, 2, 3, -1, _room.id);
+	vm.showItem(kBracelet, 3, 2, 3, -1, vm._room.id);
 	noise.set(1, 0.25f);
-	_quiet = true;
+	vm._quiet = true;
 	music.fadeTo(0, 3000);
-	say(3, 4);
+	vm.say(3, 4);
 	noise.stop();
 	step = 0;
 
 	// What Dan imagines.
-	playMusic(kGreatMomentMusic, 10, 1);
-	playMovie("VF14", true, parts[0], parts[1] - 1);
-	wait(3000);
-	playTheme(11, 1, 0, 0, kThoughtMusic);
+	vm.playMusic(kGreatMomentMusic, 10, 1);
+	vm.playMovie("VF14", true, parts[0], parts[1] - 1);
+	vm.wait(3000);
+	vm.playTheme(11, 1, 0, 0, kThoughtMusic);
 	for (uint i = 1; i < ARRAYSIZE(parts); ++i) {
-		say(3, 9 + i);
-		playMovie("VF14", true, parts[i], i + 1 < ARRAYSIZE(parts) ? parts[i + 1] - 1 : 85);
+		vm.say(3, 9 + i);
+		vm.playMovie("VF14", true, parts[i], i + 1 < ARRAYSIZE(parts) ? parts[i + 1] - 1 : 85);
 	}
-	_musics[kThoughtMusic].fadeOut(4000);
+	vm._musics[kThoughtMusic].fadeOut(4000);
 	music.fadeTo(kMusicVolume, 3000);
-	_quiet = false;
-	addItem(kReallyBigThing);
-	showItem(kReallyBigThing, 3, 13, -1, -1, _room.id);
-	closePurse(7);
-	placePlayer(_room.hotspots[kPurseSpot].walkPoint, _room.hotspots[kPurseSpot].facing);
-	say(3, 14);
-	_state.flags[kTookBigThing607] = 1;
+	vm._quiet = false;
+	vm.addItem(kReallyBigThing);
+	vm.showItem(kReallyBigThing, 3, 13, -1, -1, vm._room.id);
+	closePurse(vm, 7);
+	vm.placePlayer(vm._room.hotspots[kPurseSpot].walkPoint, vm._room.hotspots[kPurseSpot].facing);
+	vm.say(3, 14);
+	vm._state.flags[kTookBigThing607] = 1;
 }
 
-void NextBigThingEngine::chairAction(Verb verb) {
-	byte *flags = _state.flags;
+void Scene607::chairAction(NextBigThingEngine &vm, Verb verb) {
+	byte *flags = vm._state.flags;
 	byte &took = flags[kTookNote607];
 	if (verb == kLook || !flags[kSeenChair607]) {
-		say(7, !took ? 0 : flags[kUsedNoteWithHiddenElevator604] ? 2 : 1);
+		vm.say(7, !took ? 0 : flags[kUsedNoteWithHiddenElevator604] ? 2 : 1);
 		flags[kSeenChair607] = 1;
 	}
 	if (verb == kLook)
 		return;
 	if (took) {
-		say(8, took < 3 ? took++ : 1 + _random.getRandomBit());
+		vm.say(8, took < 3 ? took++ : 1 + vm._random.getRandomBit());
 		return;
 	}
-	animate(kTakeNoteChunk, 1, 3);
-	playStep(0.2f, -1, false, 0.7f);
-	animate(kTakeNoteChunk, 4, 6);
+	vm.animate(kTakeNoteChunk, 1, 3);
+	vm.playStep(0.2f, -1, false, 0.7f);
+	vm.animate(kTakeNoteChunk, 4, 6);
 	took = 1;
-	take(kNote, 8, 0);
+	vm.take(kNote, 8, 0);
 }
 
-void NextBigThingEngine::reaperAction(Verb verb, byte item) {
+void Scene607::reaperAction(NextBigThingEngine &vm, Verb verb, byte item) {
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook)
-			say(9, nextLine(kSeenGrimReaper607, 3));
+			vm.say(9, vm.nextLine(kSeenGrimReaper607, 3));
 		else
-			say(10, nextLine(kTalkedToGrimReaper607, 2));
+			vm.say(10, vm.nextLine(kTalkedToGrimReaper607, 2));
 		break;
 	case kRoboticBat:
-		say(11, 0);
+		vm.say(11, 0);
 		break;
 	case kBracelet:
-		say(12, 0);
+		vm.say(12, 0);
 		break;
 	case kReallyBigThing:
-		say(13, 0);
+		vm.say(13, 0);
 		break;
 	default:
-		speak(TextStore::textId(0, 54, 3));
+		vm.speak(TextStore::textId(0, 54, 3));
 		break;
 	}
 }
 
-void NextBigThingEngine::evaAction(Verb verb, byte item) {
+void Scene607::evaAction(NextBigThingEngine &vm, Verb verb, byte item) {
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook)
-			say(15, nextLine(kSeenEvaMorte607, 3));
+			vm.say(15, vm.nextLine(kSeenEvaMorte607, 3));
 		else
-			talkToEva(false);
+			talkToEva(vm, false);
 		break;
 	case kRoboticBat:
-		say(17, 0);
+		vm.say(17, 0);
 		break;
 	case kBracelet:
-		say(18, 0);
+		vm.say(18, 0);
 		break;
 	case kReallyBigThing:
-		say(13, 0);
+		vm.say(13, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::talkToEva(bool first) {
-	_actors[kTalkingDan].set(kDanGetsNearer);
-	waitForActor(kTalkingDan, kDanLooksAtEva);
-	_sceneValues[kEvaCalled] = 1;
-	say(90, first ? 1 : 10);
-	waitForActor(kEva, kEvaAdmiresHerself);
-	turnEva(kEvaTurnsToDan);
+void Scene607::talkToEva(NextBigThingEngine &vm, bool first) {
+	vm._actors[kTalkingDan].set(kDanGetsNearer);
+	vm.waitForActor(kTalkingDan, kDanLooksAtEva);
+	vm._sceneValues[kEvaCalled] = 1;
+	vm.say(90, first ? 1 : 10);
+	vm.waitForActor(kEva, kEvaAdmiresHerself);
+	turnEva(vm, kEvaTurnsToDan);
 	if (first)
-		meetEva();
-	setUpEvaDialogue();
-	_inConversation = true;
-	while (running()) {
-		const int option = choose();
+		meetEva(vm);
+	setUpEvaDialogue(vm);
+	vm._inConversation = true;
+	while (vm.running()) {
+		const int option = vm.choose();
 		if (option < 0) {
-			say(92, 70);
-			say(93, 70);
-			evaReply(kLeave);
+			vm.say(92, 70);
+			vm.say(93, 70);
+			evaReply(vm, kLeave);
 			break;
 		}
-		evaReply(option);
-		if (!_dialogue.advance())
+		evaReply(vm, option);
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
-	_sceneValues[kEvaCalled] = 0;
-	_actors[kEva].set(kEvaTurnsToMirror);
-	_actors[kTalkingDan].set(kDanDrawsBack);
-	waitForActor(kTalkingDan, kDanIsSilent);
-	_animation = -1;
+	vm._inConversation = false;
+	vm._sceneValues[kEvaCalled] = 0;
+	vm._actors[kEva].set(kEvaTurnsToMirror);
+	vm._actors[kTalkingDan].set(kDanDrawsBack);
+	vm.waitForActor(kTalkingDan, kDanIsSilent);
+	vm._animation = -1;
 }
 
-void NextBigThingEngine::meetEva() {
-	Actor &reaper = _actors[kReaper];
-	say(91, 1);
-	say(90, 2);
-	say(91, 2);
-	say(90, 3);
-	turnEva(kEvaTurnsToReaper);
-	say(91, 3);
-	turnDan(true);
-	callReaper(kReaperTurnsToEva);
+void Scene607::meetEva(NextBigThingEngine &vm) {
+	Actor &reaper = vm._actors[kReaper];
+	vm.say(91, 1);
+	vm.say(90, 2);
+	vm.say(91, 2);
+	vm.say(90, 3);
+	turnEva(vm, kEvaTurnsToReaper);
+	vm.say(91, 3);
+	turnDan(vm, true);
+	callReaper(vm, kReaperTurnsToEva);
 	for (uint i = 4; i < 7; ++i) {
-		say(91, i);
-		turnDan(i == 5);
+		vm.say(91, i);
+		turnDan(vm, i == 5);
 	}
 	reaper.set(kReaperTurnsFromEva);
-	say(91, 7);
-	leaveReaper();
-	turnEva(kEvaTurnsBackToDan);
+	vm.say(91, 7);
+	leaveReaper(vm);
+	turnEva(vm, kEvaTurnsBackToDan);
 }
 
-void NextBigThingEngine::turnEva(byte state) {
-	_actors[kEva].set(state);
-	waitForActor(kEva, state == kEvaTurnsToReaper ? kEvaLooksAtReaper : kEvaLooksAtDan);
+void Scene607::turnEva(NextBigThingEngine &vm, byte state) {
+	vm._actors[kEva].set(state);
+	vm.waitForActor(kEva, state == kEvaTurnsToReaper ? kEvaLooksAtReaper : kEvaLooksAtDan);
 }
 
-void NextBigThingEngine::turnDan(bool toReaper) {
+void Scene607::turnDan(NextBigThingEngine &vm, bool toReaper) {
 	// He can change his mind before he has finished.
-	Actor &dan = _actors[kTalkingDan];
+	Actor &dan = vm._actors[kTalkingDan];
 	const byte state = dan.state(), wanted = toReaper ? kDanTurnsToReaper : kDanTurnsToEva;
 	const uint frame = dan.frame();
 	if (state == wanted || state == (toReaper ? kDanLooksAtReaper : kDanLooksAtEva))
@@ -404,60 +434,60 @@ void NextBigThingEngine::turnDan(bool toReaper) {
 		dan.setFrame(frame);
 }
 
-void NextBigThingEngine::callReaper(byte state) {
-	_sceneValues[kReaperCalled] = 1;
-	waitForActor(kReaper, kReaperRests);
-	_actors[kReaper].set(state);
-	waitForActor(kReaper, state + 1);
+void Scene607::callReaper(NextBigThingEngine &vm, byte state) {
+	vm._sceneValues[kReaperCalled] = 1;
+	vm.waitForActor(kReaper, kReaperRests);
+	vm._actors[kReaper].set(state);
+	vm.waitForActor(kReaper, state + 1);
 }
 
-void NextBigThingEngine::leaveReaper() {
-	Actor &reaper = _actors[kReaper];
+void Scene607::leaveReaper(NextBigThingEngine &vm) {
+	Actor &reaper = vm._actors[kReaper];
 	if (reaper.state() == kReaperLooksAtDan || reaper.state() == kReaperLooksAtEva)
 		reaper.set(reaper.state() + 1);
-	waitForActor(kReaper, kReaperRests);
-	_sceneValues[kReaperCalled] = 0;
+	vm.waitForActor(kReaper, kReaperRests);
+	vm._sceneValues[kReaperCalled] = 0;
 }
 
-void NextBigThingEngine::quarrel() {
+void Scene607::quarrel(NextBigThingEngine &vm) {
 	// They call each other names, and then they love each other again.
 	for (uint i = 4; i < 10; ++i) {
-		turnDan(i % 2);
-		say(93, i);
+		turnDan(vm, i % 2);
+		vm.say(93, i);
 	}
 }
 
-void NextBigThingEngine::setUpEvaDialogue() {
-	const byte *flags = _state.flags, reason = flags[kAsked607_92_60];
+void Scene607::setUpEvaDialogue(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags, reason = flags[kAsked607_92_60];
 	const bool asksAboutFilm = flags[kSeenDoor604] && flags[kAsked607_92_40];
-	const bool second = reason == 1 || (reason > 1 && _random.getRandomBit());
-	_dialogue.clear();
-	_dialogue.setOption(0, 0, true, 0, 92, 0, 93, 0);
-	_dialogue.setOption(0, 1, true, 0, 92, 20);
-	_dialogue.setOption(0, 2, !asksAboutFilm, 0, 92, 40, 93, 40);
-	_dialogue.setOption(0, 3, asksAboutFilm, 0, 92, 50, 93, 50);
-	_dialogue.setOption(0, 4, !second, 0, 92, 60, 93, 60);
-	_dialogue.setOption(0, 5, second, 0, 92, 62, 93, 62);
-	_dialogue.setOption(0, kLeave, true, Dialogue::kEnd, 92, 70, 93, 70);
+	const bool second = reason == 1 || (reason > 1 && vm._random.getRandomBit());
+	vm._dialogue.clear();
+	vm._dialogue.setOption(0, 0, true, 0, 92, 0, 93, 0);
+	vm._dialogue.setOption(0, 1, true, 0, 92, 20);
+	vm._dialogue.setOption(0, 2, !asksAboutFilm, 0, 92, 40, 93, 40);
+	vm._dialogue.setOption(0, 3, asksAboutFilm, 0, 92, 50, 93, 50);
+	vm._dialogue.setOption(0, 4, !second, 0, 92, 60, 93, 60);
+	vm._dialogue.setOption(0, 5, second, 0, 92, 62, 93, 62);
+	vm._dialogue.setOption(0, kLeave, true, Dialogue::kEnd, 92, 70, 93, 70);
 }
 
-void NextBigThingEngine::evaReply(uint option) {
-	byte *flags = _state.flags;
+void Scene607::evaReply(NextBigThingEngine &vm, uint option) {
+	byte *flags = vm._state.flags;
 	switch (option) {
 	case 0:
-		callReaper(kReaperTurnsToEva);
-		turnDan(true);
-		say(93, 1);
+		callReaper(vm, kReaperTurnsToEva);
+		turnDan(vm, true);
+		vm.say(93, 1);
 		if (!flags[kAsked607_92_0]) {
-			say(92, 2);
-			turnDan(false);
-			turnEva(kEvaTurnsToReaper);
-			say(93, 2);
-			turnDan(true);
-			say(93, 3);
-			quarrel();
-			say(92, 10);
-			_actors[kEva].set(kEvaTurnsBackToDan);
+			vm.say(92, 2);
+			turnDan(vm, false);
+			turnEva(vm, kEvaTurnsToReaper);
+			vm.say(93, 2);
+			turnDan(vm, true);
+			vm.say(93, 3);
+			quarrel(vm);
+			vm.say(92, 10);
+			vm._actors[kEva].set(kEvaTurnsBackToDan);
 			flags[kAsked607_92_0] = 1;
 		}
 		break;
@@ -465,70 +495,70 @@ void NextBigThingEngine::evaReply(uint option) {
 		// They like five pairs of things.
 		byte &count = flags[kAsked607_92_20];
 		const bool isNew = count < 5;
-		const uint pair = isNew ? count++ : _random.getRandomNumber(4);
-		say(93, 20 + 2 * pair);
-		callReaper(kReaperTurnsToEva);
-		turnDan(true);
-		say(93, 21 + 2 * pair);
+		const uint pair = isNew ? count++ : vm._random.getRandomNumber(4);
+		vm.say(93, 20 + 2 * pair);
+		callReaper(vm, kReaperTurnsToEva);
+		turnDan(vm, true);
+		vm.say(93, 21 + 2 * pair);
 		if (isNew && (pair == 1 || pair == 4)) {
-			turnEva(kEvaTurnsToReaper);
-			quarrel();
-			_actors[kEva].set(kEvaTurnsBackToDan);
+			turnEva(vm, kEvaTurnsToReaper);
+			quarrel(vm);
+			vm._actors[kEva].set(kEvaTurnsBackToDan);
 		}
 		break;
 	}
 	case 2:
-		callReaper(kReaperTurnsToDan);
-		turnDan(true);
-		say(93, 41);
+		callReaper(vm, kReaperTurnsToDan);
+		turnDan(vm, true);
+		vm.say(93, 41);
 		if (!flags[kAsked607_92_40]) {
-			say(92, 42);
-			say(93, 42);
-			turnDan(false);
-			say(93, 43);
-			turnDan(true);
-			say(93, 44);
-			say(92, 45);
+			vm.say(92, 42);
+			vm.say(93, 42);
+			turnDan(vm, false);
+			vm.say(93, 43);
+			turnDan(vm, true);
+			vm.say(93, 44);
+			vm.say(92, 45);
 			flags[kAsked607_92_40] = 1;
 		}
 		break;
 	case 3:
-		callReaper(kReaperTurnsToDan);
-		turnDan(true);
-		say(93, 51);
-		leaveReaper();
-		turnDan(false);
+		callReaper(vm, kReaperTurnsToDan);
+		turnDan(vm, true);
+		vm.say(93, 51);
+		leaveReaper(vm);
+		turnDan(vm, false);
 		if (!flags[kAsked607_92_50]) {
-			say(93, 52);
-			callReaper(kReaperTurnsToEva);
+			vm.say(93, 52);
+			callReaper(vm, kReaperTurnsToEva);
 			for (uint i = 53; i <= 58; ++i) {
 				if (i == 54)
-					turnEva(kEvaTurnsToReaper);
-				turnDan(i % 2);
-				say(93, i);
+					turnEva(vm, kEvaTurnsToReaper);
+				turnDan(vm, i % 2);
+				vm.say(93, i);
 			}
-			_actors[kEva].set(kEvaTurnsBackToDan);
+			vm._actors[kEva].set(kEvaTurnsBackToDan);
 			flags[kAsked607_92_50] = 1;
 		}
 		break;
 	case 4:
 	case 5:
-		callReaper(kReaperTurnsToDan);
-		turnDan(true);
-		say(93, option == 4 ? 61 : 63);
+		callReaper(vm, kReaperTurnsToDan);
+		turnDan(vm, true);
+		vm.say(93, option == 4 ? 61 : 63);
 		flags[kAsked607_92_60] = MIN(flags[kAsked607_92_60] + 1, 2);
 		break;
 	case kLeave:
-		callReaper(kReaperTurnsToDan);
-		say(93, 71);
+		callReaper(vm, kReaperTurnsToDan);
+		vm.say(93, 71);
 		break;
 	default:
 		break;
 	}
-	leaveReaper();
-	turnDan(false);
-	waitForActor(kTalkingDan, kDanLooksAtEva);
-	waitForActor(kEva, kEvaLooksAtDan);
+	leaveReaper(vm);
+	turnDan(vm, false);
+	vm.waitForActor(kTalkingDan, kDanLooksAtEva);
+	vm.waitForActor(kEva, kEvaLooksAtDan);
 }
 
 } // End of namespace NextBigThing

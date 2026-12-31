@@ -75,7 +75,8 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene402,
 		&kScene404, &kScene405, &kScene406, &kScene421, &kScene501, &kScene502, &kScene503, &kScene504,
 		&kScene505, &kScene506, &kScene507, &kScene508, &kScene511, &kScene512, &kScene514, &kScene515,
-		&kScene516, &kScene517, &kScene601, &kScene602, &kScene603, &kScene604
+		&kScene516, &kScene517, &kScene601, &kScene602, &kScene603, &kScene604, &kScene605, &kScene607,
+		&kScene608
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -88,7 +89,7 @@ bool NextBigThingEngine::loadRoom(uint id) {
 	_graphics.clear();
 	_archive.close();
 	const Room *room = findRoom(id);
-	if (id < 100 || !_room.load(id))
+	if (!room || !_room.load(id))
 		return false;
 	if (id == kOffice || id == kBeverleysOffice)
 		_room.turnWall(_state.flags[kChangedRecord]);
@@ -107,7 +108,7 @@ bool NextBigThingEngine::loadRoom(uint id) {
 		return false;
 	if (!loadCovers() || (_room.hasPlayer && !loadPlayer(id / 100, _room.sprites)))
 		return false;
-	_scene = room ? &room->scene : nullptr;
+	_scene = &room->scene;
 	return true;
 }
 
@@ -136,29 +137,14 @@ bool NextBigThingEngine::openRoom(uint id) {
 	_spot = _exitSpot = 0;
 	_inventory = false;
 	updateSounds();
-	if (_scene) {
-		_scene->init(*this);
-		return _error.getCode() == Common::kNoError;
-	}
-	switch (id) {
-	case kProducersOffice: enterProducersOffice(); break;
-	case kStudio: enterStudio(); break;
-	case kLastScene: enterLastScene(); break;
-	default:
-		fail("There is no such scene");
-		break;
-	}
+	_scene->init(*this);
 	return _error.getCode() == Common::kNoError;
 }
 
 void NextBigThingEngine::enter(uint id, uint way, bool atOnce) {
 	_way = way;
-	if (!openRoom(id))
-		return;
-	if (_scene)
+	if (openRoom(id))
 		_scene->enter(*this, way, atOnce);
-	else if (!playEntrance(way, atOnce))
-		comeIn(way, atOnce);
 }
 
 void NextBigThingScene::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
@@ -174,18 +160,6 @@ void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 	} else {
 		placePlayer(entrance.from, entrance.fromFacing, entrance.frame);
 		walkInView(entrance.to, entrance.facing);
-	}
-}
-
-bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
-	switch (_state.room) {
-	case kProducersOffice:
-		sitWithFitz();
-		return true;
-	case kStudio: return playStudioEntrance(atOnce);
-	case kLastScene: return playLastSceneEntrance();
-	default:
-		return false;
 	}
 }
 
@@ -430,7 +404,7 @@ void NextBigThingEngine::startAction(byte spot, Verb verb) {
 	_busy = false;
 	if (!spot) {
 		Common::Point target = _mouse + _camera;
-		if (!_room.hasPlayer || (_scene && !_scene->adjustWalkTarget(*this, target)))
+		if (!_room.hasPlayer || !_scene->adjustWalkTarget(*this, target))
 			return;
 		WalkMap::projectToFloor(_map, _room.floor, target);
 		if (!wandering || !_walk.goesTo(target))
@@ -471,15 +445,8 @@ void NextBigThingEngine::runAction() {
 		refuse();
 	} else if (!action.item && action.verb == kGo && hotspot.exit) {
 		enter(hotspot.exit / 10, hotspot.exit % 10, action.atOnce);
-	} else if (_scene) {
-		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
-		switch (_state.room) {
-		case kStudio: studioAction(action.spot, action.verb, action.item); break;
-		case kLastScene: lastSceneAction(action.spot, action.verb, action.item); break;
-		default:
-			break;
-		}
+		_scene->performAction(*this, action.spot, action.verb, action.item);
 	}
 	_busy = false;
 }
@@ -499,42 +466,13 @@ bool NextBigThingEngine::jump() {
 	return true;
 }
 
-uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
-	return _scene ? _scene->isBehind(*this, position, zone) : 0;
-}
-
 void NextBigThingScene::draw(NextBigThingEngine &vm) const {
 	vm.drawActor(0);
 }
 
 void NextBigThingEngine::drawRoom() {
 	_screen.simpleBlitFrom(_background, Common::Rect(_camera.x, _camera.y, _camera.x + kWidth, _camera.y + kHeight), Common::Point());
-	if (_scene) {
-		_scene->draw(*this);
-		return;
-	}
-	switch (_state.room) {
-	case kProducersOffice: drawProducersOffice(); break;
-	case kStudio: drawStudio(); break;
-	case kLastScene: drawLastScene(); break;
-	default:
-		drawActor(false);
-		break;
-	}
-}
-
-void NextBigThingEngine::advanceActors() {
-	if (_scene) {
-		_scene->advance(*this);
-		return;
-	}
-	switch (_state.room) {
-	case kProducersOffice: _actors[kFitz].advance(); break;
-	case kStudio: advanceStudio(); break;
-	case kLastScene: advanceLastScene(); break;
-	default:
-		break;
-	}
+	_scene->draw(*this);
 }
 
 void NextBigThingEngine::waitForActor(uint actor, byte state) {
@@ -547,20 +485,11 @@ void NextBigThingEngine::waitForActor(uint actor, byte state) {
 	}
 }
 
-bool NextBigThingEngine::areActorsStill() const {
-	return !_scene || _scene->areActorsStill(*this);
-}
-
 void NextBigThingEngine::waitForActors() {
-	while (running() && (_event || !areActorsStill())) {
+	while (running() && (_event || !_scene->areActorsStill(*this))) {
 		poll(false);
 		tick();
 	}
-}
-
-void NextBigThingEngine::runDialogueEvent(byte event) {
-	if (_scene)
-		_scene->runDialogueEvent(*this, event);
 }
 
 void NextBigThingEngine::drawActor(uint behind) {
@@ -571,19 +500,19 @@ void NextBigThingEngine::drawActor(uint behind) {
 		// After a double click there are two of them, one that comes and one that goes.
 		const float leaving = _fading ? (float)_walk.stepsLeft() / kFadeSteps : 0;
 		const bool ghostInFront = _ghost.position.y > _state.position.y;
-		const bool ghost = leaving > 0 && isBehind(_ghost.position, _ghost.zone) == behind;
+		const bool ghost = leaving > 0 && _scene->isBehind(*this, _ghost.position, _ghost.zone) == behind;
 		if (ghost && !ghostInFront)
 			drawPlayer(_ghost, leaving);
-		if (leaving < 1 && isBehind(_state.position, _zone) == behind)
+		if (leaving < 1 && _scene->isBehind(*this, _state.position, _zone) == behind)
 			drawPlayer(playerFigure(), 1 - leaving);
 		if (ghost && ghostInFront)
 			drawPlayer(_ghost, leaving);
 		return;
 	}
-	if (isBehind(_state.position, _zone) != behind)
+	if (_scene->isBehind(*this, _state.position, _zone) != behind)
 		return;
 	// Something else moves together with the player: behind it, or in front.
-	const bool front = _scene && _scene->isCompanionInFront();
+	const bool front = _scene->isCompanionInFront();
 	if (_companion >= 0 && !front)
 		drawAnimation(_companion, _frame);
 	drawAnimation(_animation, _frame + (_animationTalks ? face(isPlayerTalking()) : 0));

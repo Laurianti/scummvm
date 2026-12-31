@@ -165,8 +165,7 @@ void NextBigThingEngine::playStep(float side, int surface, bool stop, float volu
 }
 
 void NextBigThingEngine::say(uint row, uint variant) {
-	if (_scene)
-		_scene->showSpeaker(*this, row, variant);
+	_scene->showSpeaker(*this, row, variant);
 	speak(TextStore::textId(_room.texts, row, variant));
 }
 
