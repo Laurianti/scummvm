@@ -70,7 +70,7 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 
 const Room *NextBigThingEngine::findRoom(uint id) {
 	static const Room *const rooms[] = {
-		&kScene101
+		&kScene101, &kScene102, &kScene103
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -136,8 +136,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 		return _error.getCode() == Common::kNoError;
 	}
 	switch (id) {
-	case kMansion: enterMansion(); break;
-	case kHall: enterHall(); break;
 	case kVestibule: enterVestibule(); break;
 	case kCoatCheck: enterCoatCheck(); break;
 	case kHallway: enterHallway(); break;
@@ -220,10 +218,6 @@ void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 
 bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	switch (_state.room) {
-	case kMansion:
-		_state.flags[kVisitedMansion] = 1;
-		return false;
-	case kHall: return playHallEntrance();
 	case kVestibule: return playVestibuleEntrance(way, atOnce);
 	case kCoatCheck: return playCoatCheckEntrance();
 	case kHallway: return playHallwayEntrance(way, atOnce);
@@ -557,8 +551,6 @@ void NextBigThingEngine::runAction() {
 		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
 		switch (_state.room) {
-		case kMansion: mansionAction(action.spot, action.verb, action.item); break;
-		case kHall: hallAction(action.spot, action.verb, action.item); break;
 		case kVestibule: vestibuleAction(action.spot, action.verb, action.item); break;
 		case kCoatCheck: coatCheckAction(action.spot, action.verb, action.item); break;
 		case kHallway: hallwayAction(action.spot, action.verb, action.item); break;
@@ -661,8 +653,6 @@ void NextBigThingEngine::drawRoom() {
 		return;
 	}
 	switch (_state.room) {
-	case kMansion: drawMansion(); break;
-	case kHall: drawHall(); break;
 	case kVestibule: drawVestibule(); break;
 	case kCoatCheck: drawCoatCheck(); break;
 	case kHallway: drawHallway(); break;
@@ -721,8 +711,6 @@ void NextBigThingEngine::advanceActors() {
 		return;
 	}
 	switch (_state.room) {
-	case kMansion: advanceRobot(); break;
-	case kHall: advanceHall(); break;
 	case kVestibule: advanceVestibule(); break;
 	case kCoatCheck: advanceEdgar(); break;
 	case kHallway: advanceJimmy(); break;
@@ -777,8 +765,6 @@ bool NextBigThingEngine::areActorsStill() const {
 	if (_scene)
 		return _scene->areActorsStill(*this);
 	switch (_state.room) {
-	case kMansion: return isRobotStill();
-	case kHall: return isHostStill() && isGuestStill();
 	case kVestibule: return isGuardStill();
 	case kCoatCheck: return !_edgarWanted || _actors[kEdgar].state() == _edgarWanted;
 	case kHallway: return isJimmyStill();
@@ -808,8 +794,6 @@ void NextBigThingEngine::runDialogueEvent(byte event) {
 		return;
 	}
 	switch (_state.room) {
-	case kMansion: _robotWanted = event == 1 ? kRobotListens : kRobotStands; break;
-	case kHall: _actors[kFitz].set(event == 1 ? kHostLeansForward : kHostDrawsBack); break;
 	case kVestibule: _guardWanted[_guard] = event == 1 ? kGuardListens : kGuardThreatens; break;
 	case kBackyard:
 		if (event == 2 && _actors[kEdgar].state() == 18)
@@ -842,7 +826,7 @@ void NextBigThingEngine::drawActor(uint behind) {
 	if (isBehind(_state.position, _zone) != behind)
 		return;
 	// Something else moves together with the player: behind it, or in front.
-	const bool front = _state.room == kMansion;
+	const bool front = _scene && _scene->isCompanionInFront();
 	if (_companion >= 0 && !front)
 		drawAnimation(_companion, _frame);
 	drawAnimation(_animation, _frame + (_animationTalks ? face(isPlayerTalking()) : 0));

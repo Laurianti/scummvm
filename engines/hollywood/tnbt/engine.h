@@ -69,6 +69,8 @@ protected:
 private:
 	friend class NextBigThingScene;
 	friend class Scene101;
+	friend class Scene102;
+	friend class Scene103;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -89,19 +91,11 @@ private:
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
 	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount = kElevator + 1 };
-	// The robot sleeps on the ground until somebody talks to it. Then it listens from there, or it gets up.
-	enum RobotState { kRobotSleeps, kRobotWakes, kRobotLiesDown, kRobotListens, kRobotRises, kRobotStands, kRobotSinks, kRobotSways };
 	// The two robots that guard the stairs look around, and turn to the player when it talks to them.
 	enum GuardState {
 		kGuardRests, kGuardTurnsAside, kGuardLooksAside, kGuardTurnsBack, kGuardStartles, kGuardTurnsAhead, kGuardLooksAhead, kGuardReturns,
 		kGuardBounces, kGuardBoxes, kGuardTurns, kGuardListens, kGuardLeaves, kGuardRaisesFists, kGuardThreatens, kGuardLowersFists
 	};
-	// FitzRandolph smokes his pipe, and stops when the player sits down next to him.
-	enum HostState {
-		kHostSmokes, kHostTakesPipe, kHostPutsPipeBack, kHostListens, kHostLeansForward, kHostIsNear, kHostLeansBack, kHostDrawsBack,
-		kHostIsPuzzled, kHostRelaxes
-	};
-	enum GuestState { kGuestRises, kGuestSitsDown, kGuestSits, kGuestLeansOver, kGuestLeans, kGuestStraightens, kGuestIsUp };
 	// Edgar rehearses in front of the window of the coat check, and comes to the counter to talk.
 	enum EdgarState {
 		kEdgarRests, kEdgarActs, kEdgarStopsActing, kEdgarTurnsHead, kEdgarAsks, kEdgarComes, kEdgarBreaksOff, kEdgarTurns,
@@ -447,31 +441,6 @@ private:
 	ItemInfo chapter5Item(byte item) const;
 	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
-	void enterMansion();
-	void drawMansion();
-	void advanceRobot();
-	void raiseRobot(bool up);
-	bool isRobotStill() const;
-	void mansionAction(byte spot, Verb verb, byte item);
-	void robotAction(Verb verb, byte item);
-	void doghouseAction(Verb verb, byte item);
-	void windowAction(Verb verb, byte item);
-	void feedTobby();
-	void talkToPhil();
-	void setUpPhilDialogue();
-	void philReply(uint menu, uint option);
-	void enterHall();
-	bool playHallEntrance();
-	void drawHall();
-	void advanceHall();
-	bool isHostStill() const;
-	bool isGuestStill() const;
-	void hallAction(byte spot, Verb verb, byte item);
-	void talkToFitz();
-	void leaveFitz();
-	void moveFitz(byte state);
-	void setUpFitzDialogue();
-	void fitzReply(uint menu, uint option);
 	void enterCoatCheck();
 	bool playCoatCheckEntrance();
 	void drawCoatCheck();
