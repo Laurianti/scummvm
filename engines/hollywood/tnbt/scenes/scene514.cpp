@@ -38,200 +38,226 @@ enum { kCarsComeNearer, kCarIsNear, kCarsGoAway };
 enum { kRecordPause, kRecordLine, kRecordEnd, kSpeakersFrame, kDrumNote, kDrumRounds };
 enum { kRobotFrames = 14, kFirstNote = 102, kLastNote = 110, kLoudestSpeakers = 3, kRecordEffect = 4 };
 
-void NextBigThingEngine::enterMachineHall() {
+class Scene514 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static void advanceDrums(NextBigThingEngine &vm, uint beat);
+	static void drummerAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void talkToDrummer(NextBigThingEngine &vm);
+	static void gramophoneAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void scratchRecord(NextBigThingEngine &vm);
+	static void carAction(NextBigThingEngine &vm, Verb verb, byte item);
+};
+
+static const Scene514 kMachineHallScene;
+
+const Room kScene514 = {kMachineHall, kMachineHallScene};
+
+void Scene514::init(NextBigThingEngine &vm) const {
 	static const AnimationState drummerStates[] = {{0, 27, 0}}, turnStates[] = {{0, 47, 0}}, sparkStates[] = {{0, 23, 0}};
 	static const AnimationState carStates[] = {{0, 35, 1}, {36, 36, 2}, {37, 47, 0}};
-	setUpElevator();
-	_actors[kDrummer].setStates(drummerStates);
-	_actors[kDrummer].setFrame(_random.getRandomNumber(13));
-	_actors[kCars].setStates(carStates);
-	_actors[kCars].setFrame(_random.getRandomNumber(35));
-	_actors[kMotorcycle].setStates(turnStates);
-	_actors[kMotorcycle].setFrame(_random.getRandomNumber(47));
-	_actors[kRecord].setStates(turnStates);
-	_actors[kRecord].setFrame(_random.getRandomNumber(47));
+	vm.setUpElevator();
+	vm._actors[kDrummer].setStates(drummerStates);
+	vm._actors[kDrummer].setFrame(vm._random.getRandomNumber(13));
+	vm._actors[kCars].setStates(carStates);
+	vm._actors[kCars].setFrame(vm._random.getRandomNumber(35));
+	vm._actors[kMotorcycle].setStates(turnStates);
+	vm._actors[kMotorcycle].setFrame(vm._random.getRandomNumber(47));
+	vm._actors[kRecord].setStates(turnStates);
+	vm._actors[kRecord].setFrame(vm._random.getRandomNumber(47));
 	for (uint spark = kLeftSpark; spark <= kRightSpark; ++spark) {
-		_actors[spark].setStates(sparkStates);
-		_actors[spark].setFrame(_random.getRandomNumber(23));
+		vm._actors[spark].setStates(sparkStates);
+		vm._actors[spark].setFrame(vm._random.getRandomNumber(23));
 	}
-	_sceneValues[kRecordPause] = 1 + _random.getRandomNumber(9);
-	_sceneValues[kRecordLine] = _random.getRandomBit();
-	_map.change(RoomMap::kZone, 2, 0);
-	_room.hotspots[kOtherSpeakerSpot].name = kSpeakerSpot;
-	updateMachineHall();
+	vm._sceneValues[kRecordPause] = 1 + vm._random.getRandomNumber(9);
+	vm._sceneValues[kRecordLine] = vm._random.getRandomBit();
+	vm._map.change(RoomMap::kZone, 2, 0);
+	vm._room.hotspots[kOtherSpeakerSpot].name = kSpeakerSpot;
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateMachineHall() {
-	const byte *flags = _state.flags;
+void Scene514::updateRoom(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
 	if (flags[kSeenGramophone514])
-		_room.hotspots[kGramophoneSpot].approaches[kLook] = RoomInfo::kTurn;
+		vm._room.hotspots[kGramophoneSpot].approaches[kLook] = RoomInfo::kTurn;
 	if (flags[kTookParachute514]) {
-		_room.hotspots[kCarSpot].approaches[kUse] = RoomInfo::kTurn;
-		_room.hotspots[kCarSpot].arrow = 1;
+		vm._room.hotspots[kCarSpot].approaches[kUse] = RoomInfo::kTurn;
+		vm._room.hotspots[kCarSpot].arrow = 1;
 	}
 }
 
-bool NextBigThingEngine::playMachineHallEntrance(bool atOnce) {
-	byte &visited = _state.flags[kVisitedRoom514];
+void Scene514::enter(NextBigThingEngine &vm, uint, bool atOnce) const {
+	byte &visited = vm._state.flags[kVisitedRoom514];
 	if (!visited)
-		_sceneValues[kRecordPause] = 100;
-	comeFromElevator(atOnce);
+		vm._sceneValues[kRecordPause] = 100;
+	vm.comeFromElevator(atOnce);
 	if (!visited) {
-		say(0, 0);
-		say(0, 10);
-		say(0, 1);
-		say(0, 11);
-		_sceneValues[kRecordPause] = 10;
-		_sceneValues[kRecordLine] = 0;
+		vm.say(0, 0);
+		vm.say(0, 10);
+		vm.say(0, 1);
+		vm.say(0, 11);
+		vm._sceneValues[kRecordPause] = 10;
+		vm._sceneValues[kRecordLine] = 0;
 		visited = 1;
 	}
-	return true;
 }
 
-void NextBigThingEngine::drawMachineHall() {
-	const byte *flags = _state.flags;
-	const uint beat = _actors[kDrummer].frame(), step = beat % kRobotFrames;
-	drawActor(1);
-	drawAnimation(kElevatorChunk, _actors[kElevator].frame());
-	drawAnimation(flags[kTookPieceOfApron514] ? kCutZelssiusChunk : kZelssiusChunk, beat);
-	drawAnimation(kFarRobotChunk, step);
-	drawAnimation(flags[kTookParachute514] ? kEmptyCarsChunk : kCarsChunk, _actors[kCars].frame());
-	drawAnimation(kMotorcycleChunk, _actors[kMotorcycle].frame());
-	drawAnimation(kLeftSparkChunk, _actors[kLeftSpark].frame());
-	drawAnimation(kRightSparkChunk, _actors[kRightSpark].frame());
-	drawAnimation(kMalletChunk, beat);
-	drawAnimation(kRecordChunk, _actors[kRecord].frame());
-	drawAnimation(kSpeakersChunk, _sceneValues[kSpeakersFrame]);
-	drawAnimation(kNearRobotChunk, step);
-	drawActor(0);
+void Scene514::draw(NextBigThingEngine &vm) const {
+	const byte *flags = vm._state.flags;
+	const uint beat = vm._actors[kDrummer].frame(), step = beat % kRobotFrames;
+	vm.drawActor(1);
+	vm.drawAnimation(kElevatorChunk, vm._actors[kElevator].frame());
+	vm.drawAnimation(flags[kTookPieceOfApron514] ? kCutZelssiusChunk : kZelssiusChunk, beat);
+	vm.drawAnimation(kFarRobotChunk, step);
+	vm.drawAnimation(flags[kTookParachute514] ? kEmptyCarsChunk : kCarsChunk, vm._actors[kCars].frame());
+	vm.drawAnimation(kMotorcycleChunk, vm._actors[kMotorcycle].frame());
+	vm.drawAnimation(kLeftSparkChunk, vm._actors[kLeftSpark].frame());
+	vm.drawAnimation(kRightSparkChunk, vm._actors[kRightSpark].frame());
+	vm.drawAnimation(kMalletChunk, beat);
+	vm.drawAnimation(kRecordChunk, vm._actors[kRecord].frame());
+	vm.drawAnimation(kSpeakersChunk, vm._sceneValues[kSpeakersFrame]);
+	vm.drawAnimation(kNearRobotChunk, step);
+	vm.drawActor(0);
 }
 
-void NextBigThingEngine::advanceMachineHall() {
-	advanceElevator(0.2f);
+uint Scene514::isBehind(const NextBigThingEngine &, Common::Point position, byte) const {
+	return position.y < 948 && position.x < 200;
+}
+
+void Scene514::advance(NextBigThingEngine &vm) const {
+	vm.advanceElevator(0.2f);
 	for (uint i = kDrummer; i <= kRightSpark; ++i)
-		_actors[i].advance();
-	const uint beat = _actors[kDrummer].frame();
-	int &pause = _sceneValues[kRecordPause], &line = _sceneValues[kRecordLine], &speakers = _sceneValues[kSpeakersFrame];
+		vm._actors[i].advance();
+	const uint beat = vm._actors[kDrummer].frame();
+	int &pause = vm._sceneValues[kRecordPause], &line = vm._sceneValues[kRecordLine], &speakers = vm._sceneValues[kSpeakersFrame];
 	if (beat % kRobotFrames == 0 && --pause <= 0) {
-		_sceneValues[kRecordEnd] = gameTime() +
-			_audio.playVoice(TextStore::textId(_room.id, 0, line), _ownEffects[kRecordEffect], GameAudio::kRecorded);
+		vm._sceneValues[kRecordEnd] = vm.gameTime() +
+			vm._audio.playVoice(TextStore::textId(vm._room.id, 0, line), vm._ownEffects[kRecordEffect], GameAudio::kRecorded);
 		pause = 10;
 		line = !line;
 	}
 	// The speakers shake with the voice.
-	if ((int)gameTime() > _sceneValues[kRecordEnd] && !(_speaking && !isPlayerTalking()))
+	if ((int)vm.gameTime() > vm._sceneValues[kRecordEnd] && !(vm._speaking && !vm.isPlayerTalking()))
 		speakers = 0;
-	else if (!speakers || (speakers < kLoudestSpeakers && _random.getRandomBit()))
-		speakers = MIN<int>(speakers + 1 + _random.getRandomBit(), kLoudestSpeakers);
+	else if (!speakers || (speakers < kLoudestSpeakers && vm._random.getRandomBit()))
+		speakers = MIN<int>(speakers + 1 + vm._random.getRandomBit(), kLoudestSpeakers);
 	else
-		speakers = MAX<int>(speakers - 1 - _random.getRandomBit(), 0);
-	advanceDrums(beat);
+		speakers = MAX<int>(speakers - 1 - vm._random.getRandomBit(), 0);
+	advanceDrums(vm, beat);
 }
 
-void NextBigThingEngine::advanceDrums(uint beat) {
-	int &note = _sceneValues[kDrumNote], &rounds = _sceneValues[kDrumRounds];
-	if (!note && _random.getRandomNumber(149) == 1) {
-		rounds = 2 + _random.getRandomNumber(5);
+void Scene514::advanceDrums(NextBigThingEngine &vm, uint beat) {
+	int &note = vm._sceneValues[kDrumNote], &rounds = vm._sceneValues[kDrumRounds];
+	if (!note && vm._random.getRandomNumber(149) == 1) {
+		rounds = 2 + vm._random.getRandomNumber(5);
 		note = kFirstNote;
 	}
 	const bool strong = !beat, weak = beat == kRobotFrames;
 	if (strong || weak)
-		playEffect(_ownEffects[strong ? 2 : 3], strong ? 101 : 100, 0.8f, 1);
+		vm.playEffect(vm._ownEffects[strong ? 2 : 3], strong ? 101 : 100, 0.8f, 1);
 	// The first note comes with the weaker beat, and the last one goes before it.
 	if ((weak && note) || (strong && note > kFirstNote)) {
-		playEffect(note++);
+		vm.playEffect(note++);
 	} else if (note == kLastNote && beat == 7) {
-		playEffect(note);
+		vm.playEffect(note);
 		note = rounds-- > 0 ? kFirstNote : 0;
 	}
 }
 
-void NextBigThingEngine::machineHallAction(byte spot, Verb verb, byte item) {
+void Scene514::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
 	switch (spot) {
 	case kElevatorSpot:
-		takeElevator();
+		vm.takeElevator();
 		break;
 	case kZelssiusSpot:
-		drummerAction(verb, item);
+		drummerAction(vm, verb, item);
 		break;
 	case kGramophoneSpot:
-		gramophoneAction(verb, item);
+		gramophoneAction(vm, verb, item);
 		break;
 	case kSpeakerSpot:
 	case kOtherSpeakerSpot:
 		if (item)
-			say(21, _state.flags[kUsedMagnetWithGramophone514]);
+			vm.say(21, vm._state.flags[kUsedMagnetWithGramophone514]);
 		else if (verb == kLook)
-			say(19, nextLine(kSeenLoudspeaker514, 2));
+			vm.say(19, vm.nextLine(kSeenLoudspeaker514, 2));
 		else
-			say(20, nextLine(kUsedLoudspeaker514, 2));
+			vm.say(20, vm.nextLine(kUsedLoudspeaker514, 2));
 		break;
 	case kCarSpot:
-		carAction(verb, item);
+		carAction(vm, verb, item);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::drummerAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene514::drummerAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kTalk)
-			talkToDrummer();
+			talkToDrummer(vm);
 		else if (!flags[kTalkedToDrZelssius514])
-			say(2, 0);
+			vm.say(2, 0);
 		else if (!flags[kUsedCrankWithDrZelssius514])
-			say(2, flags[kSeenDrZelssius514] ? _random.getRandomBit() : 1);
+			vm.say(2, flags[kSeenDrZelssius514] ? vm._random.getRandomBit() : 1);
 		else
-			say(2, flags[kFeltNothing514] ? _random.getRandomNumber(2) : 2);
+			vm.say(2, flags[kFeltNothing514] ? vm._random.getRandomNumber(2) : 2);
 		if (verb == kLook && flags[kTalkedToDrZelssius514])
 			flags[flags[kUsedCrankWithDrZelssius514] ? kFeltNothing514 : kSeenDrZelssius514] = 1;
 		break;
 	case kDreamTickets:
-		say(4, 0);
+		vm.say(4, 0);
 		break;
 	case kDreamBracelet:
-		say(5, 0);
+		vm.say(5, 0);
 		break;
 	case kClamp:
-		say(6, 0);
+		vm.say(6, 0);
 		break;
 	case kMagnet:
-		animate(kLizChunk, 70, 111);
-		say(7, 0);
+		vm.animate(kLizChunk, 70, 111);
+		vm.say(7, 0);
 		break;
 	case kTomTom:
-		say(8, 0);
+		vm.say(8, 0);
 		break;
 	case kApple:
-		say(9, 0);
+		vm.say(9, 0);
 		break;
 	case kKnife:
 		if (flags[kTookPieceOfApron514]) {
-			say(10, 3);
+			vm.say(10, 3);
 			break;
 		}
-		say(10, 0);
-		animate(kLizChunk, 114, 129);
+		vm.say(10, 0);
+		vm.animate(kLizChunk, 114, 129);
 		flags[kTookPieceOfApron514] = 1;
-		take(kPieceOfApron, 10, 1);
-		say(10, 2);
+		vm.take(kPieceOfApron, 10, 1);
+		vm.say(10, 2);
 		break;
 	case kDoll:
 		// A real voodoo doll needs something of him and something that he likes.
-		say(11, (flags[kTookPieceOfApron514] > 0) + (flags[kTookTickets517] > 0));
+		vm.say(11, (flags[kTookPieceOfApron514] > 0) + (flags[kTookTickets517] > 0));
 		break;
 	case kDreamCrank: {
 		byte &used = flags[kUsedCrankWithDrZelssius514];
 		if (!used)
-			say(12, 0);
+			vm.say(12, 0);
 		if (used == 1) {
-			say(12, 2);
+			vm.say(12, 2);
 		} else {
-			animate(kLizChunk, 38, 67);
-			say(12, 1);
+			vm.animate(kLizChunk, 38, 67);
+			vm.say(12, 1);
 		}
 		used = MIN(used + 1, 2);
 		break;
@@ -241,102 +267,103 @@ void NextBigThingEngine::drummerAction(Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::talkToDrummer() {
-	const RoomInfo::Hotspot &zelssius = _room.hotspots[kZelssiusSpot];
-	byte &talked = _state.flags[kTalkedToDrZelssius514];
+void Scene514::talkToDrummer(NextBigThingEngine &vm) {
+	const RoomInfo::Hotspot &zelssius = vm._room.hotspots[kZelssiusSpot];
+	byte &talked = vm._state.flags[kTalkedToDrZelssius514];
 	if (!talked) {
-		say(3, 0);
-		walkInView(zelssius.walkPoint, zelssius.facing);
-		say(3, 1);
-		wait(2000);
-		say(3, 2);
-		animate(kLizChunk, 2, 35);
+		vm.say(3, 0);
+		vm.walkInView(zelssius.walkPoint, zelssius.facing);
+		vm.say(3, 1);
+		vm.wait(2000);
+		vm.say(3, 2);
+		vm.animate(kLizChunk, 2, 35);
 		talked = 1;
-		say(3, 3);
-	} else if (talked == 1 || _random.getRandomNumber(9) < 8) {
-		say(3, 4);
-		wait(160);
-		say(3, 5);
+		vm.say(3, 3);
+	} else if (talked == 1 || vm._random.getRandomNumber(9) < 8) {
+		vm.say(3, 4);
+		vm.wait(160);
+		vm.say(3, 5);
 		talked = 2;
 	} else {
-		walkInView(zelssius.walkPoint, zelssius.facing);
-		animate(kLizChunk, 2, 35);
-		say(3, 4);
+		vm.walkInView(zelssius.walkPoint, zelssius.facing);
+		vm.animate(kLizChunk, 2, 35);
+		vm.say(3, 4);
 	}
 }
 
-void NextBigThingEngine::gramophoneAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene514::gramophoneAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
-			say(13, nextLine(kSeenGramophone514, 2));
-			updateMachineHall();
+			vm.say(13, vm.nextLine(kSeenGramophone514, 2));
+			updateRoom(vm);
 		} else {
-			say(14, nextLine(kUsedGramophone514, 2));
+			vm.say(14, vm.nextLine(kUsedGramophone514, 2));
 		}
 		break;
 	case kMagnet:
-		walkTo(854, 894, _room.hotspots[kZelssiusSpot].facing);
-		animate(kUseMagnetChunk, 2, 26);
-		playEffect(120, 0.43f);
-		animate(kUseMagnetChunk, 27, 38);
-		playEffect(121, 0.43f);
-		animate(kUseMagnetChunk, 39, 51);
-		say(15, 0);
+		vm.walkTo(854, 894, vm._room.hotspots[kZelssiusSpot].facing);
+		vm.animate(kUseMagnetChunk, 2, 26);
+		vm.playEffect(120, 0.43f);
+		vm.animate(kUseMagnetChunk, 27, 38);
+		vm.playEffect(121, 0.43f);
+		vm.animate(kUseMagnetChunk, 39, 51);
+		vm.say(15, 0);
 		flags[kUsedMagnetWithGramophone514] = 1;
 		break;
 	case kClamp:
-		say(16, 0);
+		vm.say(16, 0);
 		break;
 	case kKnife:
 		if (!flags[kUsedKnifeWithGramophone514])
-			say(17, 0);
-		scratchRecord();
+			vm.say(17, 0);
+		scratchRecord(vm);
 		flags[kUsedKnifeWithGramophone514] = 1;
-		say(17, 1);
+		vm.say(17, 1);
 		break;
 	case kDreamCrank:
-		say(18, 0);
+		vm.say(18, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::scratchRecord() {
-	animate(kScratchRecordChunk, 2, 3);
-	playStep(0.47f);
-	animate(kScratchRecordChunk, 4, 13);
-	playEffect(122, 0.48f);
-	animate(kScratchRecordChunk, 14, 17);
-	hold(kScratchRecordChunk, 17);
-	wait(1000);
-	const int line = _sceneValues[kRecordLine];
-	animate(kScratchRecordChunk, 16, 2);
-	playStep(0.47f);
-	animate(kScratchRecordChunk, 1, 1);
+void Scene514::scratchRecord(NextBigThingEngine &vm) {
+	vm.animate(kScratchRecordChunk, 2, 3);
+	vm.playStep(0.47f);
+	vm.animate(kScratchRecordChunk, 4, 13);
+	vm.playEffect(122, 0.48f);
+	vm.animate(kScratchRecordChunk, 14, 17);
+	vm.hold(kScratchRecordChunk, 17);
+	vm.wait(1000);
+	const int line = vm._sceneValues[kRecordLine];
+	vm.animate(kScratchRecordChunk, 16, 2);
+	vm.playStep(0.47f);
+	vm.animate(kScratchRecordChunk, 1, 1);
 	// Then she listens to what it says.
-	if (line == _sceneValues[kRecordLine])
-		_sceneValues[kRecordPause] = 1;
-	while (running() && (line == _sceneValues[kRecordLine] || (int)gameTime() < _sceneValues[kRecordEnd]) && !poll(false))
-		tick();
+	if (line == vm._sceneValues[kRecordLine])
+		vm._sceneValues[kRecordPause] = 1;
+	while (vm.running() && (line == vm._sceneValues[kRecordLine] || (int)vm.gameTime() < vm._sceneValues[kRecordEnd]) &&
+			!vm.poll(false))
+		vm.tick();
 }
 
-void NextBigThingEngine::carAction(Verb verb, byte item) {
-	byte &took = _state.flags[kTookParachute514];
+void Scene514::carAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte &took = vm._state.flags[kTookParachute514];
 	if (item) {
-		say(item == kDreamCrank ? 24 : 25, 0);
+		vm.say(item == kDreamCrank ? 24 : 25, 0);
 	} else if (verb == kLook) {
-		say(22, took ? 1 + nextLine(kSeenCar514, 2) : 0);
+		vm.say(22, took ? 1 + vm.nextLine(kSeenCar514, 2) : 0);
 	} else if (!took) {
-		waitForActor(kCars, kCarIsNear);
-		animate(kTakeParachuteChunk, 2, 8);
+		vm.waitForActor(kCars, kCarIsNear);
+		vm.animate(kTakeParachuteChunk, 2, 8);
 		took = 1;
-		updateMachineHall();
-		take(kDreamParachute, 23, 0);
+		updateRoom(vm);
+		vm.take(kDreamParachute, 23, 0);
 	} else {
-		say(23, took == 1 ? 1 : 1 + _random.getRandomBit());
+		vm.say(23, took == 1 ? 1 : 1 + vm._random.getRandomBit());
 		took = 2;
 	}
 }

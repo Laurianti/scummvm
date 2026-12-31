@@ -74,7 +74,8 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 		&kScene110, &kScene201, &kScene202, &kScene203, &kScene204, &kScene206, &kScene208, &kScene301,
 		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene402,
 		&kScene404, &kScene405, &kScene406, &kScene421, &kScene501, &kScene502, &kScene503, &kScene504,
-		&kScene505, &kScene506, &kScene507, &kScene508, &kScene511, &kScene516, &kScene517
+		&kScene505, &kScene506, &kScene507, &kScene508, &kScene511, &kScene512, &kScene514, &kScene515,
+		&kScene516, &kScene517
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -147,9 +148,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kStudio: enterStudio(); break;
 	case kCorridor: enterCorridor(); break;
 	case kLastScene: enterLastScene(); break;
-	case kTreeRings: enterTreeRings(); break;
-	case kMachineHall: enterMachineHall(); break;
-	case kPianoRoom: enterPianoRoom(); break;
 	default:
 		fail("There is no such scene");
 		break;
@@ -193,9 +191,6 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kStudio: return playStudioEntrance(atOnce);
 	case kCorridor: return playCorridorEntrance(way, atOnce);
 	case kLastScene: return playLastSceneEntrance();
-	case kTreeRings: return playTreeRingsEntrance();
-	case kMachineHall: return playMachineHallEntrance(atOnce);
-	case kPianoRoom: return playPianoRoomEntrance(atOnce);
 	default:
 		return false;
 	}
@@ -493,9 +488,6 @@ void NextBigThingEngine::runAction() {
 		case kStudio: studioAction(action.spot, action.verb, action.item); break;
 		case kCorridor: corridorAction(action.spot, action.verb, action.item); break;
 		case kLastScene: lastSceneAction(action.spot, action.verb, action.item); break;
-		case kTreeRings: throwKnife(); break;
-		case kMachineHall: machineHallAction(action.spot, action.verb, action.item); break;
-		case kPianoRoom: pianoRoomAction(action.spot, action.verb, action.item); break;
 		default:
 			break;
 		}
@@ -519,14 +511,7 @@ bool NextBigThingEngine::jump() {
 }
 
 uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
-	if (_scene)
-		return _scene->isBehind(*this, position, zone);
-	switch (_state.room) {
-	case kMachineHall: return position.y < 948 && position.x < 200;
-	case kPianoRoom: return position.y < 643;
-	default:
-		return 0;
-	}
+	return _scene ? _scene->isBehind(*this, position, zone) : 0;
 }
 
 void NextBigThingScene::draw(NextBigThingEngine &vm) const {
@@ -547,9 +532,6 @@ void NextBigThingEngine::drawRoom() {
 	case kStudio: drawStudio(); break;
 	case kCorridor: drawCorridor(); break;
 	case kLastScene: drawLastScene(); break;
-	case kTreeRings: drawTreeRings(); break;
-	case kMachineHall: drawMachineHall(); break;
-	case kPianoRoom: drawPianoRoom(); break;
 	default:
 		drawActor(false);
 		break;
@@ -569,9 +551,6 @@ void NextBigThingEngine::advanceActors() {
 	case kStudio: advanceStudio(); break;
 	case kCorridor: advanceCorridor(); break;
 	case kLastScene: advanceLastScene(); break;
-	case kTreeRings: advanceTreeRings(); break;
-	case kMachineHall: advanceMachineHall(); break;
-	case kPianoRoom: advancePianoRoom(); break;
 	default:
 		break;
 	}

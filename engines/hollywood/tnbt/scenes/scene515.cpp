@@ -44,136 +44,168 @@ enum {
 enum { kTomTomRests = 15, kTomTomMoves = 76, kPianoMoves = 80 };
 enum { kLizHasTomTom = 7, kPlayedRounds = 10, kSnailTime = 125, kLowestSnail = 170, kHighestSnail = 70 };
 
-void NextBigThingEngine::enterPianoRoom() {
+class Scene515 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 643; }
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static void placeSnail(NextBigThingEngine &vm);
+	static void startPiano(NextBigThingEngine &vm, uint fadeIn);
+	static void playTomTom(NextBigThingEngine &vm);
+	static bool playsTomTom(const NextBigThingEngine &vm);
+	static void advanceAnneMarie(NextBigThingEngine &vm);
+	static void callAnneMarie(NextBigThingEngine &vm, uint row, uint variant);
+	static void anneMarieAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void giveTomTom(NextBigThingEngine &vm);
+	static void lookAtRitual(NextBigThingEngine &vm);
+	static void enterRitual(NextBigThingEngine &vm);
+	static void listenFromPainting(NextBigThingEngine &vm);
+	static void coatRackAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void talkToAnneMarie(NextBigThingEngine &vm);
+	static void setUpAnneMarieDialogue(NextBigThingEngine &vm);
+	static void anneMarieReply(NextBigThingEngine &vm, uint option);
+};
+
+static const Scene515 kPianoRoomScene;
+
+const Room kScene515 = {kPianoRoom, kPianoRoomScene};
+
+void Scene515::init(NextBigThingEngine &vm) const {
 	static const AnimationState anneMarieStates[] = {
 		{0, 46, 0}, {47, 50, 2}, {51, 51, 2}, {50, 47, 0}, {70, 89, 5}, {90, 112, 5}, {89, 70, 2}
 	};
-	setUpElevator();
-	_actors[kAnneMarie].setStates(anneMarieStates);
-	_map.change(RoomMap::kZone, 7, 0);
-	_sceneValues[kPianoAlpha] = 255;
-	_sceneValues[kSnailSteps] = kSnailTime;
-	if (_state.flags[kUsedTomTomWithAnneMarie515] == 2) {
+	vm.setUpElevator();
+	vm._actors[kAnneMarie].setStates(anneMarieStates);
+	vm._map.change(RoomMap::kZone, 7, 0);
+	vm._sceneValues[kPianoAlpha] = 255;
+	vm._sceneValues[kSnailSteps] = kSnailTime;
+	if (vm._state.flags[kUsedTomTomWithAnneMarie515] == 2) {
 		// In a saved game she can be playing for the first time.
-		_musics[kStudioMusic].stop();
-		_sceneValues[kPianoAlpha] = 0;
-		playTomTom();
+		vm._musics[kStudioMusic].stop();
+		vm._sceneValues[kPianoAlpha] = 0;
+		playTomTom(vm);
 	}
-	if (_state.flags[kSnailHeight515])
-		updatePianoRoom();
+	if (vm._state.flags[kSnailHeight515])
+		updateRoom(vm);
 	else
-		placeSnail();
+		placeSnail(vm);
 }
 
-void NextBigThingEngine::updatePianoRoom() {
-	const byte state = _actors[kAnneMarie].state();
-	const bool hasTomTom = _state.flags[kUsedTomTomWithAnneMarie515] > 1 && (state < kTakesTomTom ||
-		(state == kPutsTomTomDown && _actors[kAnneMarie].frame() < kTomTomMoves));
-	const bool rises = _state.flags[kSnailRises515];
-	_map.change(RoomMap::kHotspot, kTomTomSpot, hasTomTom ? kTomTomSpot : kLosAngelesSpot);
-	_map.change(RoomMap::kHotspot, kLowerSnailSpot, rises ? 0 : kCoatRackSpot);
-	_map.change(RoomMap::kHotspot, kUpperSnailSpot, rises ? kCoatRackSpot : 0);
-	if (_state.flags[kTookCrank515])
-		_map.change(RoomMap::kHotspot, kCrankSpot, 0);
+void Scene515::updateRoom(NextBigThingEngine &vm) {
+	const byte state = vm._actors[kAnneMarie].state();
+	const bool hasTomTom = vm._state.flags[kUsedTomTomWithAnneMarie515] > 1 && (state < kTakesTomTom ||
+		(state == kPutsTomTomDown && vm._actors[kAnneMarie].frame() < kTomTomMoves));
+	const bool rises = vm._state.flags[kSnailRises515];
+	vm._map.change(RoomMap::kHotspot, kTomTomSpot, hasTomTom ? kTomTomSpot : kLosAngelesSpot);
+	vm._map.change(RoomMap::kHotspot, kLowerSnailSpot, rises ? 0 : kCoatRackSpot);
+	vm._map.change(RoomMap::kHotspot, kUpperSnailSpot, rises ? kCoatRackSpot : 0);
+	if (vm._state.flags[kTookCrank515])
+		vm._map.change(RoomMap::kHotspot, kCrankSpot, 0);
 }
 
-void NextBigThingEngine::placeSnail() {
+void Scene515::placeSnail(NextBigThingEngine &vm) {
 	// It goes up or down the wall, very slowly. Each time that Liz comes back it is somewhere else.
-	const bool rises = _random.getRandomBit();
-	_state.flags[kSnailRises515] = rises;
-	_state.flags[kSnailHeight515] = rises ? 110 - _random.getRandomNumber(39) : 140 + _random.getRandomNumber(29);
-	updatePianoRoom();
+	const bool rises = vm._random.getRandomBit();
+	vm._state.flags[kSnailRises515] = rises;
+	vm._state.flags[kSnailHeight515] = rises ? 110 - vm._random.getRandomNumber(39) : 140 + vm._random.getRandomNumber(29);
+	updateRoom(vm);
 }
 
-bool NextBigThingEngine::playPianoRoomEntrance(bool atOnce) {
-	byte &visited = _state.flags[kVisitedRoom515];
-	placeSnail();
-	comeFromElevator(atOnce && visited);
+void Scene515::enter(NextBigThingEngine &vm, uint, bool atOnce) const {
+	byte &visited = vm._state.flags[kVisitedRoom515];
+	placeSnail(vm);
+	vm.comeFromElevator(atOnce && visited);
 	if (!visited) {
-		turnPlayer(facingSpot(kAnneMarieSpot));
-		say(0, 0);
+		vm.turnPlayer(vm.facingSpot(kAnneMarieSpot));
+		vm.say(0, 0);
 		visited = 1;
-		showGoal(29, TextStore::textId(_room.id, 0, 1));
+		vm.showGoal(29, TextStore::textId(vm._room.id, 0, 1));
 	}
-	return true;
 }
 
-void NextBigThingEngine::startPiano(uint fadeIn) {
+void Scene515::startPiano(NextBigThingEngine &vm, uint fadeIn) {
 	// This piece has no end.
-	playTheme(115, kMusicVolume, fadeIn, 0, kStudioMusic);
-	_musics[kStudioMusic].setPiece(115, 0, 0);
+	vm.playTheme(115, kMusicVolume, fadeIn, 0, kStudioMusic);
+	vm._musics[kStudioMusic].setPiece(115, 0, 0);
 }
 
-void NextBigThingEngine::playTomTom() {
-	_actors[kAnneMarie].set(kPlaysTomTom);
-	_sceneValues[kRounds] = kPlayedRounds + 1;
-	playTheme(116, 1, 0, 0, kMomentMusic);
+void Scene515::playTomTom(NextBigThingEngine &vm) {
+	vm._actors[kAnneMarie].set(kPlaysTomTom);
+	vm._sceneValues[kRounds] = kPlayedRounds + 1;
+	vm.playTheme(116, 1, 0, 0, kMomentMusic);
 }
 
-bool NextBigThingEngine::playsTomTom() const {
-	const byte state = _actors[kAnneMarie].state();
+bool Scene515::playsTomTom(const NextBigThingEngine &vm) {
+	const byte state = vm._actors[kAnneMarie].state();
 	return state == kTakesTomTom || state == kPlaysTomTom;
 }
 
-void NextBigThingEngine::drawPianoRoom() {
-	const byte *flags = _state.flags;
-	const Actor &anne = _actors[kAnneMarie];
+void Scene515::draw(NextBigThingEngine &vm) const {
+	const byte *flags = vm._state.flags;
+	const Actor &anne = vm._actors[kAnneMarie];
 	const byte state = anne.state();
 	const uint frame = anne.frame();
-	const bool gives = _animation == kGiveTomTomChunk && _frame >= kLizHasTomTom && state != kTakesTomTom;
+	const bool gives = vm._animation == kGiveTomTomChunk && vm._frame >= kLizHasTomTom && state != kTakesTomTom;
 	// Between these two moments the piano is in front, and it is not solid any more.
 	const bool goesAway = (state == kTakesTomTom && frame >= kPianoMoves) || state == kPlaysTomTom ||
 		(state == kPutsTomTomDown && frame > kPianoMoves);
 	const bool moves = state >= kTakesTomTom && frame >= kTomTomMoves;
-	drawActor(1);
-	drawAnimation(kElevatorChunk, _actors[kElevator].frame());
-	drawAnimation(kShamanChunk, _sceneValues[kShamanFrame]);
+	vm.drawActor(1);
+	vm.drawAnimation(kElevatorChunk, vm._actors[kElevator].frame());
+	vm.drawAnimation(kShamanChunk, vm._sceneValues[kShamanFrame]);
 	if (flags[kTookDoll515])
-		drawAnimation(kNoDollChunk, 0);
-	if (!flags[kTookCrank515] && _animation != kTurnCrankChunk)
-		drawAnimation(kCrankChunk, 9);
-	drawAnimation(kSnailChunk, 2 * (flags[kTookJacket515] > 0) + flags[kSnailRises515], 255, Common::Point(0, flags[kSnailHeight515]));
-	drawAnimation(kAnneMarieChunk, frame + (state == kListensToLiz ? face(_speaking && !isPlayerTalking()) : 0));
+		vm.drawAnimation(kNoDollChunk, 0);
+	if (!flags[kTookCrank515] && vm._animation != kTurnCrankChunk)
+		vm.drawAnimation(kCrankChunk, 9);
+	vm.drawAnimation(kSnailChunk, 2 * (flags[kTookJacket515] > 0) + flags[kSnailRises515], 255,
+		Common::Point(0, flags[kSnailHeight515]));
+	vm.drawAnimation(kAnneMarieChunk, frame + (state == kListensToLiz ? vm.face(vm._speaking && !vm.isPlayerTalking()) : 0));
 	if (!goesAway)
-		drawAnimation(kPianoChunk, 0, _sceneValues[kPianoAlpha]);
+		vm.drawAnimation(kPianoChunk, 0, vm._sceneValues[kPianoAlpha]);
 	if (flags[kUsedTomTomWithAnneMarie515] > 1 || gives || state >= kTakesTomTom)
-		drawAnimation(kTomTomChunk, gives ? MIN<uint>(_frame, kTomTomRests) : moves ? frame : (uint)kTomTomRests);
+		vm.drawAnimation(kTomTomChunk, gives ? MIN<uint>(vm._frame, kTomTomRests) : moves ? frame : (uint)kTomTomRests);
 	if (goesAway)
-		drawAnimation(kPianoChunk, 0, _sceneValues[kPianoAlpha]);
-	drawActor(0);
+		vm.drawAnimation(kPianoChunk, 0, vm._sceneValues[kPianoAlpha]);
+	vm.drawActor(0);
 }
 
-void NextBigThingEngine::advancePianoRoom() {
-	const Actor &anne = _actors[kAnneMarie];
-	int &alpha = _sceneValues[kPianoAlpha], &shaman = _sceneValues[kShamanFrame];
-	byte *flags = _state.flags, &snail = flags[kSnailHeight515];
-	advanceElevator(0.6f);
-	advanceAnneMarie();
+void Scene515::advance(NextBigThingEngine &vm) const {
+	const Actor &anne = vm._actors[kAnneMarie];
+	int &alpha = vm._sceneValues[kPianoAlpha], &shaman = vm._sceneValues[kShamanFrame];
+	byte *flags = vm._state.flags, &snail = flags[kSnailHeight515];
+	vm.advanceElevator(0.6f);
+	advanceAnneMarie(vm);
 	const bool goesAway = anne.state() == kPlaysTomTom || (anne.state() == kTakesTomTom && anne.frame() >= kPianoMoves);
 	alpha = goesAway ? MAX(alpha - 16, 0) : MIN(alpha + 16, 255);
 	// In the painting there is a shaman, who dances with the tom-tom.
 	if (anne.state() == kPlaysTomTom)
 		shaman = (shaman + 1) % 45;
-	if (_sceneValues[kSnailSteps]-- <= 0) {
+	if (vm._sceneValues[kSnailSteps]-- <= 0) {
 		snail = flags[kSnailRises515] ? MAX(snail - 1, (int)kHighestSnail) : MIN(snail + 1, (int)kLowestSnail);
-		_sceneValues[kSnailSteps] = kSnailTime;
+		vm._sceneValues[kSnailSteps] = kSnailTime;
 	}
-	if (flags[kUsedTomTomWithAnneMarie515] == 3 && !_busy && !_action.spot)
-		_action.spot = kAnneMarieHasPlayed;
+	if (flags[kUsedTomTomWithAnneMarie515] == 3 && !vm._busy && !vm._action.spot)
+		vm._action.spot = kAnneMarieHasPlayed;
 }
 
-void NextBigThingEngine::advanceAnneMarie() {
-	Actor &anne = _actors[kAnneMarie];
+void Scene515::advanceAnneMarie(NextBigThingEngine &vm) {
+	Actor &anne = vm._actors[kAnneMarie];
 	const byte state = anne.state();
-	const bool called = _sceneValues[kAnneMarieCalled];
-	byte &played = _state.flags[kUsedTomTomWithAnneMarie515];
-	int &rounds = _sceneValues[kRounds];
+	const bool called = vm._sceneValues[kAnneMarieCalled];
+	byte &played = vm._state.flags[kUsedTomTomWithAnneMarie515];
+	int &rounds = vm._sceneValues[kRounds];
 	if (state == kPlaysPiano && called && !anne.frame())
 		// She goes on until the end of a measure.
 		anne.set(kTurnsToLiz);
 	else if (state == kListensToLiz && !called)
 		anne.set(kTurnsToPiano);
-	else if (state == kPlaysTomTom && anne.isAtEnd() && (rounds > 0 || _sceneValues[kIsInPainting]))
+	else if (state == kPlaysTomTom && anne.isAtEnd() && (rounds > 0 || vm._sceneValues[kIsInPainting]))
 		anne.setFrame(91);
 	else if (state == kPlaysTomTom && anne.isAtEnd())
 		anne.set(kPutsTomTomDown);
@@ -183,65 +215,65 @@ void NextBigThingEngine::advanceAnneMarie() {
 	if (state == kPlaysTomTom && anne.frame() == 91)
 		rounds = rounds > 0 ? rounds - 1 : (int)kPlayedRounds;
 	if (state == kPutsTomTomDown && anne.frame() == 77)
-		playEffect(126, 0.42f);
+		vm.playEffect(126, 0.42f);
 	if (anne.state() == state) {
 		if (state == kPutsTomTomDown)
-			updatePianoRoom();
+			updateRoom(vm);
 		return;
 	}
 	if (state == kTurnsToLiz) {
-		_musics[kStudioMusic].fadeOut(100);
+		vm._musics[kStudioMusic].fadeOut(100);
 	} else if (state == kTurnsToPiano) {
-		startPiano(100);
+		startPiano(vm, 100);
 	} else if (anne.state() == kPlaysTomTom) {
-		playTomTom();
+		playTomTom(vm);
 	} else if (state == kPlaysTomTom) {
-		_musics[kMomentMusic].fadeOut(100);
+		vm._musics[kMomentMusic].fadeOut(100);
 		played = MAX<byte>(played, 3);
 	}
 }
 
-void NextBigThingEngine::pianoRoomAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene515::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
 	switch (spot) {
 	case kElevatorSpot:
-		if (playsTomTom()) {
-			turnPlayer(facingSpot(kAnneMarieSpot));
-			say(1, nextLine(kWentToElevator515, 2));
+		if (playsTomTom(vm)) {
+			vm.turnPlayer(vm.facingSpot(kAnneMarieSpot));
+			vm.say(1, vm.nextLine(kWentToElevator515, 2));
 			break;
 		}
-		if (!_atOnce)
-			walkToSpot(kElevatorSpot);
-		takeElevator();
+		if (!vm._atOnce)
+			vm.walkToSpot(kElevatorSpot);
+		vm.takeElevator();
 		break;
 	case kAnneMarieSpot:
-		anneMarieAction(verb, item);
+		anneMarieAction(vm, verb, item);
 		break;
 	case kRitualSpot:
 		if (item)
-			say(11, 0);
+			vm.say(11, 0);
 		else if (verb == kLook)
-			lookAtRitual();
+			lookAtRitual(vm);
 		else
-			enterRitual();
+			enterRitual(vm);
 		break;
 	case kTomTomSpot:
 		if (item == kDoll)
-			say(14, 0);
+			vm.say(14, 0);
 		else if (item)
-			speak(TextStore::textId(500, 72, 0));
+			vm.speak(TextStore::textId(500, 72, 0));
 		else if (verb == kLook)
-			say(12, nextLine(kSeenTomTom515, 2));
+			vm.say(12, vm.nextLine(kSeenTomTom515, 2));
 		else
-			say(13, 0);
+			vm.say(13, 0);
 		break;
 	case kLosAngelesSpot:
 		if (item)
-			say(18, nextLine(kUsedItemWithLosAngeles515, 2));
+			vm.say(18, vm.nextLine(kUsedItemWithLosAngeles515, 2));
 		else if (verb == kLook)
-			say(16, nextLine(kSeenLosAngeles515, 3));
+			vm.say(16, vm.nextLine(kSeenLosAngeles515, 3));
 		else
-			say(17, nextLine(kWentToLosAngeles515, 2));
+			vm.say(17, vm.nextLine(kWentToLosAngeles515, 2));
 		break;
 	case kBusinessDiplomaSpot:
 	case kMusicDiplomaSpot: {
@@ -250,344 +282,344 @@ void NextBigThingEngine::pianoRoomAction(byte spot, Verb verb, byte item) {
 		const uint row = business ? 19 : 21, first = business ? 2 : 0;
 		byte &seen = flags[business ? kSeenDiploma515 : kSeenDiploma515_2], &other = flags[business ? kSeenDiploma515_2 : kSeenDiploma515];
 		if (verb == kUse) {
-			say(row + 1, 0);
+			vm.say(row + 1, 0);
 			break;
 		}
 		if (!seen) {
-			say(row, 0);
+			vm.say(row, 0);
 			if (!other)
-				say(19, 1);
+				vm.say(19, 1);
 		} else {
-			say(row, seen == 1 ? (business ? 2 : 1) : first + _random.getRandomBit());
+			vm.say(row, seen == 1 ? (business ? 2 : 1) : first + vm._random.getRandomBit());
 		}
 		seen = MIN(seen + 1, 2);
 		break;
 	}
 	case kCrankSpot:
 		if (verb == kLook || !flags[kSeenCrank515]) {
-			say(23, 0);
+			vm.say(23, 0);
 			flags[kSeenCrank515] = 1;
 		}
 		if (verb == kLook)
 			break;
-		walkToSpot(kCrankSpot);
-		animate(kTurnCrankChunk, 1, 8, kCrankChunk);
-		playEffect(125, 0.91f);
-		animate(kTurnCrankChunk, 9, 30, kCrankChunk);
+		vm.walkToSpot(kCrankSpot);
+		vm.animate(kTurnCrankChunk, 1, 8, kCrankChunk);
+		vm.playEffect(125, 0.91f);
+		vm.animate(kTurnCrankChunk, 9, 30, kCrankChunk);
 		flags[kTookCrank515] = 1;
-		updatePianoRoom();
-		take(kDreamCrank, 24, 0);
+		updateRoom(vm);
+		vm.take(kDreamCrank, 24, 0);
 		break;
 	case kCoatRackSpot:
-		coatRackAction(verb, item);
+		coatRackAction(vm, verb, item);
 		break;
 	case kAnneMarieHasPlayed:
-		walkToSpot(kAnneMarieSpot);
-		callAnneMarie(4, 30);
-		say(4, 31);
-		_sceneValues[kAnneMarieCalled] = 0;
+		vm.walkToSpot(kAnneMarieSpot);
+		callAnneMarie(vm, 4, 30);
+		vm.say(4, 31);
+		vm._sceneValues[kAnneMarieCalled] = 0;
 		flags[kUsedTomTomWithAnneMarie515] = 4;
-		showGoal(29, TextStore::textId(_room.id, 4, 40));
+		vm.showGoal(29, TextStore::textId(vm._room.id, 4, 40));
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::callAnneMarie(uint row, uint variant) {
-	_sceneValues[kAnneMarieCalled] = 1;
-	say(row, variant);
-	waitForActor(kAnneMarie, kListensToLiz);
+void Scene515::callAnneMarie(NextBigThingEngine &vm, uint row, uint variant) {
+	vm._sceneValues[kAnneMarieCalled] = 1;
+	vm.say(row, variant);
+	vm.waitForActor(kAnneMarie, kListensToLiz);
 }
 
-void NextBigThingEngine::anneMarieAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene515::anneMarieAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	byte &played = flags[kUsedTomTomWithAnneMarie515], &seen = flags[kSeenAnneMarie515];
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
 			// Some of what she thinks of her is the same as in the studio of Queenie.
 			if (seen < 4)
-				say(2, seen++);
+				vm.say(2, seen++);
 			else
-				speak(TextStore::textId(kQueeniesStudio, 2, _random.getRandomBit()));
-		} else if (playsTomTom()) {
-			turnPlayer(facingSpot(kAnneMarieSpot));
-			say(3, 0);
+				vm.speak(TextStore::textId(kQueeniesStudio, 2, vm._random.getRandomBit()));
+		} else if (playsTomTom(vm)) {
+			vm.turnPlayer(vm.facingSpot(kAnneMarieSpot));
+			vm.say(3, 0);
 		} else {
-			walkToSpot(kAnneMarieSpot);
-			talkToAnneMarie();
+			vm.walkToSpot(kAnneMarieSpot);
+			talkToAnneMarie(vm);
 		}
 		break;
 	case kTomTom:
 	case kSheetMusic:
-		if (hasItem(kSheetMusic)) {
-			callAnneMarie(4, 20);
-			say(4, 21);
-			giveTomTom();
+		if (vm.hasItem(kSheetMusic)) {
+			callAnneMarie(vm, 4, 20);
+			vm.say(4, 21);
+			giveTomTom(vm);
 		} else if (played) {
-			say(4, 10);
+			vm.say(4, 10);
 		} else {
-			callAnneMarie(4, 0);
+			callAnneMarie(vm, 4, 0);
 			for (uint i = 1; i < 4; ++i)
-				say(4, i);
+				vm.say(4, i);
 			played = 1;
-			_held = 0;
+			vm._held = 0;
 		}
-		_sceneValues[kAnneMarieCalled] = 0;
+		vm._sceneValues[kAnneMarieCalled] = 0;
 		break;
 	case kDreamTickets:
 		if (flags[kUsedTicketsWithAnneMarie515]) {
-			say(6, 5);
+			vm.say(6, 5);
 		} else {
 			for (uint i = 0; i < 5; ++i)
-				say(6, i);
+				vm.say(6, i);
 			flags[kUsedTicketsWithAnneMarie515] = 1;
 		}
 		break;
 	case kDreamBracelet:
-		say(7, 0);
+		vm.say(7, 0);
 		break;
 	case kDoll:
-		say(8, 0);
+		vm.say(8, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::giveTomTom() {
-	animate(kGiveTomTomChunk, 1, 8);
-	playStep(0.38f);
-	animate(kGiveTomTomChunk, 9, 13);
-	playEffect(126, 0.38f);
-	animate(kGiveTomTomChunk, 14, 14);
-	_actors[kAnneMarie].set(kTakesTomTom);
-	animate(kGiveTomTomChunk, 15, 21);
-	playStep(0.37f);
-	animate(kGiveTomTomChunk, 22, 23);
-	removeItem(kTomTom);
-	removeItem(kSheetMusic);
-	_state.flags[kUsedTomTomWithAnneMarie515] = 2;
+void Scene515::giveTomTom(NextBigThingEngine &vm) {
+	vm.animate(kGiveTomTomChunk, 1, 8);
+	vm.playStep(0.38f);
+	vm.animate(kGiveTomTomChunk, 9, 13);
+	vm.playEffect(126, 0.38f);
+	vm.animate(kGiveTomTomChunk, 14, 14);
+	vm._actors[kAnneMarie].set(kTakesTomTom);
+	vm.animate(kGiveTomTomChunk, 15, 21);
+	vm.playStep(0.37f);
+	vm.animate(kGiveTomTomChunk, 22, 23);
+	vm.removeItem(kTomTom);
+	vm.removeItem(kSheetMusic);
+	vm._state.flags[kUsedTomTomWithAnneMarie515] = 2;
 }
 
-void NextBigThingEngine::lookAtRitual() {
-	byte &seen = _state.flags[kSeenRitual515];
-	if (_state.flags[kUsedTomTomWithAnneMarie515] < 2) {
-		say(9, nextLine(kSeenRitual515, 2));
-	} else if (!hasItem(kDoll)) {
+void Scene515::lookAtRitual(NextBigThingEngine &vm) {
+	byte &seen = vm._state.flags[kSeenRitual515];
+	if (vm._state.flags[kUsedTomTomWithAnneMarie515] < 2) {
+		vm.say(9, vm.nextLine(kSeenRitual515, 2));
+	} else if (!vm.hasItem(kDoll)) {
 		// Then it moves, and it has something that she could take.
-		say(9, seen < 3 ? 2 : seen < 4 ? 1 : 1 + _random.getRandomBit());
+		vm.say(9, seen < 3 ? 2 : seen < 4 ? 1 : 1 + vm._random.getRandomBit());
 		seen = CLIP<byte>(seen + 1, 3, 4);
 	} else {
-		say(9, seen < 5 || _random.getRandomBit() ? 3 : 0);
+		vm.say(9, seen < 5 || vm._random.getRandomBit() ? 3 : 0);
 		seen = 5;
 	}
 }
 
-void NextBigThingEngine::enterRitual() {
-	byte &took = _state.flags[kTookDoll515];
-	if (!playsTomTom()) {
-		turnPlayer(facingSpot(kRitualSpot));
-		say(10, nextLine(kUsedRitual515, 2));
+void Scene515::enterRitual(NextBigThingEngine &vm) {
+	byte &took = vm._state.flags[kTookDoll515];
+	if (!playsTomTom(vm)) {
+		vm.turnPlayer(vm.facingSpot(kRitualSpot));
+		vm.say(10, vm.nextLine(kUsedRitual515, 2));
 		return;
 	}
 	if (took) {
-		say(10, 22);
+		vm.say(10, 22);
 		return;
 	}
-	_sceneValues[kIsInPainting] = 1;
-	walkToSpot(kRitualSpot);
-	animate(kEnterPaintingChunk, 1, 9);
-	playMovie("VE52", true, 1, 293);
-	listenFromPainting();
-	playEffect(135);
-	playMovie("VE52", true, 294);
-	_closeup.free();
+	vm._sceneValues[kIsInPainting] = 1;
+	vm.walkToSpot(kRitualSpot);
+	vm.animate(kEnterPaintingChunk, 1, 9);
+	vm.playMovie("VE52", true, 1, 293);
+	listenFromPainting(vm);
+	vm.playEffect(135);
+	vm.playMovie("VE52", true, 294);
+	vm._closeup.free();
 	took = 1;
-	_sceneValues[kIsInPainting] = 0;
-	animate(kEnterPaintingChunk, 11, 12);
-	playStep(0.31f);
-	animate(kEnterPaintingChunk, 13, 14);
-	playStep(0.3f);
-	animate(kEnterPaintingChunk, 15, 20);
-	placePlayer(_room.hotspots[kRitualSpot].walkPoint, 5);
-	if (_state.flags[kUsedTomTomWithAnneMarie515] > 3) {
-		_sceneValues[kAnneMarieCalled] = 1;
-		walkToSpot(kAnneMarieSpot);
-		waitForActor(kAnneMarie, kListensToLiz);
-		say(4, 30);
-		say(10, 20);
-		_sceneValues[kAnneMarieCalled] = 0;
+	vm._sceneValues[kIsInPainting] = 0;
+	vm.animate(kEnterPaintingChunk, 11, 12);
+	vm.playStep(0.31f);
+	vm.animate(kEnterPaintingChunk, 13, 14);
+	vm.playStep(0.3f);
+	vm.animate(kEnterPaintingChunk, 15, 20);
+	vm.placePlayer(vm._room.hotspots[kRitualSpot].walkPoint, 5);
+	if (vm._state.flags[kUsedTomTomWithAnneMarie515] > 3) {
+		vm._sceneValues[kAnneMarieCalled] = 1;
+		vm.walkToSpot(kAnneMarieSpot);
+		vm.waitForActor(kAnneMarie, kListensToLiz);
+		vm.say(4, 30);
+		vm.say(10, 20);
+		vm._sceneValues[kAnneMarieCalled] = 0;
 	}
-	take(kDoll, 10, 21);
+	vm.take(kDoll, 10, 21);
 }
 
-void NextBigThingEngine::listenFromPainting() {
+void Scene515::listenFromPainting(NextBigThingEngine &vm) {
 	// Liz only sees the room from there, and hears Anne-Marie who gets up and answers the telephone, on the right.
 	static const struct {
 		uint16 sample, time;
 	} voices[] = {{131, 600}, {132, 500}, {133, 400}, {134, 300}};
 	const uint kStepsTime = 1148;
-	Effect &voice = _ownEffects[7];
-	playEffect(127, 1);
-	_musics[kMomentMusic].fadeOut(20);
+	Effect &voice = vm._ownEffects[7];
+	vm.playEffect(127, 1);
+	vm._musics[kMomentMusic].fadeOut(20);
 	for (uint i = 0; i < 3; ++i) {
-		playEffect(130, 1);
-		wait(kStepsTime);
+		vm.playEffect(130, 1);
+		vm.wait(kStepsTime);
 	}
-	wait(4000 - 3 * kStepsTime);
-	playEffect(128, 1);
-	wait(1000);
-	_voiceSide = 1;
-	say(10, 2);
+	vm.wait(4000 - 3 * kStepsTime);
+	vm.playEffect(128, 1);
+	vm.wait(1000);
+	vm._voiceSide = 1;
+	vm.say(10, 2);
 	for (uint i = 0; i < ARRAYSIZE(voices); ++i) {
-		playEffect(voice, voices[i].sample, 1, 1);
-		wait(voices[i].time);
+		vm.playEffect(voice, voices[i].sample, 1, 1);
+		vm.wait(voices[i].time);
 		voice.stop();
-		say(10, 3 + i);
+		vm.say(10, 3 + i);
 	}
-	say(10, 7);
-	playEffect(129, 1);
-	wait(500);
-	playEffect(130, 1);
-	wait(kStepsTime);
-	playEffect(130, 1);
-	wait(2000 - kStepsTime);
-	say(10, 8);
-	wait(300);
-	say(10, 9);
-	wait(300);
-	_voiceSide = 0.5f;
-	playTheme(116, 1, 0, 0, kMomentMusic);
+	vm.say(10, 7);
+	vm.playEffect(129, 1);
+	vm.wait(500);
+	vm.playEffect(130, 1);
+	vm.wait(kStepsTime);
+	vm.playEffect(130, 1);
+	vm.wait(2000 - kStepsTime);
+	vm.say(10, 8);
+	vm.wait(300);
+	vm.say(10, 9);
+	vm.wait(300);
+	vm._voiceSide = 0.5f;
+	vm.playTheme(116, 1, 0, 0, kMomentMusic);
 }
 
-void NextBigThingEngine::coatRackAction(Verb verb, byte item) {
-	byte &took = _state.flags[kTookJacket515];
+void Scene515::coatRackAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte &took = vm._state.flags[kTookJacket515];
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
-			say(25, took ? 1 + nextLine(kSeenCoatRack515, 2) : 0);
+			vm.say(25, took ? 1 + vm.nextLine(kSeenCoatRack515, 2) : 0);
 		} else if (took) {
-			turnPlayer(facingSpot(kCoatRackSpot));
-			say(25, took < 3 ? 5 + took++ : 6 + _random.getRandomBit());
-		} else if (playsTomTom()) {
-			turnPlayer(facingSpot(kAnneMarieSpot));
-			say(26, 0);
-			say(26, 1);
+			vm.turnPlayer(vm.facingSpot(kCoatRackSpot));
+			vm.say(25, took < 3 ? 5 + took++ : 6 + vm._random.getRandomBit());
+		} else if (playsTomTom(vm)) {
+			vm.turnPlayer(vm.facingSpot(kAnneMarieSpot));
+			vm.say(26, 0);
+			vm.say(26, 1);
 		} else {
-			walkToSpot(kAnneMarieSpot);
-			callAnneMarie(26, 2);
-			say(26, 3);
-			_sceneValues[kAnneMarieCalled] = 0;
-			say(26, 4);
-			walkToSpot(kCoatRackSpot);
-			if (_state.flags[kSnailRises515])
-				animate(kTakeJacketChunk, 2, 6);
+			vm.walkToSpot(kAnneMarieSpot);
+			callAnneMarie(vm, 26, 2);
+			vm.say(26, 3);
+			vm._sceneValues[kAnneMarieCalled] = 0;
+			vm.say(26, 4);
+			vm.walkToSpot(kCoatRackSpot);
+			if (vm._state.flags[kSnailRises515])
+				vm.animate(kTakeJacketChunk, 2, 6);
 			else
-				animate(kTakeJacketChunk, 9, 14);
+				vm.animate(kTakeJacketChunk, 9, 14);
 			took = 1;
-			take(kDreamJacket, 26, 5);
+			vm.take(kDreamJacket, 26, 5);
 		}
 		break;
 	case kClamp:
-		say(27, 0);
+		vm.say(27, 0);
 		break;
 	case kDreamBracelet:
-		say(28, 1);
+		vm.say(28, 1);
 		break;
 	case kMagnet:
-		say(29, 0);
+		vm.say(29, 0);
 		break;
 	case kApple:
-		say(30, 0);
+		vm.say(30, 0);
 		break;
 	case kKnife:
-		say(31, 0);
+		vm.say(31, 0);
 		break;
 	case kDreamParachute:
-		say(32, 0);
+		vm.say(32, 0);
 		break;
 	case kDreamJacket:
-		say(33, 0);
+		vm.say(33, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::talkToAnneMarie() {
-	byte &talked = _state.flags[kTalkedToAnneMarie515];
-	_sceneValues[kAnneMarieCalled] = 1;
-	setUpAnneMarieDialogue();
+void Scene515::talkToAnneMarie(NextBigThingEngine &vm) {
+	byte &talked = vm._state.flags[kTalkedToAnneMarie515];
+	vm._sceneValues[kAnneMarieCalled] = 1;
+	setUpAnneMarieDialogue(vm);
 	if (talked) {
-		say(90, 10);
-		say(91, 10);
+		vm.say(90, 10);
+		vm.say(91, 10);
 	} else {
 		for (uint i = 0; i < 3; ++i) {
-			say(90, i);
-			say(91, i);
+			vm.say(90, i);
+			vm.say(91, i);
 		}
 		talked = 1;
 	}
-	_inConversation = true;
-	while (running()) {
-		waitForActor(kAnneMarie, kListensToLiz);
-		const uint menu = _dialogue.menu();
-		const int option = choose();
+	vm._inConversation = true;
+	while (vm.running()) {
+		vm.waitForActor(kAnneMarie, kListensToLiz);
+		const uint menu = vm._dialogue.menu();
+		const int option = vm.choose();
 		if (option < 0) {
-			say(92, 30);
-			say(93, 30);
+			vm.say(92, 30);
+			vm.say(93, 30);
 			break;
 		}
 		if (!menu)
-			anneMarieReply(option);
-		if (!_dialogue.advance())
+			anneMarieReply(vm, option);
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
-	_sceneValues[kAnneMarieCalled] = 0;
+	vm._inConversation = false;
+	vm._sceneValues[kAnneMarieCalled] = 0;
 }
 
-void NextBigThingEngine::setUpAnneMarieDialogue() {
+void Scene515::setUpAnneMarieDialogue(NextBigThingEngine &vm) {
 	static const struct {
 		Flag asked;
 		byte variant;
 	} voodoo[] = {{kAsked515_92_0, 0}, {kAsked515_92_1, 1}, {kAsked515_92_2, 2}, {kAsked515_92_3, 3}, {kAsked515_92_4, 4}},
 		sister[] = {{kAsked515_92_13, 13}, {kAsked515_92_14, 14}, {kAsked515_92_15, 15}, {kAsked515_92_16, 16}};
-	const byte *flags = _state.flags, played = flags[kUsedTomTomWithAnneMarie515];
-	_dialogue.clear();
+	const byte *flags = vm._state.flags, played = flags[kUsedTomTomWithAnneMarie515];
+	vm._dialogue.clear();
 	// What happened with a doll when they were children: one question after the other, and then all of them again.
 	uint next = 0;
 	while (next < ARRAYSIZE(voodoo) && flags[voodoo[next].asked])
 		++next;
 	for (uint i = 0; i < ARRAYSIZE(voodoo); ++i)
-		_dialogue.setOption(0, i, i == next, 0, 92, i, 93, i);
-	_dialogue.setOption(0, 5, next == ARRAYSIZE(voodoo), 1, 92, 7);
+		vm._dialogue.setOption(0, i, i == next, 0, 92, i, 93, i);
+	vm._dialogue.setOption(0, 5, next == ARRAYSIZE(voodoo), 1, 92, 7);
 	// The tom-tom.
-	_dialogue.setOption(0, 6, !played, 0, 92, 10, 93, 10);
-	_dialogue.setOption(0, 7, played == 1, 0, 92, 11, 93, 11);
-	_dialogue.setOption(0, 8, played > 1, Dialogue::kEnd, 92, 12, 93, 12);
+	vm._dialogue.setOption(0, 6, !played, 0, 92, 10, 93, 10);
+	vm._dialogue.setOption(0, 7, played == 1, 0, 92, 11, 93, 11);
+	vm._dialogue.setOption(0, 8, played > 1, Dialogue::kEnd, 92, 12, 93, 12);
 	next = 0;
 	while (next < ARRAYSIZE(sister) && flags[sister[next].asked])
 		++next;
 	if (next == ARRAYSIZE(sister))
-		next = _random.getRandomNumber(3);
+		next = vm._random.getRandomNumber(3);
 	for (uint i = 0; i < ARRAYSIZE(sister); ++i)
-		_dialogue.setOption(0, 9 + i, i == next, 0, 92, sister[i].variant, 93, sister[i].variant);
+		vm._dialogue.setOption(0, 9 + i, i == next, 0, 92, sister[i].variant, 93, sister[i].variant);
 	// What has just happened to Liz.
 	const bool told = flags[kAsked515_92_20], thrilling = told && !flags[kAsked515_92_21] && flags[kTookSheetMusic516];
-	_dialogue.setOption(0, 13, !told, 0, 92, 20, 93, 20);
-	_dialogue.setOption(0, 14, thrilling, 0, 92, 21, 93, 21);
-	_dialogue.setOption(0, 15, told && !thrilling && !flags[kAsked515_92_22] && flags[kTookDoll515], 0, 92, 22, 93, 22);
-	_dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 30, 93, 30);
+	vm._dialogue.setOption(0, 13, !told, 0, 92, 20, 93, 20);
+	vm._dialogue.setOption(0, 14, thrilling, 0, 92, 21, 93, 21);
+	vm._dialogue.setOption(0, 15, told && !thrilling && !flags[kAsked515_92_22] && flags[kTookDoll515], 0, 92, 22, 93, 22);
+	vm._dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 30, 93, 30);
 	for (uint i = 0; i < 4; ++i)
-		_dialogue.setOption(1, i, true, 1, 92, 1 + i, 93, 1 + i);
-	_dialogue.setOption(1, 4, true, 1, 94, 40, 95, 40);
-	_dialogue.setOption(1, 19, true, 0, 94, 41);
+		vm._dialogue.setOption(1, i, true, 1, 92, 1 + i, 93, 1 + i);
+	vm._dialogue.setOption(1, 4, true, 1, 94, 40, 95, 40);
+	vm._dialogue.setOption(1, 19, true, 0, 94, 41);
 }
 
-void NextBigThingEngine::anneMarieReply(uint option) {
+void Scene515::anneMarieReply(NextBigThingEngine &vm, uint option) {
 	static const struct {
 		byte option;
 		Flag asked;
@@ -598,17 +630,17 @@ void NextBigThingEngine::anneMarieReply(uint option) {
 	};
 	for (const auto &answer : answers) {
 		if (answer.option == option)
-			_state.flags[answer.asked] = 1;
+			vm._state.flags[answer.asked] = 1;
 	}
 	if (option < 4) {
-		_dialogue.showOption(0, option + 1);
+		vm._dialogue.showOption(0, option + 1);
 	} else if (option == 4) {
-		say(92, 5);
-		say(93, 5);
-		say(92, 6);
+		vm.say(92, 5);
+		vm.say(93, 5);
+		vm.say(92, 6);
 	} else if (option == 8) {
-		_actors[kAnneMarie].set(kTakesTomTom);
-		updatePianoRoom();
+		vm._actors[kAnneMarie].set(kTakesTomTom);
+		updateRoom(vm);
 	}
 }
 
