@@ -73,6 +73,10 @@ private:
 	friend class Scene103;
 	friend class Scene104;
 	friend class Scene105;
+	friend class Scene106;
+	friend class Scene107;
+	friend class Scene108;
+	friend class Scene110;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -93,12 +97,6 @@ private:
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
 	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount = kElevator + 1 };
-	// Jimmy opens the doors of the hallway, when he is awake. In the end he breaks one of them, and stays on the floor.
-	enum JimmyState {
-		kJimmySleeps, kJimmyHears, kJimmyBreathes, kJimmyWakes, kJimmyDozesOff, kJimmyListens, kJimmyChecks, kJimmyTakesCan,
-		kJimmyDrinks, kJimmyGivesCan, kJimmyShakes, kJimmyRests, kJimmyTwitches, kJimmyTurns, kJimmyAnswers, kJimmyTurnsBack,
-		kJimmyRuns, kJimmyIsGone
-	};
 
 	struct State {
 		uint room = kParkingLot;
@@ -432,52 +430,6 @@ private:
 	ItemInfo chapter5Item(byte item) const;
 	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
-	void enterHallway();
-	void updateHallway();
-	bool isBeverleysDoorOpen() const;
-	bool playHallwayEntrance(uint way, bool atOnce);
-	void drawHallway();
-	void advanceJimmy();
-	void playJimmyRun(uint frame);
-	bool isJimmyStill() const;
-	void hallwayAction(byte spot, Verb verb, byte item);
-	void tryDoor(uint chunk);
-	void lookAtDoor();
-	void lookAtPicture(byte spot);
-	void showPortrait(uint eyes);
-	void jimmyAction(Verb verb, byte item);
-	void callJimmy(uint row, uint variant);
-	void wakeJimmy();
-	void leaveJimmy();
-	void offerPunch();
-	void serveJimmy();
-	void checkPlayer(bool opens);
-	void talkToJimmy();
-	void breakDoor();
-	void consoleJimmy();
-	void setUpJimmyDialogue();
-	void jimmyReply(uint menu, uint option);
-	void enterOffice();
-	void updateOffice();
-	bool playOfficeEntrance();
-	void leaveWindow();
-	void drawOffice();
-	void officeAction(byte spot, Verb verb, byte item);
-	void phonographAction(Verb verb, byte item);
-	void turnWall();
-	void paintingAction(Verb verb);
-	void sitInOffice();
-	void enterBeverleysOffice();
-	void updateBeverleysOffice();
-	bool playBeverleysOfficeEntrance(uint way, bool atOnce);
-	void drawBeverleysOffice();
-	void beverleysOfficeAction(byte spot, Verb verb, byte item);
-	void armorAction(Verb verb, byte item);
-	void enterReadingRoom();
-	void updateReadingRoom();
-	bool playReadingRoomEntrance(uint way, bool atOnce);
-	void drawReadingRoom();
-	void readingRoomAction(byte spot, Verb verb);
 	void enterStoreroom();
 	void updateStoreroom();
 	bool playStoreroomEntrance(uint way, bool atOnce);

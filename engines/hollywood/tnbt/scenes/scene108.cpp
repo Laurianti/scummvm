@@ -27,132 +27,149 @@ namespace NextBigThing {
 enum { kNoCaviarChunk = 12, kMugChunk, kTorchChunk, kTakePencilChunk, kTakeCaviarChunk };
 enum { kHallwaySpot = 1, kOfficeSpot, kMugSpot, kBookshelvesSpot, kBedSpot, kArmorSpot, kRadioSpot };
 
-void NextBigThingEngine::enterBeverleysOffice() {
-	_map.change(RoomMap::kZone, 5, 0);
-	_map.change(RoomMap::kZone, 6, 0);
-	updateBeverleysOffice();
+class Scene108 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static void armorAction(NextBigThingEngine &vm, Verb verb, byte item);
+};
+
+static const Scene108 kBeverleysOfficeScene;
+
+const Room kScene108 = {kBeverleysOffice, kBeverleysOfficeScene};
+
+void Scene108::init(NextBigThingEngine &vm) const {
+	vm._map.change(RoomMap::kZone, 5, 0);
+	vm._map.change(RoomMap::kZone, 6, 0);
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateBeverleysOffice() {
-	if (_state.flags[kTakenPencil] && !_state.flags[kChangedRecord])
-		_room.hotspots[kMugSpot].approaches[kUse] = RoomInfo::kTurn;
+void Scene108::updateRoom(NextBigThingEngine &vm) {
+	if (vm._state.flags[kTakenPencil] && !vm._state.flags[kChangedRecord])
+		vm._room.hotspots[kMugSpot].approaches[kUse] = RoomInfo::kTurn;
 }
 
-bool NextBigThingEngine::playBeverleysOfficeEntrance(uint way, bool atOnce) {
-	byte &visited = _state.flags[kVisitedBeverleysOffice];
+void Scene108::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
+	byte &visited = vm._state.flags[kVisitedBeverleysOffice];
 	if (way == 2)
 		visited = MAX<byte>(visited, 1);
-	if (way != 2 || visited == 2 || !_state.flags[kChangedRecord])
-		return false;
+	if (way != 2 || visited == 2 || !vm._state.flags[kChangedRecord]) {
+		vm.comeIn(way, atOnce);
+		return;
+	}
 	// The player finds out what the phonograph does.
-	comeIn(way, atOnce);
-	leanPlayer(true);
-	say(0, 0);
-	leanPlayer(false);
-	say(0, 1);
-	leanPlayer(true);
-	say(0, 2);
-	restPlayer();
-	say(0, 3);
+	vm.comeIn(way, atOnce);
+	vm.leanPlayer(true);
+	vm.say(0, 0);
+	vm.leanPlayer(false);
+	vm.say(0, 1);
+	vm.leanPlayer(true);
+	vm.say(0, 2);
+	vm.restPlayer();
+	vm.say(0, 3);
 	visited = 2;
-	return true;
 }
 
-void NextBigThingEngine::drawBeverleysOffice() {
-	const byte *flags = _state.flags;
+void Scene108::draw(NextBigThingEngine &vm) const {
+	const byte *flags = vm._state.flags;
 	if (flags[kChangedRecord] && flags[kTakenCaviar])
-		drawAnimation(kNoCaviarChunk, 0);
-	drawAnimation(kTorchChunk, _time / kFrameTime % 37);
-	drawActor(false);
+		vm.drawAnimation(kNoCaviarChunk, 0);
+	vm.drawAnimation(kTorchChunk, vm._time / NextBigThingEngine::kFrameTime % 37);
+	vm.drawActor(false);
 	if (!flags[kChangedRecord])
-		drawAnimation(kMugChunk, flags[kTakenPencil] ? 1 : 0);
+		vm.drawAnimation(kMugChunk, flags[kTakenPencil] ? 1 : 0);
 }
 
-void NextBigThingEngine::beverleysOfficeAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene108::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
 	switch (spot) {
 	case kMugSpot:
 		if (item) {
-			say(3, 1);
+			vm.say(3, 1);
 		} else if (verb == kLook) {
-			say(3, nextLine(kSeenMug, 2));
+			vm.say(3, vm.nextLine(kSeenMug, 2));
 		} else if (!flags[kTakenPencil]) {
-			animate(kTakePencilChunk, 1, 6);
-			take(kPencil, 4, 0);
+			vm.animate(kTakePencilChunk, 1, 6);
+			vm.take(kPencil, 4, 0);
 			flags[kTakenPencil] = 1;
-			updateBeverleysOffice();
+			updateRoom(vm);
 		} else {
-			say(4, flags[kTakenPencil] < 3 ? flags[kTakenPencil]++ : 1 + _random.getRandomBit());
+			vm.say(4, flags[kTakenPencil] < 3 ? flags[kTakenPencil]++ : 1 + vm._random.getRandomBit());
 		}
 		break;
 	case kBookshelvesSpot:
 		if (item == kCaviar) {
-			speak(TextStore::textId(0, 3, 0));
+			vm.speak(TextStore::textId(0, 3, 0));
 		} else if (item) {
-			say(10, 0);
+			vm.say(10, 0);
 		} else if (verb == kLook) {
-			say(7, nextLine(kSeenBeverleysShelves, 2));
+			vm.say(7, vm.nextLine(kSeenBeverleysShelves, 2));
 		} else if (!flags[kTakenCaviar]) {
-			animate(kTakeCaviarChunk, 1, 6);
-			take(kCaviar, 8, 0);
+			vm.animate(kTakeCaviarChunk, 1, 6);
+			vm.take(kCaviar, 8, 0);
 			flags[kTakenCaviar] = 1;
 		} else {
-			say(8, 1);
+			vm.say(8, 1);
 		}
 		break;
 	case kBedSpot:
 		if (item)
-			say(13, 0);
+			vm.say(13, 0);
 		else if (verb == kLook)
-			say(12, nextLine(kSeenBed, 4));
+			vm.say(12, vm.nextLine(kSeenBed, 4));
 		else
-			say(6, nextLine(kTriedBed, 2));
+			vm.say(6, vm.nextLine(kTriedBed, 2));
 		break;
 	case kArmorSpot:
-		armorAction(verb, item);
+		armorAction(vm, verb, item);
 		break;
 	case kRadioSpot:
 		if (item)
-			say(item == kTapeRecorder ? 23 : 24, 0);
+			vm.say(item == kTapeRecorder ? 23 : 24, 0);
 		else if (verb == kLook)
-			say(21, nextLine(kSeenRadio, 2));
+			vm.say(21, vm.nextLine(kSeenRadio, 2));
 		else
-			say(22, nextLine(kTriedRadio, 2));
+			vm.say(22, vm.nextLine(kTriedRadio, 2));
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::armorAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene108::armorAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kUse) {
-			say(15, nextLine(kTriedArmor, 3));
+			vm.say(15, vm.nextLine(kTriedArmor, 3));
 		} else if (!flags[kChangedRecord]) {
-			say(14, nextLine(kSeenArmor, 2));
-		} else if (!flags[kSeenArmorAndBed] || _random.getRandomBit()) {
+			vm.say(14, vm.nextLine(kSeenArmor, 2));
+		} else if (!flags[kSeenArmorAndBed] || vm._random.getRandomBit()) {
 			flags[kSeenArmorAndBed] = 1;
-			say(14, 2);
+			vm.say(14, 2);
 		} else {
-			say(14, _random.getRandomBit());
+			vm.say(14, vm._random.getRandomBit());
 		}
 		break;
 	case kTapeRecorder:
-		inventoryLine(50, _random.getRandomBit());
+		vm.inventoryLine(50, vm._random.getRandomBit());
 		break;
 	case kJacket:
-		say(17, 0);
+		vm.say(17, 0);
 		break;
 	case kCan:
-		say(19, 0);
+		vm.say(19, 0);
 		break;
 	case kCrank:
-		say(20, 0);
+		vm.say(20, 0);
 		break;
 	default:
-		say(18, 0);
+		vm.say(18, 0);
 		break;
 	}
 }

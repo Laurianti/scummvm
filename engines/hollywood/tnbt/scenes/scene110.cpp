@@ -27,86 +27,102 @@ namespace NextBigThing {
 enum { kTakePigmentChunk = 5, kTakeVestChunk, kTakenThingsChunk };
 enum { kVestibuleSpot = 1, kBookshelvesSpot, kVestSpot, kStaircaseSpot, kArmchairSpot, kOtherArmchairSpot };
 
-void NextBigThingEngine::enterReadingRoom() {
-	_map.change(RoomMap::kZone, 1, 0);
-	updateReadingRoom();
+class Scene110 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+};
+
+static const Scene110 kReadingRoomScene;
+
+const Room kScene110 = {kReadingRoom, kReadingRoomScene};
+
+void Scene110::init(NextBigThingEngine &vm) const {
+	vm._map.change(RoomMap::kZone, 1, 0);
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateReadingRoom() {
-	if (_state.flags[kTakenPigment])
-		_room.hotspots[kBookshelvesSpot].approaches[kUse] = RoomInfo::kStay;
+void Scene110::updateRoom(NextBigThingEngine &vm) {
+	if (vm._state.flags[kTakenPigment])
+		vm._room.hotspots[kBookshelvesSpot].approaches[kUse] = RoomInfo::kStay;
 	// The vest was on the staircase.
-	if (_state.flags[kTakenVest])
-		_map.change(RoomMap::kHotspot, kVestSpot, kStaircaseSpot);
+	if (vm._state.flags[kTakenVest])
+		vm._map.change(RoomMap::kHotspot, kVestSpot, kStaircaseSpot);
 }
 
-bool NextBigThingEngine::playReadingRoomEntrance(uint way, bool atOnce) {
-	if (_state.flags[kVisitedReadingRoom])
-		return false;
+void Scene110::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
+	if (vm._state.flags[kVisitedReadingRoom]) {
+		vm.comeIn(way, atOnce);
+		return;
+	}
 	// The player asks itself something, and answers.
-	comeIn(way, atOnce);
-	leanPlayer(true);
-	say(0, 0);
-	leanPlayer(false);
-	say(0, 1);
-	leanPlayer(true);
-	say(0, 2);
-	restPlayer();
-	say(0, 3);
-	_state.flags[kVisitedReadingRoom] = 1;
-	return true;
+	vm.comeIn(way, atOnce);
+	vm.leanPlayer(true);
+	vm.say(0, 0);
+	vm.leanPlayer(false);
+	vm.say(0, 1);
+	vm.leanPlayer(true);
+	vm.say(0, 2);
+	vm.restPlayer();
+	vm.say(0, 3);
+	vm._state.flags[kVisitedReadingRoom] = 1;
 }
 
-void NextBigThingEngine::drawReadingRoom() {
-	if (_state.flags[kTakenVest])
-		drawAnimation(kTakenThingsChunk, 0);
-	if (_state.flags[kTakenPigment])
-		drawAnimation(kTakenThingsChunk, 1);
-	drawActor(false);
+void Scene110::draw(NextBigThingEngine &vm) const {
+	if (vm._state.flags[kTakenVest])
+		vm.drawAnimation(kTakenThingsChunk, 0);
+	if (vm._state.flags[kTakenPigment])
+		vm.drawAnimation(kTakenThingsChunk, 1);
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::readingRoomAction(byte spot, Verb verb) {
-	byte *flags = _state.flags;
+void Scene110::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte) const {
+	byte *flags = vm._state.flags;
 	const bool first = !flags[spot == kVestSpot ? kSeenVest : kSeenBookshelves];
-	const uint half = _random.getRandomBit();
+	const uint half = vm._random.getRandomBit();
 	switch (spot) {
 	case kBookshelvesSpot:
 		if (verb == kUse && flags[kTakenPigment]) {
-			say(3, flags[kTakenJacket] ? 1 + half : 1);
+			vm.say(3, flags[kTakenJacket] ? 1 + half : 1);
 			break;
 		}
 		if (verb == kLook || first)
-			say(2, first ? 0 : _random.getRandomNumber(2));
+			vm.say(2, first ? 0 : vm._random.getRandomNumber(2));
 		flags[kSeenBookshelves] = 1;
 		if (verb == kUse) {
-			animate(kTakePigmentChunk, 1, 6);
+			vm.animate(kTakePigmentChunk, 1, 6);
 			flags[kTakenPigment] = 1;
-			updateReadingRoom();
-			take(kPigment, 3, 0);
+			updateRoom(vm);
+			vm.take(kPigment, 3, 0);
 		}
 		break;
 	case kVestSpot:
 		if (verb == kLook || first)
-			say(6, 0);
+			vm.say(6, 0);
 		flags[kSeenVest] = 1;
 		if (verb == kUse) {
-			animate(kTakeVestChunk, 1, 6);
+			vm.animate(kTakeVestChunk, 1, 6);
 			flags[kTakenVest] = 1;
-			updateReadingRoom();
-			take(kVest, 4, 0, chapter() * 100);
+			updateRoom(vm);
+			vm.take(kVest, 4, 0, vm.chapter() * 100);
 		}
 		break;
 	case kStaircaseSpot:
 		if (verb == kLook)
-			say(8, half);
+			vm.say(8, half);
 		else
-			say(9, 0);
+			vm.say(9, 0);
 		break;
 	case kArmchairSpot:
-		say(verb == kLook ? 10 : 11, half);
+		vm.say(verb == kLook ? 10 : 11, half);
 		break;
 	case kOtherArmchairSpot:
-		say(verb == kLook ? 12 : 13, half);
+		vm.say(verb == kLook ? 12 : 13, half);
 		break;
 	default:
 		break;

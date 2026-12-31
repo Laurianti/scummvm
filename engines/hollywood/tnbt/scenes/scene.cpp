@@ -70,7 +70,8 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 
 const Room *NextBigThingEngine::findRoom(uint id) {
 	static const Room *const rooms[] = {
-		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105
+		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
+		&kScene110
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -136,10 +137,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 		return _error.getCode() == Common::kNoError;
 	}
 	switch (id) {
-	case kHallway: enterHallway(); break;
-	case kOffice: enterOffice(); break;
-	case kBeverleysOffice: enterBeverleysOffice(); break;
-	case kReadingRoom: enterReadingRoom(); break;
 	case kStoreroom: enterStoreroom(); break;
 	case kBackyard: enterBackyard(); break;
 	case kMansionByDay: enterMansionByDay(); break;
@@ -216,10 +213,6 @@ void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 
 bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	switch (_state.room) {
-	case kHallway: return playHallwayEntrance(way, atOnce);
-	case kOffice: return playOfficeEntrance();
-	case kBeverleysOffice: return playBeverleysOfficeEntrance(way, atOnce);
-	case kReadingRoom: return playReadingRoomEntrance(way, atOnce);
 	case kStoreroom: return playStoreroomEntrance(way, atOnce);
 	case kBackyard: return playBackyardEntrance(way, atOnce);
 	case kPier: return playPierEntrance(way);
@@ -547,10 +540,6 @@ void NextBigThingEngine::runAction() {
 		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
 		switch (_state.room) {
-		case kHallway: hallwayAction(action.spot, action.verb, action.item); break;
-		case kOffice: officeAction(action.spot, action.verb, action.item); break;
-		case kBeverleysOffice: beverleysOfficeAction(action.spot, action.verb, action.item); break;
-		case kReadingRoom: readingRoomAction(action.spot, action.verb); break;
 		case kStoreroom: storeroomAction(action.spot, action.verb, action.item); break;
 		case kBackyard: backyardAction(action.spot, action.verb, action.item); break;
 		case kMansionByDay: mansionByDayAction(action.spot, action.verb, action.item); break;
@@ -613,7 +602,6 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	if (_scene)
 		return _scene->isBehind(*this, position, zone);
 	switch (_state.room) {
-	case kHallway: return position.y < 826;
 	case kStoreroom: return zone == 7;
 	case kTheater: return position.y >= kHeight || (position.x >= 1400 && position.y < 793);
 	case kAltarRoom: return !isOverPyramid();
@@ -646,10 +634,6 @@ void NextBigThingEngine::drawRoom() {
 		return;
 	}
 	switch (_state.room) {
-	case kHallway: drawHallway(); break;
-	case kOffice: drawOffice(); break;
-	case kBeverleysOffice: drawBeverleysOffice(); break;
-	case kReadingRoom: drawReadingRoom(); break;
 	case kStoreroom: drawStoreroom(); break;
 	case kBackyard: drawBackyard(); break;
 	case kMansionByDay: drawMansionByDay(); break;
@@ -702,7 +686,6 @@ void NextBigThingEngine::advanceActors() {
 		return;
 	}
 	switch (_state.room) {
-	case kHallway: advanceJimmy(); break;
 	case kBackyard: advanceWorker(); break;
 	case kMansionByDay: advanceMansionByDay(); break;
 	case kPier: advancePier(); break;
@@ -754,7 +737,6 @@ bool NextBigThingEngine::areActorsStill() const {
 	if (_scene)
 		return _scene->areActorsStill(*this);
 	switch (_state.room) {
-	case kHallway: return isJimmyStill();
 	case kBackyard: return isWorkerStill();
 	case kPier: return isPoetStill();
 	case kFlysShip: return isFlyStill() && isVisitorStill();
