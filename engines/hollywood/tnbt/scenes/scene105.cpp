@@ -26,51 +26,82 @@ namespace NextBigThing {
 
 enum { kPumpkinChunk = 5, kEdgarWithJacketChunk, kEdgarChunk, kPointChunk };
 enum { kVestibuleSpot = 1, kEdgarSpot, kPosterSpot, kBookSpot, kSignSpot };
+enum { kEdgar };
+// Edgar rehearses in front of the window of the coat check, and comes to the counter to talk.
+enum EdgarState {
+	kEdgarRests, kEdgarActs, kEdgarStopsActing, kEdgarTurnsHead, kEdgarAsks, kEdgarComes, kEdgarBreaksOff, kEdgarTurns,
+	kEdgarListens, kEdgarGetsShy, kEdgarIsShy, kEdgarRecovers, kEdgarGoesBack
+};
 
-void NextBigThingEngine::enterCoatCheck() {
+class Scene105 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	bool areActorsStill(const NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static bool isEdgarStill(const NextBigThingEngine &vm);
+	static void edgarAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void dressEdgar(NextBigThingEngine &vm);
+	static void posterAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void bookAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void talkToEdgar(NextBigThingEngine &vm);
+	static void setUpEdgarDialogue(NextBigThingEngine &vm);
+	static void edgarReply(NextBigThingEngine &vm, uint menu, uint option);
+};
+
+static const Scene105 kCoatCheckScene;
+
+const Room kScene105 = {kCoatCheck, kCoatCheckScene};
+
+void Scene105::init(NextBigThingEngine &vm) const {
 	static const AnimationState edgarStates[] = {
 		{0, 0, kEdgarActs}, {1, 53, kEdgarStopsActing}, {53, 1, kEdgarRests}, {54, 121, kEdgarAsks}, {121, 121, kEdgarAsks},
 		{140, 189, kEdgarListens}, {295, 305, kEdgarComes}, {310, 320, kEdgarComes}, {190, 190, kEdgarGoesBack},
 		{264, 261, kEdgarIsShy}, {242, 242, kEdgarRecovers}, {261, 264, kEdgarListens}, {266, 290, kEdgarRests}
 	};
 	const uint kActingFrames = 52;
-	Actor &edgar = _actors[kEdgar];
+	Actor &edgar = vm._actors[kEdgar];
 	edgar.setStates(edgarStates);
-	if (_state.flags[kVisitedCoatCheck]) {
+	if (vm._state.flags[kVisitedCoatCheck]) {
 		edgar.set(kEdgarActs);
-		edgar.setFrame(1 + _random.getRandomNumber(kActingFrames - 1));
+		edgar.setFrame(1 + vm._random.getRandomNumber(kActingFrames - 1));
 	} else {
 		edgar.set(kEdgarTurnsHead);
 	}
-	_edgarWanted = kEdgarRests;
-	_room.hotspots[kEdgarSpot].nameVariant = _state.flags[kTakenJacket] ? 1 : 0;
+	vm._edgarWanted = kEdgarRests;
+	vm._room.hotspots[kEdgarSpot].nameVariant = vm._state.flags[kTakenJacket] ? 1 : 0;
 }
 
-bool NextBigThingEngine::playCoatCheckEntrance() {
-	const RoomInfo::Hotspot &edgar = _room.hotspots[kEdgarSpot];
-	if (_state.flags[kVisitedCoatCheck])
-		return false;
-	placePlayer(Common::Point(1883, 1076), 7, 3);
-	walkInView(edgar.walkPoint, edgar.facing);
-	talkToEdgar();
-	_state.flags[kVisitedCoatCheck] = 1;
-	return true;
+void Scene105::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
+	const RoomInfo::Hotspot &edgar = vm._room.hotspots[kEdgarSpot];
+	if (vm._state.flags[kVisitedCoatCheck]) {
+		vm.comeIn(way, atOnce);
+		return;
+	}
+	vm.placePlayer(Common::Point(1883, 1076), 7, 3);
+	vm.walkInView(edgar.walkPoint, edgar.facing);
+	talkToEdgar(vm);
+	vm._state.flags[kVisitedCoatCheck] = 1;
 }
 
-void NextBigThingEngine::drawCoatCheck() {
-	const Actor &edgar = _actors[kEdgar];
-	drawAnimation(kPumpkinChunk, _time / kFrameTime % 49);
-	drawAnimation(_state.flags[kTakenJacket] ? kEdgarChunk : kEdgarWithJacketChunk,
-		edgar.frame() + (isEdgarStill() ? face(_speaking && (_together || !isPlayerTalking())) : 0));
-	drawActor(false);
+void Scene105::draw(NextBigThingEngine &vm) const {
+	const Actor &edgar = vm._actors[kEdgar];
+	vm.drawAnimation(kPumpkinChunk, vm._time / NextBigThingEngine::kFrameTime % 49);
+	vm.drawAnimation(vm._state.flags[kTakenJacket] ? kEdgarChunk : kEdgarWithJacketChunk,
+		edgar.frame() + (isEdgarStill(vm) ? vm.face(vm._speaking && (vm._together || !vm.isPlayerTalking())) : 0));
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::advanceEdgar() {
+void Scene105::advance(NextBigThingEngine &vm) const {
 	// He plays his part in front of the window until the player calls him. Now and then he does not hear it at once.
 	const uint kLastToCome = 84, kHalfWay = 172;
-	Actor &edgar = _actors[kEdgar];
-	const bool wanted = _edgarWanted != kEdgarRests, asks = _edgarWanted == kEdgarAsks;
-	const bool sometimes = _random.getRandomNumber(99) < 10;
+	Actor &edgar = vm._actors[kEdgar];
+	const bool wanted = vm._edgarWanted != kEdgarRests, asks = vm._edgarWanted == kEdgarAsks;
+	const bool sometimes = vm._random.getRandomNumber(99) < 10;
 	switch (edgar.state()) {
 	case kEdgarRests:
 		if (wanted)
@@ -104,13 +135,13 @@ void NextBigThingEngine::advanceEdgar() {
 		}
 		break;
 	case kEdgarListens:
-		if (_edgarWanted == kEdgarIsShy)
+		if (vm._edgarWanted == kEdgarIsShy)
 			edgar.set(kEdgarGetsShy);
 		else if (!wanted || asks)
 			edgar.set(kEdgarGoesBack);
 		break;
 	case kEdgarIsShy:
-		if (wanted ? _edgarWanted != kEdgarIsShy : sometimes)
+		if (wanted ? vm._edgarWanted != kEdgarIsShy : sometimes)
 			edgar.set(kEdgarRecovers);
 		break;
 	default:
@@ -119,42 +150,46 @@ void NextBigThingEngine::advanceEdgar() {
 	}
 }
 
-bool NextBigThingEngine::isEdgarStill() const {
-	const byte state = _actors[kEdgar].state();
+bool Scene105::areActorsStill(const NextBigThingEngine &vm) const {
+	return !vm._edgarWanted || vm._actors[kEdgar].state() == vm._edgarWanted;
+}
+
+bool Scene105::isEdgarStill(const NextBigThingEngine &vm) {
+	const byte state = vm._actors[kEdgar].state();
 	return state == kEdgarAsks || state == kEdgarListens || state == kEdgarIsShy;
 }
 
-void NextBigThingEngine::coatCheckAction(byte spot, Verb verb, byte item) {
+void Scene105::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
 	switch (spot) {
 	case kEdgarSpot:
-		edgarAction(verb, item);
+		edgarAction(vm, verb, item);
 		break;
 	case kPosterSpot:
-		posterAction(verb, item);
+		posterAction(vm, verb, item);
 		break;
 	case kBookSpot:
-		bookAction(verb, item);
+		bookAction(vm, verb, item);
 		break;
 	case kSignSpot:
-		say(item ? 23 : verb == kLook ? 20 : 21, 0);
+		vm.say(item ? 23 : verb == kLook ? 20 : 21, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::edgarAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene105::edgarAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kTalk) {
-			talkToEdgar();
+			talkToEdgar(vm);
 		} else if (!flags[kTakenKit]) {
-			say(2, 0);
+			vm.say(2, 0);
 		} else if (!flags[kTakenJacket]) {
-			say(2, 3);
+			vm.say(2, 3);
 		} else {
-			say(2, flags[kSeenEdgar] ? 4 + _random.getRandomNumber(2) : 0);
+			vm.say(2, flags[kSeenEdgar] ? 4 + vm._random.getRandomNumber(2) : 0);
 			flags[kSeenEdgar] = 1;
 		}
 		break;
@@ -162,239 +197,239 @@ void NextBigThingEngine::edgarAction(Verb verb, byte item) {
 	case kPigment:
 	case kVest:
 		if (flags[kTakenKit]) {
-			say(4, 0);
-			addToKit(item == kGlasses ? kAddedGlasses : item == kPigment ? kAddedPigment : kAddedVest);
+			vm.say(4, 0);
+			vm.addToKit(item == kGlasses ? kAddedGlasses : item == kPigment ? kAddedPigment : kAddedVest);
 		} else {
-			say(4, 10);
+			vm.say(4, 10);
 		}
 		break;
 	case kAlienKit:
-		if (isKitComplete())
-			dressEdgar();
+		if (vm.isKitComplete())
+			dressEdgar(vm);
 		else
-			say(7, 40);
+			vm.say(7, 40);
 		break;
 	case kJacket:
-		say(9, 0);
+		vm.say(9, 0);
 		break;
 	default:
-		inventoryLine(50, _random.getRandomBit());
+		vm.inventoryLine(50, vm._random.getRandomBit());
 		break;
 	}
 }
 
-void NextBigThingEngine::dressEdgar() {
-	const RoomInfo::Hotspot &edgar = _room.hotspots[kEdgarSpot];
-	removeItem(kAlienKit);
-	_edgarWanted = kEdgarAsks;
-	say(7, 0);
-	walkInView(edgar.walkPoint, edgar.facing);
-	say(90, 10);
-	waitForActor(kEdgar, kEdgarAsks);
-	say(91, 10);
-	_edgarWanted = kEdgarListens;
-	say(7, 1);
-	waitForActor(kEdgar, kEdgarListens);
-	say(7, 2);
-	say(7, 3);
-	playMovie("VA04");
+void Scene105::dressEdgar(NextBigThingEngine &vm) {
+	const RoomInfo::Hotspot &edgar = vm._room.hotspots[kEdgarSpot];
+	vm.removeItem(kAlienKit);
+	vm._edgarWanted = kEdgarAsks;
+	vm.say(7, 0);
+	vm.walkInView(edgar.walkPoint, edgar.facing);
+	vm.say(90, 10);
+	vm.waitForActor(kEdgar, kEdgarAsks);
+	vm.say(91, 10);
+	vm._edgarWanted = kEdgarListens;
+	vm.say(7, 1);
+	vm.waitForActor(kEdgar, kEdgarListens);
+	vm.say(7, 2);
+	vm.say(7, 3);
+	vm.playMovie("VA04");
 
-	_state.flags[kTakenJacket] = 1;
-	_room.hotspots[kEdgarSpot].nameVariant = 1;
-	say(7, 4);
-	showGoal(3, TextStore::textId(_room.id, 7, 30));
-	say(7, 5);
-	say(7, 6);
-	take(kJacket, 7, 10);
-	say(7, 11);
-	say(7, 12);
-	say(7, 13);
-	sayTogether(7, 15, 7, 14);
-	say(7, 16);
-	sayTogether(7, 21, 7, 20);
-	say(7, 22);
-	say(93, 51);
-	_edgarWanted = kEdgarRests;
-	say(7, 23);
+	vm._state.flags[kTakenJacket] = 1;
+	vm._room.hotspots[kEdgarSpot].nameVariant = 1;
+	vm.say(7, 4);
+	vm.showGoal(3, TextStore::textId(vm._room.id, 7, 30));
+	vm.say(7, 5);
+	vm.say(7, 6);
+	vm.take(kJacket, 7, 10);
+	vm.say(7, 11);
+	vm.say(7, 12);
+	vm.say(7, 13);
+	vm.sayTogether(7, 15, 7, 14);
+	vm.say(7, 16);
+	vm.sayTogether(7, 21, 7, 20);
+	vm.say(7, 22);
+	vm.say(93, 51);
+	vm._edgarWanted = kEdgarRests;
+	vm.say(7, 23);
 }
 
-void NextBigThingEngine::posterAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
-	const RoomInfo::Hotspot &edgar = _room.hotspots[kEdgarSpot];
+void Scene105::posterAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
+	const RoomInfo::Hotspot &edgar = vm._room.hotspots[kEdgarSpot];
 	const uint parts = flags[kAddedGlasses] + flags[kAddedPigment] + flags[kAddedVest];
 	switch (item) {
 	case kNoItem:
 		break;
 	case kAlienKit:
 		// The more things are in the kit, the more it is like the one of the poster.
-		say(13, parts);
+		vm.say(13, parts);
 		return;
 	case kTapeRecorder:
-		say(14, 0);
+		vm.say(14, 0);
 		return;
 	default:
-		say(12, 0);
+		vm.say(12, 0);
 		return;
 	}
 	if (verb == kUse) {
-		say(15, flags[kTriedPoster] ? _random.getRandomBit() : 0);
+		vm.say(15, flags[kTriedPoster] ? vm._random.getRandomBit() : 0);
 		flags[kTriedPoster] = 1;
 	} else if (flags[kTakenJacket]) {
-		say(11, 11 + _random.getRandomBit());
+		vm.say(11, 11 + vm._random.getRandomBit());
 	} else if (flags[kTakenKit]) {
-		say(11, 10);
+		vm.say(11, 10);
 	} else {
 		// Edgar could take the place of the star of the poster.
 		flags[kTakenKit] = 1;
-		_edgarWanted = kEdgarListens;
-		say(11, 0);
-		say(11, 1);
-		walkInView(edgar.walkPoint, edgar.facing);
-		animate(kPointChunk, 1, 5);
-		playStep(0.61f, -1, true);
-		animate(kPointChunk, 6, 36);
-		playStep(0.61f, -1, true);
-		animate(kPointChunk, 37, 38);
-		say(11, 2);
-		waitForActor(kEdgar, kEdgarListens);
-		say(11, 3);
-		say(11, 4);
-		say(11, 5);
-		_edgarWanted = kEdgarRests;
-		showGoal(3, TextStore::textId(_room.id, 11, 6));
-		take(kAlienKit, 11, 7);
+		vm._edgarWanted = kEdgarListens;
+		vm.say(11, 0);
+		vm.say(11, 1);
+		vm.walkInView(edgar.walkPoint, edgar.facing);
+		vm.animate(kPointChunk, 1, 5);
+		vm.playStep(0.61f, -1, true);
+		vm.animate(kPointChunk, 6, 36);
+		vm.playStep(0.61f, -1, true);
+		vm.animate(kPointChunk, 37, 38);
+		vm.say(11, 2);
+		vm.waitForActor(kEdgar, kEdgarListens);
+		vm.say(11, 3);
+		vm.say(11, 4);
+		vm.say(11, 5);
+		vm._edgarWanted = kEdgarRests;
+		vm.showGoal(3, TextStore::textId(vm._room.id, 11, 6));
+		vm.take(kAlienKit, 11, 7);
 	}
 }
 
-void NextBigThingEngine::bookAction(Verb verb, byte item) {
-	const uint roll = _random.getRandomNumber(99);
+void Scene105::bookAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	const uint roll = vm._random.getRandomNumber(99);
 	if (item)
-		say(item == kPigment ? 18 : 19, 0);
-	else if (!_state.flags[kAskedBook])
-		say(verb == kLook ? 16 : 17, 0);
+		vm.say(item == kPigment ? 18 : 19, 0);
+	else if (!vm._state.flags[kAskedBook])
+		vm.say(verb == kLook ? 16 : 17, 0);
 	else if (verb == kLook)
-		say(16, roll < 65 ? 1 : 2);
+		vm.say(16, roll < 65 ? 1 : 2);
 	else
-		say(17, roll < 50 ? 1 : 2);
+		vm.say(17, roll < 50 ? 1 : 2);
 }
 
-void NextBigThingEngine::talkToEdgar() {
-	byte *flags = _state.flags;
-	setUpEdgarDialogue();
+void Scene105::talkToEdgar(NextBigThingEngine &vm) {
+	byte *flags = vm._state.flags;
+	setUpEdgarDialogue(vm);
 	if (!flags[kMetEdgar]) {
-		_edgarWanted = kEdgarAsks;
-		say(90, 0);
-		waitForActor(kEdgar, kEdgarAsks);
-		say(91, 0);
-		_edgarWanted = kEdgarListens;
-		say(90, 1);
-		waitForActor(kEdgar, kEdgarListens);
-		say(91, 1);
-		say(90, 2);
-		say(91, 2);
-		say(90, 3);
-		_edgarWanted = kEdgarIsShy;
-		waitForActor(kEdgar, kEdgarIsShy);
-		say(91, 3);
+		vm._edgarWanted = kEdgarAsks;
+		vm.say(90, 0);
+		vm.waitForActor(kEdgar, kEdgarAsks);
+		vm.say(91, 0);
+		vm._edgarWanted = kEdgarListens;
+		vm.say(90, 1);
+		vm.waitForActor(kEdgar, kEdgarListens);
+		vm.say(91, 1);
+		vm.say(90, 2);
+		vm.say(91, 2);
+		vm.say(90, 3);
+		vm._edgarWanted = kEdgarIsShy;
+		vm.waitForActor(kEdgar, kEdgarIsShy);
+		vm.say(91, 3);
 	} else {
-		_edgarWanted = _random.getRandomNumber(99) < 20 ? kEdgarAsks : kEdgarListens;
-		say(90, 10);
-		if (_edgarWanted == kEdgarAsks) {
-			waitForActor(kEdgar, kEdgarAsks);
-			say(91, 10);
+		vm._edgarWanted = vm._random.getRandomNumber(99) < 20 ? kEdgarAsks : kEdgarListens;
+		vm.say(90, 10);
+		if (vm._edgarWanted == kEdgarAsks) {
+			vm.waitForActor(kEdgar, kEdgarAsks);
+			vm.say(91, 10);
 		}
 	}
-	_edgarWanted = kEdgarListens;
-	_inConversation = true;
-	while (running()) {
-		const int option = choose();
+	vm._edgarWanted = kEdgarListens;
+	vm._inConversation = true;
+	while (vm.running()) {
+		const int option = vm.choose();
 		if (option < 0) {
-			say(92, 51);
+			vm.say(92, 51);
 			break;
 		}
-		edgarReply(_dialogue.menu(), option);
-		if (!_dialogue.advance())
+		edgarReply(vm, vm._dialogue.menu(), option);
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
+	vm._inConversation = false;
 	flags[kMetEdgar] = 1;
-	_edgarWanted = kEdgarRests;
+	vm._edgarWanted = kEdgarRests;
 }
 
-void NextBigThingEngine::setUpEdgarDialogue() {
-	const byte *flags = _state.flags;
+void Scene105::setUpEdgarDialogue(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
 	const uint phase = flags[kChapter1Phase], kThoughts = 4;
-	const uint thought = flags[kEdgarThoughts] < kThoughts ? flags[kEdgarThoughts] : _random.getRandomNumber(kThoughts - 1);
-	const bool half = _random.getRandomBit();
-	_dialogue.clear();
+	const uint thought = flags[kEdgarThoughts] < kThoughts ? flags[kEdgarThoughts] : vm._random.getRandomNumber(kThoughts - 1);
+	const bool half = vm._random.getRandomBit();
+	vm._dialogue.clear();
 	if (phase < 2)
-		_dialogue.setOption(0, 0, true, 1, 92, 0);
+		vm._dialogue.setOption(0, 0, true, 1, 92, 0);
 	else
-		_dialogue.setOption(0, 1, true, 0, 92, 1, 93, 1);
+		vm._dialogue.setOption(0, 1, true, 0, 92, 1, 93, 1);
 	if (!flags[kTakenJacket]) {
 		// How the player can get his jacket.
 		if (!flags[kAskedBook])
-			_dialogue.setOption(0, 2, true, 0, 92, 10, 93, 10);
+			vm._dialogue.setOption(0, 2, true, 0, 92, 10, 93, 10);
 		else if (!flags[kAskedBoxer])
-			_dialogue.setOption(0, 3, true, 0, 92, 11, 93, 11);
+			vm._dialogue.setOption(0, 3, true, 0, 92, 11, 93, 11);
 		else
-			_dialogue.setOption(0, 4, true, 0, 92, 14, 93, 14);
+			vm._dialogue.setOption(0, 4, true, 0, 92, 14, 93, 14);
 	} else if (phase == 2) {
-		_dialogue.setOption(0, 8, true, 2, 92, 30, 93, flags[kAskedForWarning] ? 31 : 30);
+		vm._dialogue.setOption(0, 8, true, 2, 92, 30, 93, flags[kAskedForWarning] ? 31 : 30);
 	} else if (!flags[kTalkedToRobot]) {
-		_dialogue.setOption(0, 5, true, 0, 92, 20, 93, 20);
+		vm._dialogue.setOption(0, 5, true, 0, 92, 20, 93, 20);
 	} else if (!flags[kAskedBeverley] || half) {
-		_dialogue.setOption(0, 6, true, 0, 92, 22, 93, 22);
+		vm._dialogue.setOption(0, 6, true, 0, 92, 22, 93, 22);
 	} else {
-		_dialogue.setOption(0, 7, true, 0, 92, 23, 93, 23);
+		vm._dialogue.setOption(0, 7, true, 0, 92, 23, 93, 23);
 	}
 	if (flags[kTakenKit] && !flags[kTakenJacket])
-		_dialogue.setOption(0, 13, true, 3, 92, 50);
+		vm._dialogue.setOption(0, 13, true, 3, 92, 50);
 	else
-		_dialogue.setOption(0, 9 + thought, true, 0, 92, 40 + thought * 2, 93, 40 + thought * 2);
-	_dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 51, 93, 51);
+		vm._dialogue.setOption(0, 9 + thought, true, 0, 92, 40 + thought * 2, 93, 40 + thought * 2);
+	vm._dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 51, 93, 51);
 
 	// Edgar and his work.
 	for (uint i = 0; i < 5; ++i)
-		_dialogue.setOption(1, i, true, 1, 94, i, 95, i);
-	_dialogue.setOption(1, 19, true, 0, 94, 20);
+		vm._dialogue.setOption(1, i, true, 1, 94, i, 95, i);
+	vm._dialogue.setOption(1, 19, true, 0, 94, 20);
 
 	// Dan.
 	for (uint i = 0; i < 4; ++i)
-		_dialogue.setOption(2, i, i < 3, 2, 94, 30 + i, 95, 30 + i);
-	_dialogue.setOption(2, 4, true, 0, 94, 34);
+		vm._dialogue.setOption(2, i, i < 3, 2, 94, 30 + i, 95, 30 + i);
+	vm._dialogue.setOption(2, 4, true, 0, 94, 34);
 
 	// The new Vulkan Flash.
-	_dialogue.setOption(3, 0, true, 3, 96, 0, 97, 0);
-	_dialogue.setOption(3, 1, true, 3, 96, 1, 97, 1);
-	_dialogue.setOption(3, 2, true, 3, 96, 3, 97, 3);
-	_dialogue.setOption(3, 3, true, 0, 96, 6);
+	vm._dialogue.setOption(3, 0, true, 3, 96, 0, 97, 0);
+	vm._dialogue.setOption(3, 1, true, 3, 96, 1, 97, 1);
+	vm._dialogue.setOption(3, 2, true, 3, 96, 3, 97, 3);
+	vm._dialogue.setOption(3, 3, true, 0, 96, 6);
 }
 
-void NextBigThingEngine::edgarReply(uint menu, uint option) {
-	byte *flags = _state.flags;
-	const bool sometimes = _random.getRandomNumber(99) < 25;
+void Scene105::edgarReply(NextBigThingEngine &vm, uint menu, uint option) {
+	byte *flags = vm._state.flags;
+	const bool sometimes = vm._random.getRandomNumber(99) < 25;
 	switch (menu * 100 + option) {
 	case 2:
 		flags[kAskedBook] = 1;
 		break;
 	case 3:
 		flags[kAskedBoxer] = 1;
-		say(92, 12);
-		say(93, 12);
-		say(92, 13);
-		say(93, 13);
+		vm.say(92, 12);
+		vm.say(93, 12);
+		vm.say(92, 13);
+		vm.say(93, 13);
 		break;
 	case 4:
 		if (!flags[kAskedJacket] || sometimes) {
 			flags[kAskedJacket] = 1;
-			say(92, 15);
-			say(93, 15);
-			say(92, 16);
+			vm.say(92, 15);
+			vm.say(93, 15);
+			vm.say(92, 16);
 		}
 		break;
 	case 5:
-		say(92, 21);
+		vm.say(92, 21);
 		break;
 	case 6:
 		flags[kAskedBeverley] = 1;
@@ -402,57 +437,57 @@ void NextBigThingEngine::edgarReply(uint menu, uint option) {
 	case 7:
 		if (!flags[kAskedBeverleysOffice] || sometimes) {
 			flags[kAskedBeverleysOffice] = 1;
-			say(92, 24);
+			vm.say(92, 24);
 		}
 		break;
 	case 8:
 		flags[kAskedForWarning] = 1;
-		say(92, 32);
-		say(92, 33);
+		vm.say(92, 32);
+		vm.say(92, 33);
 		break;
 	case 9:
 	case 10:
 	case 11:
 	case 12:
 		flags[kEdgarThoughts] = MAX<uint>(flags[kEdgarThoughts], option - 8);
-		say(92, 41 + (option - 9) * 2);
+		vm.say(92, 41 + (option - 9) * 2);
 		break;
 	case 19:
 		if (!flags[kWatchedEdgar]) {
 			flags[kWatchedEdgar] = 1;
-			_edgarWanted = kEdgarRests;
-			_actors[kEdgar].set(kEdgarGoesBack);
-			waitForActor(kEdgar, kEdgarRests);
-			_actors[kEdgar].set(kEdgarActs);
-			wait(1000);
-			say(92, 52);
+			vm._edgarWanted = kEdgarRests;
+			vm._actors[kEdgar].set(kEdgarGoesBack);
+			vm.waitForActor(kEdgar, kEdgarRests);
+			vm._actors[kEdgar].set(kEdgarActs);
+			vm.wait(1000);
+			vm.say(92, 52);
 		}
 		break;
 	case 104: {
 		// When Edgar was a child. Each part of the movie waits for him.
 		static const byte parts[] = {1, 25, 49, 63, 1};
 		for (uint i = 0; i + 1 < ARRAYSIZE(parts); ++i) {
-			if (!playMovie("VA05", true, parts[i], parts[i + 1] - 1))
+			if (!vm.playMovie("VA05", true, parts[i], parts[i + 1] - 1))
 				break;
-			finishSpeech();
+			vm.finishSpeech();
 		}
-		_closeup.free();
-		say(95, 13);
+		vm._closeup.free();
+		vm.say(95, 13);
 		break;
 	}
 	case 202:
-		_dialogue.showOption(2, 3);
+		vm._dialogue.showOption(2, 3);
 		break;
 	case 301:
 		if (flags[kAskedHarrelson] < 2 && flags[kAskedHarrelson]++)
-			say(96, 2);
+			vm.say(96, 2);
 		break;
 	case 302:
 		if (!flags[kAskedProducers]) {
 			flags[kAskedProducers] = 1;
-			say(96, 4);
-			say(97, 4);
-			say(96, 5);
+			vm.say(96, 4);
+			vm.say(97, 4);
+			vm.say(96, 5);
 		}
 		break;
 	default:

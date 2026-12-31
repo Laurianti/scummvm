@@ -71,6 +71,8 @@ private:
 	friend class Scene101;
 	friend class Scene102;
 	friend class Scene103;
+	friend class Scene104;
+	friend class Scene105;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -91,23 +93,12 @@ private:
 	enum NarratorState { kNarratorWaits, kNarratorTalks, kNarratorStops };
 	// The characters of each scene.
 	enum { kDanActor, kRobotActor = 0, kEdgar = 0, kJimmy = 0, kPhonograph = 0, kGuest = 0, kLeftGuard = 0, kRightGuard, kWaiter, kFitz, kGardener, kActorCount = kElevator + 1 };
-	// The two robots that guard the stairs look around, and turn to the player when it talks to them.
-	enum GuardState {
-		kGuardRests, kGuardTurnsAside, kGuardLooksAside, kGuardTurnsBack, kGuardStartles, kGuardTurnsAhead, kGuardLooksAhead, kGuardReturns,
-		kGuardBounces, kGuardBoxes, kGuardTurns, kGuardListens, kGuardLeaves, kGuardRaisesFists, kGuardThreatens, kGuardLowersFists
-	};
-	// Edgar rehearses in front of the window of the coat check, and comes to the counter to talk.
-	enum EdgarState {
-		kEdgarRests, kEdgarActs, kEdgarStopsActing, kEdgarTurnsHead, kEdgarAsks, kEdgarComes, kEdgarBreaksOff, kEdgarTurns,
-		kEdgarListens, kEdgarGetsShy, kEdgarIsShy, kEdgarRecovers, kEdgarGoesBack
-	};
 	// Jimmy opens the doors of the hallway, when he is awake. In the end he breaks one of them, and stays on the floor.
 	enum JimmyState {
 		kJimmySleeps, kJimmyHears, kJimmyBreathes, kJimmyWakes, kJimmyDozesOff, kJimmyListens, kJimmyChecks, kJimmyTakesCan,
 		kJimmyDrinks, kJimmyGivesCan, kJimmyShakes, kJimmyRests, kJimmyTwitches, kJimmyTurns, kJimmyAnswers, kJimmyTurnsBack,
 		kJimmyRuns, kJimmyIsGone
 	};
-	enum FitzState { kFitzIsAway, kFitzWaits, kFitzSmokes, kFitzTakesPipe, kFitzListens, kFitzPutsPipeBack };
 
 	struct State {
 		uint room = kParkingLot;
@@ -441,19 +432,6 @@ private:
 	ItemInfo chapter5Item(byte item) const;
 	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
-	void enterCoatCheck();
-	bool playCoatCheckEntrance();
-	void drawCoatCheck();
-	void advanceEdgar();
-	bool isEdgarStill() const;
-	void coatCheckAction(byte spot, Verb verb, byte item);
-	void edgarAction(Verb verb, byte item);
-	void dressEdgar();
-	void posterAction(Verb verb, byte item);
-	void bookAction(Verb verb, byte item);
-	void talkToEdgar();
-	void setUpEdgarDialogue();
-	void edgarReply(uint menu, uint option);
 	void enterHallway();
 	void updateHallway();
 	bool isBeverleysDoorOpen() const;
@@ -500,23 +478,6 @@ private:
 	bool playReadingRoomEntrance(uint way, bool atOnce);
 	void drawReadingRoom();
 	void readingRoomAction(byte spot, Verb verb);
-	void enterVestibule();
-	void updateVestibule();
-	bool playVestibuleEntrance(uint way, bool &atOnce);
-	void drawVestibule();
-	void advanceVestibule();
-	void advanceGuard(uint number);
-	void moveGuard(uint number, byte state);
-	bool isGuardStill() const;
-	void vestibuleAction(byte spot, Verb verb, byte item);
-	void pumpkinAction(Verb verb, byte item);
-	void guardAction(uint number, Verb verb, byte item);
-	void ballroomAction(Verb verb, byte item);
-	void callGuard(uint number, uint row, uint variant);
-	void leaveGuard();
-	void talkToGuard(uint number);
-	void setUpGuardDialogue();
-	void guardReply(uint menu, uint option);
 	void enterStoreroom();
 	void updateStoreroom();
 	bool playStoreroomEntrance(uint way, bool atOnce);
