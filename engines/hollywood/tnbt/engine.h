@@ -92,6 +92,7 @@ private:
 	friend class Scene402;
 	friend class Scene404;
 	friend class Scene405;
+	friend class Scene406;
 	friend class Scene421;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
@@ -447,26 +448,6 @@ private:
 	ItemInfo chapter5Item(byte item) const;
 	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
-	void enterLounge();
-	void updateLounge();
-	bool playLoungeEntrance(uint way);
-	void drawLounge();
-	void advanceAdrian();
-	void loungeAction(byte spot, Verb verb, byte item);
-	void freezerAction(Verb verb);
-	void adrianAction(Verb verb, byte item);
-	void kitchenAction(Verb verb, byte item);
-	void lookAtPhotograph();
-	void lookAtSculpture();
-	void staircaseAction(Verb verb, byte item);
-	void goDownstairs();
-	void comeUpstairs();
-	void talkToCowboy(byte item);
-	void talkToAdrian();
-	void setUpAdrianDialogue();
-	void adrianReply(uint menu, uint option);
-	void playRobotTheme(uint channel, uint sample, uint32 start);
-	void leaveRobotTheme(uint channel);
 	void enterElevatorPanel();
 	bool playElevatorPanelEntrance(uint way);
 	void drawElevatorPanel();

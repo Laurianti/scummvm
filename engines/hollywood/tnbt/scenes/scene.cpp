@@ -73,7 +73,7 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
 		&kScene110, &kScene201, &kScene202, &kScene203, &kScene204, &kScene206, &kScene208, &kScene301,
 		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene402,
-		&kScene404, &kScene405, &kScene421
+		&kScene404, &kScene405, &kScene406, &kScene421
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -139,7 +139,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 		return _error.getCode() == Common::kNoError;
 	}
 	switch (id) {
-	case kLounge: enterLounge(); break;
 	case kElevatorPanel: enterElevatorPanel(); break;
 	case kOtherElevatorPanel: enterOtherElevatorPanel(); break;
 	case kLaboratory: enterLaboratory(); break;
@@ -196,7 +195,6 @@ void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 
 bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	switch (_state.room) {
-	case kLounge: return playLoungeEntrance(way);
 	case kElevatorPanel: return playElevatorPanelEntrance(way);
 	case kOtherElevatorPanel: return playOtherElevatorPanelEntrance();
 	case kProducersOffice:
@@ -510,7 +508,6 @@ void NextBigThingEngine::runAction() {
 		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
 		switch (_state.room) {
-		case kLounge: loungeAction(action.spot, action.verb, action.item); break;
 		case kElevatorPanel: elevatorPanelAction(action.spot, action.item); break;
 		case kOtherElevatorPanel: otherElevatorPanelAction(action.spot); break;
 		case kLaboratory: laboratoryAction(action.spot, action.verb, action.item); break;
@@ -556,7 +553,6 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	if (_scene)
 		return _scene->isBehind(*this, position, zone);
 	switch (_state.room) {
-	case kLounge: return zone == 4 || zone == 7;
 	case kFilmSet: return position.y < 785;
 	case kQueeniesStudio: return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
 	case kBathroom: return position.y < 744;
@@ -583,7 +579,6 @@ void NextBigThingEngine::drawRoom() {
 		return;
 	}
 	switch (_state.room) {
-	case kLounge: drawLounge(); break;
 	case kElevatorPanel: drawElevatorPanel(); break;
 	case kOtherElevatorPanel: drawOtherElevatorPanel(); break;
 	case kLaboratory: drawLaboratory(); break;
@@ -617,7 +612,6 @@ void NextBigThingEngine::advanceActors() {
 		return;
 	}
 	switch (_state.room) {
-	case kLounge: advanceAdrian(); break;
 	case kLaboratory: advanceLaboratory(); break;
 	case kFilmSet: advanceFilmSet(); break;
 	case kQueeniesStudio: advanceQueeniesStudio(); break;
