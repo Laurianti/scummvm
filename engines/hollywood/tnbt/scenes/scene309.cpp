@@ -33,65 +33,87 @@ enum {
 enum { kPyramidSpot = 2, kTopHatSpot, kRabbitSpot };
 enum { kLeansOver, kSpinStart, kHeldFrame };
 
-void NextBigThingEngine::enterAltarRoom() {
-	_state.flags[kVisitedRoom309] = 1;
-	_map.change(RoomMap::kZone, 2, 0);
-	updateAltarRoom();
+class Scene309 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &vm, Common::Point, byte) const override { return !isOverPyramid(vm); }
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static byte altarThing(const NextBigThingEngine &vm);
+	static uint spinFrame(const NextBigThingEngine &vm);
+	static bool isOverPyramid(const NextBigThingEngine &vm);
+	static void pyramidAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void spinningTopHatAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void lookAtPyramid(NextBigThingEngine &vm);
+	static void pushPyramid(NextBigThingEngine &vm);
+};
+
+static const Scene309 kAltarRoomScene;
+
+const Room kScene309 = {kAltarRoom, kAltarRoomScene};
+
+void Scene309::init(NextBigThingEngine &vm) const {
+	vm._state.flags[kVisitedRoom309] = 1;
+	vm._map.change(RoomMap::kZone, 2, 0);
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateAltarRoom() {
-	const byte *flags = _state.flags;
-	_map.change(RoomMap::kHotspot, kPyramidSpot, altarThing());
+void Scene309::updateRoom(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
+	vm._map.change(RoomMap::kHotspot, kPyramidSpot, altarThing(vm));
 	if (flags[kUsedBatWithPyramid309])
-		_room.hotspots[kPyramidSpot].itemApproaches[kTempleBat] = RoomInfo::kTurn;
+		vm._room.hotspots[kPyramidSpot].itemApproaches[kTempleBat] = RoomInfo::kTurn;
 	if (flags[kUsedMagicWandWithSpinningTopHat309]) {
-		_room.hotspots[kTopHatSpot].approaches[kUse] = RoomInfo::kWalk;
-		_room.hotspots[kTopHatSpot].itemApproaches[kMagicWand] = RoomInfo::kTurn;
+		vm._room.hotspots[kTopHatSpot].approaches[kUse] = RoomInfo::kWalk;
+		vm._room.hotspots[kTopHatSpot].itemApproaches[kMagicWand] = RoomInfo::kTurn;
 	}
 }
 
-byte NextBigThingEngine::altarThing() const {
-	const byte *flags = _state.flags;
+byte Scene309::altarThing(const NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
 	return flags[kUsedSpinningTopHat309] ? kRabbitSpot : flags[kUsedTopHatWithPyramid309] ? kTopHatSpot : kPyramidSpot;
 }
 
-uint NextBigThingEngine::spinFrame() const {
-	return _sceneValues[kHeldFrame] ? _sceneValues[kHeldFrame] : (_time / 40 + _sceneValues[kSpinStart]) % 96;
+uint Scene309::spinFrame(const NextBigThingEngine &vm) {
+	return vm._sceneValues[kHeldFrame] ? vm._sceneValues[kHeldFrame] : (vm._time / 40 + vm._sceneValues[kSpinStart]) % 96;
 }
 
-bool NextBigThingEngine::isOverPyramid() const {
-	return _sceneValues[kLeansOver];
+bool Scene309::isOverPyramid(const NextBigThingEngine &vm) {
+	return vm._sceneValues[kLeansOver];
 }
 
-void NextBigThingEngine::drawAltarRoom() {
-	drawActor(true);
-	drawAnimation(kPyramidChunk + altarThing() - kPyramidSpot, spinFrame());
-	drawAnimation(kRightFireChunk, _time / kFrameTime % 48);
-	drawAnimation(kLeftFireChunk, _time / kFrameTime % 48);
-	drawActor(false);
+void Scene309::draw(NextBigThingEngine &vm) const {
+	vm.drawActor(true);
+	vm.drawAnimation(kPyramidChunk + altarThing(vm) - kPyramidSpot, spinFrame(vm));
+	vm.drawAnimation(kRightFireChunk, vm._time / NextBigThingEngine::kFrameTime % 48);
+	vm.drawAnimation(kLeftFireChunk, vm._time / NextBigThingEngine::kFrameTime % 48);
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::altarRoomAction(byte spot, Verb verb, byte item) {
+void Scene309::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
 	switch (spot) {
 	case kPyramidSpot:
-		pyramidAction(verb, item);
+		pyramidAction(vm, verb, item);
 		break;
 	case kTopHatSpot:
-		spinningTopHatAction(verb, item);
+		spinningTopHatAction(vm, verb, item);
 		break;
 	case kRabbitSpot:
 		switch (item) {
 		case kNoItem:
 			if (verb == kLook)
-				say(13, nextLine(kSeenSpinningRabbit309, 2));
+				vm.say(13, vm.nextLine(kSeenSpinningRabbit309, 2));
 			else
-				say(14, nextLine(kUsedSpinningRabbit309, 2));
+				vm.say(14, vm.nextLine(kUsedSpinningRabbit309, 2));
 			break;
 		case kPyramid:
-			say(16, 0);
+			vm.say(16, 0);
 			break;
 		default:
-			say(12, 0);
+			vm.say(12, 0);
 			break;
 		}
 		break;
@@ -100,118 +122,118 @@ void NextBigThingEngine::altarRoomAction(byte spot, Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::pyramidAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene309::pyramidAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
 			byte &count = flags[kSeenPyramid309];
 			if (!count || count % 2) {
-				walkToSpot(kPyramidSpot);
+				vm.walkToSpot(kPyramidSpot);
 				if (!count)
-					say(2, 0);
-				lookAtPyramid();
-				say(2, 1);
+					vm.say(2, 0);
+				lookAtPyramid(vm);
+				vm.say(2, 1);
 			} else {
-				say(2, 2);
+				vm.say(2, 2);
 			}
 			count = count < 255 ? count + 1 : 2;
 		} else {
 			byte &count = flags[kUsedPyramid309];
-			say(3, count ? 2 : 0);
-			pushPyramid();
-			say(3, !count || count % 2 ? 1 : 3);
+			vm.say(3, count ? 2 : 0);
+			pushPyramid(vm);
+			vm.say(3, !count || count % 2 ? 1 : 3);
 			count = count < 255 ? count + 1 : 2;
 		}
 		break;
 	case kTopHat:
-		say(4, 0);
-		wait(160);
-		say(4, 1);
-		removeItem(kTopHat);
-		animate(kPutTopHatChunk, 1, 11);
+		vm.say(4, 0);
+		vm.wait(160);
+		vm.say(4, 1);
+		vm.removeItem(kTopHat);
+		vm.animate(kPutTopHatChunk, 1, 11);
 		flags[kUsedTopHatWithPyramid309] = 1;
-		updateAltarRoom();
-		playEffect(30, 0.52f);
-		animate(kPutTopHatChunk, 12, 18);
+		updateRoom(vm);
+		vm.playEffect(30, 0.52f);
+		vm.animate(kPutTopHatChunk, 12, 18);
 		break;
 	case kMagicWand:
-		say(5, flags[kUsedPyramid309] ? 1 : 0);
+		vm.say(5, flags[kUsedPyramid309] ? 1 : 0);
 		break;
 	case kCoin:
-		say(6, 0);
+		vm.say(6, 0);
 		break;
 	case kStaff:
 		if (!flags[kUsedPyramid309])
-			say(5, 0);
+			vm.say(5, 0);
 		else
-			say(7, 0);
+			vm.say(7, 0);
 		break;
 	case kTempleBat:
 		if (!flags[kUsedPyramid309]) {
-			say(5, 0);
+			vm.say(5, 0);
 		} else if (!flags[kUsedBatWithPyramid309]) {
-			say(8, 0);
-			_held = 0;
-			animate(kHitPyramidChunk, 1, 6);
-			playEffect(34, 0.53f);
-			animate(kHitPyramidChunk, 7, 17);
-			playEffect(35, 0.5f);
-			animate(kHitPyramidChunk, 18, 20);
-			playEffect(36, 0.5f);
-			animate(kHitPyramidChunk, 21, 39);
-			playStep(0.5f);
-			animate(kHitPyramidChunk, 40, 51);
-			playEffect(37, 0.51f);
-			animate(kHitPyramidChunk, 52, 75);
-			playStep(0.49f);
-			animate(kHitPyramidChunk, 76, 81);
-			say(8, 1);
+			vm.say(8, 0);
+			vm._held = 0;
+			vm.animate(kHitPyramidChunk, 1, 6);
+			vm.playEffect(34, 0.53f);
+			vm.animate(kHitPyramidChunk, 7, 17);
+			vm.playEffect(35, 0.5f);
+			vm.animate(kHitPyramidChunk, 18, 20);
+			vm.playEffect(36, 0.5f);
+			vm.animate(kHitPyramidChunk, 21, 39);
+			vm.playStep(0.5f);
+			vm.animate(kHitPyramidChunk, 40, 51);
+			vm.playEffect(37, 0.51f);
+			vm.animate(kHitPyramidChunk, 52, 75);
+			vm.playStep(0.49f);
+			vm.animate(kHitPyramidChunk, 76, 81);
+			vm.say(8, 1);
 			flags[kUsedBatWithPyramid309] = 1;
-			updateAltarRoom();
+			updateRoom(vm);
 		} else {
-			say(8, 1 + _random.getRandomNumber(3));
+			vm.say(8, 1 + vm._random.getRandomNumber(3));
 		}
 		break;
 	case kRemoteControl:
-		say(9, 0);
+		vm.say(9, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::spinningTopHatAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene309::spinningTopHatAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
-			say(10, flags[kUsedMagicWandWithSpinningTopHat309]);
+			vm.say(10, flags[kUsedMagicWandWithSpinningTopHat309]);
 		} else if (!flags[kUsedMagicWandWithSpinningTopHat309]) {
-			say(11, 0);
+			vm.say(11, 0);
 		} else {
-			walkToSpot(kTopHatSpot);
-			animate(kPutTopHatChunk, 17, 12);
+			vm.walkToSpot(kTopHatSpot);
+			vm.animate(kPutTopHatChunk, 17, 12);
 			flags[kUsedSpinningTopHat309] = 1;
-			updateAltarRoom();
-			animate(kPutTopHatChunk, 11, 0);
-			take(kTopHat, 11, 1);
+			updateRoom(vm);
+			vm.animate(kPutTopHatChunk, 11, 0);
+			vm.take(kTopHat, 11, 1);
 		}
 		break;
 	case kMagicWand:
 		if (!flags[kUsedMagicWandWithSpinningTopHat309]) {
-			say(12, 0);
-			_held = 0;
-			animate(kUseMagicWandChunk, 1, 24);
-			playEffect(31, 0.53f);
-			animate(kUseMagicWandChunk, 25, 25);
-			playEffect(32, 0.53f);
-			animate(kUseMagicWandChunk, 26, 45);
-			say(12, 1);
+			vm.say(12, 0);
+			vm._held = 0;
+			vm.animate(kUseMagicWandChunk, 1, 24);
+			vm.playEffect(31, 0.53f);
+			vm.animate(kUseMagicWandChunk, 25, 25);
+			vm.playEffect(32, 0.53f);
+			vm.animate(kUseMagicWandChunk, 26, 45);
+			vm.say(12, 1);
 			flags[kUsedMagicWandWithSpinningTopHat309] = 1;
-			updateAltarRoom();
+			updateRoom(vm);
 		} else {
-			say(12, 2);
+			vm.say(12, 2);
 		}
 		break;
 	default:
@@ -219,38 +241,38 @@ void NextBigThingEngine::spinningTopHatAction(Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::lookAtPyramid() {
-	_sceneValues[kLeansOver] = 1;
-	animate(kLookPyramidChunk, 1, 3);
-	playStep(0.51f);
-	animate(kLookPyramidChunk, 4, 26);
-	playStep(0.48f);
-	animate(kLookPyramidChunk, 27, 29);
-	_sceneValues[kLeansOver] = 0;
+void Scene309::lookAtPyramid(NextBigThingEngine &vm) {
+	vm._sceneValues[kLeansOver] = 1;
+	vm.animate(kLookPyramidChunk, 1, 3);
+	vm.playStep(0.51f);
+	vm.animate(kLookPyramidChunk, 4, 26);
+	vm.playStep(0.48f);
+	vm.animate(kLookPyramidChunk, 27, 29);
+	vm._sceneValues[kLeansOver] = 0;
 }
 
-void NextBigThingEngine::pushPyramid() {
+void Scene309::pushPyramid(NextBigThingEngine &vm) {
 	// Dan waits for one of the sides, and keeps it there for a while.
-	while (running() && spinFrame() % 12 / 2 != 3) {
-		poll(false);
-		tick();
+	while (vm.running() && spinFrame(vm) % 12 / 2 != 3) {
+		vm.poll(false);
+		vm.tick();
 	}
-	_sceneValues[kLeansOver] = 1;
-	animate(kPushPyramidChunk, 1, 2);
-	playStep(0.54f);
-	animate(kPushPyramidChunk, 3, 4);
-	_sceneValues[kHeldFrame] = spinFrame();
-	animate(kPushPyramidChunk, 5, 21);
-	playEffect(33, 0.54f);
-	animate(kPushPyramidChunk, 22, 27);
-	_sceneValues[kSpinStart] = 96 + _sceneValues[kHeldFrame] - _time / 40 % 96;
-	_sceneValues[kHeldFrame] = 0;
-	animate(kPushPyramidChunk, 28, 28);
-	playStep(0.55f);
-	animate(kPushPyramidChunk, 29, 32);
-	playStep(0.49f);
-	animate(kPushPyramidChunk, 33, 35);
-	_sceneValues[kLeansOver] = 0;
+	vm._sceneValues[kLeansOver] = 1;
+	vm.animate(kPushPyramidChunk, 1, 2);
+	vm.playStep(0.54f);
+	vm.animate(kPushPyramidChunk, 3, 4);
+	vm._sceneValues[kHeldFrame] = spinFrame(vm);
+	vm.animate(kPushPyramidChunk, 5, 21);
+	vm.playEffect(33, 0.54f);
+	vm.animate(kPushPyramidChunk, 22, 27);
+	vm._sceneValues[kSpinStart] = 96 + vm._sceneValues[kHeldFrame] - vm._time / 40 % 96;
+	vm._sceneValues[kHeldFrame] = 0;
+	vm.animate(kPushPyramidChunk, 28, 28);
+	vm.playStep(0.55f);
+	vm.animate(kPushPyramidChunk, 29, 32);
+	vm.playStep(0.49f);
+	vm.animate(kPushPyramidChunk, 33, 35);
+	vm._sceneValues[kLeansOver] = 0;
 }
 
 } // End of namespace NextBigThing

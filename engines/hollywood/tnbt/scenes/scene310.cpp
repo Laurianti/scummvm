@@ -27,54 +27,64 @@ namespace NextBigThing {
 
 enum { kSarcophagusChunk = 1, kDanChunk };
 
-void NextBigThingEngine::meetKromHa() {
-	playMovie("VC01");
-	if (!_musics[kCharacterMusic].isPlaying())
-		playTheme(6, kMusicVolume, 2500, 0, kCharacterMusic);
-	_dialogue.clear();
-	_dialogue.setOption(0, 0, true, 0, 80, 0, 0, 0, true, true);
-	_dialogue.setOption(0, 1, true, 0, 80, 2, 0, 0, true, true);
-	_dialogue.setOption(0, 2, true, 0, 80, 3, 0, 0, true, true);
-	_dialogue.setOption(0, 3, true, 0, 81, 5, 0, 0, true, true);
+class Scene310 final : public NextBigThingScene {
+public:
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void draw(NextBigThingEngine &vm) const override;
+};
+
+static const Scene310 kTheaterBoothScene;
+
+const Room kScene310 = {kTheaterBooth, kTheaterBoothScene};
+
+void Scene310::enter(NextBigThingEngine &vm, uint, bool) const {
+	vm.playMovie("VC01");
+	if (!vm._musics[kCharacterMusic].isPlaying())
+		vm.playTheme(6, kMusicVolume, 2500, 0, kCharacterMusic);
+	vm._dialogue.clear();
+	vm._dialogue.setOption(0, 0, true, 0, 80, 0, 0, 0, true, true);
+	vm._dialogue.setOption(0, 1, true, 0, 80, 2, 0, 0, true, true);
+	vm._dialogue.setOption(0, 2, true, 0, 80, 3, 0, 0, true, true);
+	vm._dialogue.setOption(0, 3, true, 0, 81, 5, 0, 0, true, true);
 	// Dan does not say what one reads, and Krom-Ha wants to hear the first three lines.
-	_inConversation = true;
-	while (running() && (_dialogue.isVisible(0, 0) || _dialogue.isVisible(0, 1) || _dialogue.isVisible(0, 2))) {
-		switch (choose()) {
+	vm._inConversation = true;
+	while (vm.running() && (vm._dialogue.isVisible(0, 0) || vm._dialogue.isVisible(0, 1) || vm._dialogue.isVisible(0, 2))) {
+		switch (vm.choose()) {
 		case 0:
-			say(81, 0);
-			say(82, _dialogue.isVisible(0, 1) ? 0 : 1);
+			vm.say(81, 0);
+			vm.say(82, vm._dialogue.isVisible(0, 1) ? 0 : 1);
 			break;
 		case 1:
-			say(81, 2);
-			say(82, 2);
+			vm.say(81, 2);
+			vm.say(82, 2);
 			break;
 		case 2:
-			say(81, 3);
-			say(82, _dialogue.isVisible(0, 0) || _dialogue.isVisible(0, 1) ? 3 : 4);
+			vm.say(81, 3);
+			vm.say(82, vm._dialogue.isVisible(0, 0) || vm._dialogue.isVisible(0, 1) ? 3 : 4);
 			break;
 		case 3:
-			say(81, 5);
-			say(82, 5);
-			say(81, 6);
+			vm.say(81, 5);
+			vm.say(82, 5);
+			vm.say(81, 6);
 			break;
 		default:
 			continue;
 		}
-		_dialogue.advance();
+		vm._dialogue.advance();
 	}
-	_inConversation = false;
-	say(82, 10);
-	wait(160);
-	say(82, 11);
-	_musics[kCharacterMusic].fadeOut(3000);
-	showGoal(7, TextStore::textId(_room.texts, 83, 0));
-	playMovie("VC02");
-	enter(kBedroom, 1);
+	vm._inConversation = false;
+	vm.say(82, 10);
+	vm.wait(160);
+	vm.say(82, 11);
+	vm._musics[kCharacterMusic].fadeOut(3000);
+	vm.showGoal(7, TextStore::textId(vm._room.texts, 83, 0));
+	vm.playMovie("VC02");
+	vm.enter(kBedroom, 1);
 }
 
-void NextBigThingEngine::drawTheaterBooth() {
-	drawAnimation(kSarcophagusChunk, 0);
-	drawAnimation(kDanChunk, 22 + face(isPlayerTalking()));
+void Scene310::draw(NextBigThingEngine &vm) const {
+	vm.drawAnimation(kSarcophagusChunk, 0);
+	vm.drawAnimation(kDanChunk, 22 + vm.face(vm.isPlayerTalking()));
 }
 
 } // End of namespace NextBigThing

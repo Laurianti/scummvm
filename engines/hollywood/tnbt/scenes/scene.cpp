@@ -72,7 +72,7 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 	static const Room *const rooms[] = {
 		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
 		&kScene110, &kScene201, &kScene202, &kScene203, &kScene204, &kScene206, &kScene208, &kScene301,
-		&kScene302, &kScene303, &kScene304
+		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -138,8 +138,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 		return _error.getCode() == Common::kNoError;
 	}
 	switch (id) {
-	case kTheater: enterTheater(); break;
-	case kAltarRoom: enterAltarRoom(); break;
 	case kLounge: enterLounge(); break;
 	case kColdRoom: enterColdRoom(); break;
 	case kTrophyRoom: enterTrophyRoom(); break;
@@ -167,8 +165,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kMachineHall: enterMachineHall(); break;
 	case kOtherFilmSet: enterOtherFilmSet(); break;
 	case kPianoRoom: enterPianoRoom(); break;
-	case kTheaterBooth:
-		break;
 	default:
 		fail("There is no such scene");
 		break;
@@ -204,10 +200,6 @@ void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 
 bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	switch (_state.room) {
-	case kTheaterBooth:
-		meetKromHa();
-		return true;
-	case kTheater: return playTheaterEntrance(way);
 	case kLounge: return playLoungeEntrance(way);
 	case kColdRoom:
 		openColdRoom();
@@ -474,11 +466,8 @@ void NextBigThingEngine::startAction(byte spot, Verb verb) {
 	restPlayer();
 	_busy = false;
 	if (!spot) {
-		// In the corner of the theater there is no place to go.
-		if (!_room.hasPlayer || (_state.room == kTheater && _state.position.y > kHeight))
-			return;
 		Common::Point target = _mouse + _camera;
-		if (_scene && !_scene->adjustWalkTarget(*this, target))
+		if (!_room.hasPlayer || (_scene && !_scene->adjustWalkTarget(*this, target)))
 			return;
 		WalkMap::projectToFloor(_map, _room.floor, target);
 		if (!wandering || !_walk.goesTo(target))
@@ -523,8 +512,6 @@ void NextBigThingEngine::runAction() {
 		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
 		switch (_state.room) {
-		case kTheater: theaterAction(action.spot, action.verb, action.item); break;
-		case kAltarRoom: altarRoomAction(action.spot, action.verb, action.item); break;
 		case kLounge: loungeAction(action.spot, action.verb, action.item); break;
 		case kColdRoom: coldRoomAction(action.spot, action.verb, action.item); break;
 		case kTrophyRoom: trophyRoomAction(action.spot, action.verb, action.item); break;
@@ -575,8 +562,6 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	if (_scene)
 		return _scene->isBehind(*this, position, zone);
 	switch (_state.room) {
-	case kTheater: return position.y >= kHeight || (position.x >= 1400 && position.y < 793);
-	case kAltarRoom: return !isOverPyramid();
 	case kLounge: return zone == 4 || zone == 7;
 	case kTrophyRoom: return isBehindBox(zone);
 	case kDiningRoom: return position.y > 1000 ? 0 : position.y >= 718 ? 1 : 2;
@@ -606,9 +591,6 @@ void NextBigThingEngine::drawRoom() {
 		return;
 	}
 	switch (_state.room) {
-	case kTheaterBooth: drawTheaterBooth(); break;
-	case kTheater: drawTheater(); break;
-	case kAltarRoom: drawAltarRoom(); break;
 	case kLounge: drawLounge(); break;
 	case kColdRoom: drawColdRoom(); break;
 	case kTrophyRoom: drawTrophyRoom(); break;
@@ -648,7 +630,6 @@ void NextBigThingEngine::advanceActors() {
 		return;
 	}
 	switch (_state.room) {
-	case kTheater: advanceTheater(); break;
 	case kLounge: advanceAdrian(); break;
 	case kColdRoom: advanceColdRoom(); break;
 	case kTrophyRoom: advanceTrophyRoom(); break;
@@ -692,7 +673,6 @@ bool NextBigThingEngine::areActorsStill() const {
 	if (_scene)
 		return _scene->areActorsStill(*this);
 	switch (_state.room) {
-	case kTheater: return isPazzoStill();
 	case kArmchair: return isFitzStill() && isLizStill();
 	case kLaboratory: return isLaboratoryStill();
 	case kQueeniesStudio: return isQueenieStill();
