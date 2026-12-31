@@ -71,7 +71,7 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 const Room *NextBigThingEngine::findRoom(uint id) {
 	static const Room *const rooms[] = {
 		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
-		&kScene110
+		&kScene110, &kScene201, &kScene202
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -139,8 +139,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 	switch (id) {
 	case kStoreroom: enterStoreroom(); break;
 	case kBackyard: enterBackyard(); break;
-	case kMansionByDay: enterMansionByDay(); break;
-	case kParkingLotByDay: enterParkingLotByDay(); break;
 	case kPier: enterPier(); break;
 	case kFlysShip: enterFlysShip(); break;
 	case kBedroom: enterBedroom(); break;
@@ -542,8 +540,6 @@ void NextBigThingEngine::runAction() {
 		switch (_state.room) {
 		case kStoreroom: storeroomAction(action.spot, action.verb, action.item); break;
 		case kBackyard: backyardAction(action.spot, action.verb, action.item); break;
-		case kMansionByDay: mansionByDayAction(action.spot, action.verb, action.item); break;
-		case kParkingLotByDay: parkingLotByDayAction(action.spot, action.verb, action.item); break;
 		case kPier: pierAction(action.spot, action.verb, action.item); break;
 		case kFlysShip: flysShipAction(action.spot, action.verb, action.item); break;
 		case kBedroom: bedroomAction(action.spot, action.verb, action.item); break;
@@ -636,8 +632,6 @@ void NextBigThingEngine::drawRoom() {
 	switch (_state.room) {
 	case kStoreroom: drawStoreroom(); break;
 	case kBackyard: drawBackyard(); break;
-	case kMansionByDay: drawMansionByDay(); break;
-	case kParkingLotByDay: drawParkingLotByDay(); break;
 	case kPier: drawPier(); break;
 	case kFlysShip: drawFlysShip(); break;
 	case kTheaterBooth: drawTheaterBooth(); break;
@@ -687,7 +681,6 @@ void NextBigThingEngine::advanceActors() {
 	}
 	switch (_state.room) {
 	case kBackyard: advanceWorker(); break;
-	case kMansionByDay: advanceMansionByDay(); break;
 	case kPier: advancePier(); break;
 	case kFlysShip: advanceFlysShip(); break;
 	case kBedroom: advanceBedroom(); break;

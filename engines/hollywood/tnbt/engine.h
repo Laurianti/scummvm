@@ -77,6 +77,8 @@ private:
 	friend class Scene107;
 	friend class Scene108;
 	friend class Scene110;
+	friend class Scene201;
+	friend class Scene202;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -219,7 +221,6 @@ private:
 	uint nextLine(Flag flag, uint count);
 	// The first two lines, and a third one after something has happened.
 	uint nextLineAfter(Flag flag, bool happened);
-	uint pickNew(byte &used, byte among);
 	ItemInfo itemInfo(byte item) const;
 	void examine(byte item);
 	void combine(byte item);
@@ -457,30 +458,6 @@ private:
 	void setUpBackyardDialogue();
 	void talkToKajdanovski();
 	void backyardReply(uint menu, uint option);
-	void enterMansionByDay();
-	void updateMansionByDay();
-	void drawMansionByDay();
-	void setRobot(uint number, byte state);
-	void advanceRobotByDay(uint number);
-	void advanceTobby();
-	void advanceMansionByDay();
-	void mansionByDayAction(byte spot, Verb verb, byte item);
-	void tobbyAction(Verb verb, byte item);
-	void elChupacabrasAction(Verb verb, byte item);
-	void doorAction(Verb verb, byte item);
-	void frontAction(Verb verb, byte item);
-	void lookAtClaw();
-	void callTobby();
-	void pullClaw();
-	void leaveTobby();
-	void enterParkingLotByDay();
-	void updateParkingLotByDay();
-	void drawParkingLotByDay();
-	void parkingLotByDayAction(byte spot, Verb verb, byte item);
-	void falconSpiritAction(Verb verb, byte item);
-	void setUpCarDialogue();
-	void sitInCar();
-	void wreckCar();
 	void enterPier();
 	void updatePier();
 	bool playPierEntrance(uint way);
