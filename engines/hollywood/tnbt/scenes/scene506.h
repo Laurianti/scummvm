@@ -36,6 +36,7 @@ public:
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 879; }
 	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 6 || position.y < 907; }
 	uint musicChannel() const override { return kJungleMusic; }
+	bool canSave() const override { return false; }
 
 	// Tobby is in the jungle of the second part of the dream too.
 	static void setUpTobby(NextBigThingEngine &vm);

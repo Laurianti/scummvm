@@ -294,6 +294,8 @@ public:
 	virtual void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {}
 	// A click can end what the characters are doing. It is true when nothing more has to come from that click.
 	virtual bool interrupt(NextBigThingEngine &vm) const { return false; }
+	// Nobody can save a game where the player goes only for a talk.
+	virtual bool canSave() const { return true; }
 
 	// The noises and the music that are only of this place, when the player comes in and then every quarter of a second.
 	virtual void startRoomSound(NextBigThingEngine &vm) const {}

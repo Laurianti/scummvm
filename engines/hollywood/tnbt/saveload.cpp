@@ -28,24 +28,8 @@ namespace NextBigThing {
 
 static const byte kSaveVersion = 8;
 
-static bool isSaveRoom(uint room) {
-	switch (room) {
-	case kTheaterBooth:
-	case kArmchair:
-	case kJungle:
-	case kProducersOffice:
-		// The player goes there only for a talk.
-		return false;
-	case kTreeRings:
-		// Liz always has a knife in her hand.
-		return false;
-	default:
-		return room != 0;
-	}
-}
-
 bool NextBigThingEngine::canSaveGameStateCurrently(Common::U32String *) {
-	return !_busy && isSaveRoom(_room.id) && !_inventory && !_summary && !_held && !_walk.active();
+	return !_busy && _room.id && _scene->canSave() && !_inventory && !_summary && !_held && !_walk.active();
 }
 
 bool NextBigThingEngine::canLoadGameStateCurrently(Common::U32String *) {
@@ -101,7 +85,7 @@ bool NextBigThingEngine::readGame(Common::SeekableReadStream &stream, SavedGame 
 	const uint chapter = state.room / 100;
 	const Room *descriptor = findRoom(state.room);
 	RoomInfo room;
-	if (!descriptor || !isSaveRoom(state.room) || !room.load(*descriptor) ||
+	if (!descriptor || !descriptor->scene.canSave() || !room.load(*descriptor) ||
 			(room.hasPlayer && !Common::Rect(room.width, room.height).contains(state.position)))
 		return false;
 	const byte lastItem = chapter == 5 && state.room >= kOtherElevatorPanel ? (byte)kDreamJacket : lastItems[chapter];

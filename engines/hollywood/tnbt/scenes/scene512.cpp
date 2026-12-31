@@ -43,6 +43,8 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	void performAction(NextBigThingEngine &vm, byte, Verb, byte) const override { throwKnife(vm); }
+	// Liz always has a knife in her hand.
+	bool canSave() const override { return false; }
 
 private:
 	static void guideKnife(NextBigThingEngine &vm);

@@ -42,6 +42,7 @@ public:
 	bool areActorsStill(const NextBigThingEngine &vm) const override { return isFitzStill(vm) && isLizStill(vm); }
 	void draw(NextBigThingEngine &vm) const override;
 	void showSpeaker(NextBigThingEngine &vm, uint row, uint variant) const override;
+	bool canSave() const override { return false; }
 
 private:
 	static bool isFitzStill(const NextBigThingEngine &vm);

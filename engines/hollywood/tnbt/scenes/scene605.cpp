@@ -40,6 +40,7 @@ public:
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void advance(NextBigThingEngine &vm) const override { vm._actors[kFitz].advance(); }
 	void draw(NextBigThingEngine &vm) const override;
+	bool canSave() const override { return false; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

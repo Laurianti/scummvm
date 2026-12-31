@@ -32,6 +32,7 @@ public:
 	void adjustRoom(const NextBigThingEngine &vm, RoomInfo &room) const override;
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void draw(NextBigThingEngine &vm) const override;
+	bool canSave() const override { return false; }
 };
 
 static const Scene310 kTheaterBoothScene;
