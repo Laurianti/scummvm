@@ -108,6 +108,8 @@ private:
 	friend class Scene515;
 	friend class Scene516;
 	friend class Scene517;
+	friend class Scene601;
+	friend class Scene603;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -462,35 +464,6 @@ private:
 	ItemInfo chapter5Item(byte item) const;
 	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
-	void enterLaboratory();
-	void setUpSleepers();
-	void updateLaboratory();
-	bool playLaboratoryEntrance(uint way, bool atOnce);
-	void drawLaboratory();
-	void drawCaptives();
-	// Whoever has been called stays there until the end of the action.
-	bool isCalled(uint who) const { return _busy && _sceneValues[who]; }
-	bool isLaboratoryStill() const;
-	void restInLaboratory(uint who);
-	void advanceCagedFly();
-	void advanceTiedDan();
-	void advanceZelssius();
-	void advanceSleepingLiz();
-	void advanceLaboratory();
-	void laboratoryAction(byte spot, Verb verb, byte item);
-	void climbStairs();
-	void comeDownStairs();
-	void cageAction(Verb verb, byte item);
-	void leverAction(Verb verb);
-	void switchAction(Verb verb);
-	void sleepingLizAction(Verb verb, byte item);
-	void setUpCagedFlyDialogue();
-	void talkToCagedFly();
-	void cagedFlyReply(uint menu, uint option);
-	void lookForZelssius();
-	void setUpZelssiusDialogue();
-	void talkToZelssius();
-	void escapeFromLaboratory();
 	void enterIceCave();
 	bool playIceCaveEntrance(uint way);
 	void drawIceCave();
@@ -512,13 +485,6 @@ private:
 	void setUpProducerDialogue();
 	void producerReply(uint option);
 	void askAboutMasseur();
-	void enterCaveBridge();
-	void updateCaveBridge();
-	void drawCaveBridge();
-	void advanceCaveBridge();
-	void caveBridgeAction(byte spot, Verb verb, byte item);
-	void barrelAction(Verb verb, byte item);
-	void lookAtBarrel();
 	void enterStudio();
 	bool playStudioEntrance(bool atOnce);
 	void drawStudio();

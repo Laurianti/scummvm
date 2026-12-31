@@ -20,7 +20,7 @@
  */
 
 
-#include "hollywood/tnbt/engine.h"
+#include "hollywood/tnbt/scenes/scene601.h"
 
 namespace Hollywood {
 namespace NextBigThing {
@@ -30,127 +30,144 @@ enum { kHeadSpot = 2, kBarrelSpot, kBridgeSpot, kExitSpot };
 // They have the same numbers as in the laboratory.
 enum { kZelssius = 2, kSleepingLiz };
 
-void NextBigThingEngine::enterCaveBridge() {
+class Scene603 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static void barrelAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void lookAtBarrel(NextBigThingEngine &vm);
+};
+
+static const Scene603 kCaveBridgeScene;
+
+const Room kScene603 = {kCaveBridge, kCaveBridgeScene};
+
+void Scene603::init(NextBigThingEngine &vm) const {
 	static const byte closed[] = {1, 2, 3, 4};
 	for (byte zone : closed)
-		_map.change(RoomMap::kZone, zone, 0);
-	setUpSleepers();
-	updateCaveBridge();
-	_state.flags[kVisitedRoom603] = 1;
+		vm._map.change(RoomMap::kZone, zone, 0);
+	Scene601::setUpSleepers(vm);
+	updateRoom(vm);
+	vm._state.flags[kVisitedRoom603] = 1;
 }
 
-void NextBigThingEngine::updateCaveBridge() {
-	if (_state.flags[kFilledTeaBag603])
-		_room.hotspots[kBarrelSpot].itemApproaches[kTeaBag] = RoomInfo::kTurn;
-	if (_state.flags[kTookRobotHead603])
-		_map.change(RoomMap::kHotspot, kHeadSpot, 0);
+void Scene603::updateRoom(NextBigThingEngine &vm) {
+	if (vm._state.flags[kFilledTeaBag603])
+		vm._room.hotspots[kBarrelSpot].itemApproaches[kTeaBag] = RoomInfo::kTurn;
+	if (vm._state.flags[kTookRobotHead603])
+		vm._map.change(RoomMap::kHotspot, kHeadSpot, 0);
 }
 
-void NextBigThingEngine::drawCaveBridge() {
+void Scene603::draw(NextBigThingEngine &vm) const {
 	// In the last part Liz is not on the chair any more.
-	if (_state.flags[kChapter6Phase600] < 3)
-		drawAnimation(kLizChunk, _actors[kSleepingLiz].frame());
-	drawAnimation(kZelssiusChunk, _actors[kZelssius].frame());
-	drawAnimation(kShadeChunk, 0);
-	if (!_state.flags[kTookRobotHead603])
-		drawAnimation(kHeadChunk, 0);
-	drawActor(false);
+	if (vm._state.flags[kChapter6Phase600] < 3)
+		vm.drawAnimation(kLizChunk, vm._actors[kSleepingLiz].frame());
+	vm.drawAnimation(kZelssiusChunk, vm._actors[kZelssius].frame());
+	vm.drawAnimation(kShadeChunk, 0);
+	if (!vm._state.flags[kTookRobotHead603])
+		vm.drawAnimation(kHeadChunk, 0);
+	vm.drawActor(false);
 }
 
-void NextBigThingEngine::advanceCaveBridge() {
-	advanceSleepingLiz();
-	advanceZelssius();
+void Scene603::advance(NextBigThingEngine &vm) const {
+	Scene601::advanceSleepingLiz(vm);
+	Scene601::advanceZelssius(vm);
 }
 
-void NextBigThingEngine::caveBridgeAction(byte spot, Verb verb, byte item) {
+void Scene603::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
 	switch (spot) {
 	case kHeadSpot:
 		if (verb == kLook) {
-			say(2, 0);
+			vm.say(2, 0);
 		} else {
-			animate(kTakeHeadChunk, 1, 5);
-			playStep(0.25f);
-			animate(kTakeHeadChunk, 6, 13);
-			_state.flags[kTookRobotHead603] = 1;
-			updateCaveBridge();
-			take(kRobotHead, 3, 0);
+			vm.animate(kTakeHeadChunk, 1, 5);
+			vm.playStep(0.25f);
+			vm.animate(kTakeHeadChunk, 6, 13);
+			vm._state.flags[kTookRobotHead603] = 1;
+			updateRoom(vm);
+			vm.take(kRobotHead, 3, 0);
 		}
 		break;
 	case kBarrelSpot:
-		barrelAction(verb, item);
+		barrelAction(vm, verb, item);
 		break;
 	case kBridgeSpot:
 		if (verb == kLook)
-			say(9, nextLine(kSeenBridge603, 2));
+			vm.say(9, vm.nextLine(kSeenBridge603, 2));
 		else
-			say(10, nextLine(kWentToBridge603, 2));
+			vm.say(10, vm.nextLine(kWentToBridge603, 2));
 		break;
 	case kExitSpot:
 		if (verb == kLook)
-			say(11, nextLine(kSeenExit603, 2));
+			vm.say(11, vm.nextLine(kSeenExit603, 2));
 		else
-			say(12, nextLine(kWentToExit603, 2));
+			vm.say(12, vm.nextLine(kWentToExit603, 2));
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::barrelAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene603::barrelAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	if (!flags[kSeenBarrel603] && ((item == kTeaBag && !flags[kFilledTeaBag603]) || item == kPipe))
-		lookAtBarrel();
+		lookAtBarrel(vm);
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook)
-			lookAtBarrel();
+			lookAtBarrel(vm);
 		else
-			say(5, flags[kFilledTeaBag603] ? 2 : nextLine(kUsedBarrel603, 2));
+			vm.say(5, flags[kFilledTeaBag603] ? 2 : vm.nextLine(kUsedBarrel603, 2));
 		break;
 	case kTeaBag:
 		if (flags[kFilledTeaBag603]) {
-			say(6, 4);
+			vm.say(6, 4);
 			break;
 		}
-		say(6, flags[kUsedPipeWithBarrel603] ? 3 : 0);
-		wait(160);
-		say(6, 1);
-		animate(kFillBagChunk, 1, 9);
-		playStep(0.5f, 3);
-		animate(kFillBagChunk, 10, 13);
-		playStep(0.5f, 3, true);
-		animate(kFillBagChunk, 14, 34);
-		playEffect(48, 0.5f, 0.8f);
-		animate(kFillBagChunk, 35, 47);
-		playEffect(49, 0.5f, 0.8f);
-		animate(kFillBagChunk, 48, 53);
-		_held = 0;
+		vm.say(6, flags[kUsedPipeWithBarrel603] ? 3 : 0);
+		vm.wait(160);
+		vm.say(6, 1);
+		vm.animate(kFillBagChunk, 1, 9);
+		vm.playStep(0.5f, 3);
+		vm.animate(kFillBagChunk, 10, 13);
+		vm.playStep(0.5f, 3, true);
+		vm.animate(kFillBagChunk, 14, 34);
+		vm.playEffect(48, 0.5f, 0.8f);
+		vm.animate(kFillBagChunk, 35, 47);
+		vm.playEffect(49, 0.5f, 0.8f);
+		vm.animate(kFillBagChunk, 48, 53);
+		vm._held = 0;
 		flags[kFilledTeaBag603] = 1;
-		updateCaveBridge();
-		showItem(kTeaBag, 6, 2, 3, -1, _room.id);
+		updateRoom(vm);
+		vm.showItem(kTeaBag, 6, 2, 3, -1, vm._room.id);
 		break;
 	case kPipe:
-		say(6, 0);
-		wait(160);
+		vm.say(6, 0);
+		vm.wait(160);
 		flags[kUsedPipeWithBarrel603] = 1;
-		say(7, 0);
+		vm.say(7, 0);
 		break;
 	default:
-		say(8, flags[kSeenBarrel603] ? 1 + nextLine(kUsedThingsWithBarrel603, 2) : 0);
+		vm.say(8, flags[kSeenBarrel603] ? 1 + vm.nextLine(kUsedThingsWithBarrel603, 2) : 0);
 		break;
 	}
 }
 
-void NextBigThingEngine::lookAtBarrel() {
+void Scene603::lookAtBarrel(NextBigThingEngine &vm) {
 	// Dan has to be near to smell what is in it.
-	byte &seen = _state.flags[kSeenBarrel603];
-	if (!seen || _random.getRandomBit()) {
-		walkToSpot(kBarrelSpot);
-		say(4, 0);
+	byte &seen = vm._state.flags[kSeenBarrel603];
+	if (!seen || vm._random.getRandomBit()) {
+		vm.walkToSpot(kBarrelSpot);
+		vm.say(4, 0);
 		seen = 1;
 	} else {
-		turnPlayer(facingSpot(kBarrelSpot));
-		say(4, 1);
+		vm.turnPlayer(vm.facingSpot(kBarrelSpot));
+		vm.say(4, 1);
 	}
 }
 
