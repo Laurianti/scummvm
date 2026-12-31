@@ -71,7 +71,7 @@ bool NextBigThingEngine::loadChapter(uint chapter) {
 const Room *NextBigThingEngine::findRoom(uint id) {
 	static const Room *const rooms[] = {
 		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
-		&kScene110, &kScene201, &kScene202, &kScene203, &kScene206, &kScene208
+		&kScene110, &kScene201, &kScene202, &kScene203, &kScene204, &kScene206, &kScene208
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -137,7 +137,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 		return _error.getCode() == Common::kNoError;
 	}
 	switch (id) {
-	case kFlysShip: enterFlysShip(); break;
 	case kBedroom: enterBedroom(); break;
 	case kCourtyard: enterCourtyard(); break;
 	case kOraclesRoom: enterOraclesRoom(); break;
@@ -211,7 +210,6 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kTheaterBooth:
 		meetKromHa();
 		return true;
-	case kFlysShip: return playFlysShipEntrance(way, atOnce);
 	case kBedroom: return playBedroomEntrance(way);
 	case kCourtyard: return playCourtyardEntrance(way, atOnce);
 	case kOraclesRoom: return playOraclesRoomEntrance(way);
@@ -532,7 +530,6 @@ void NextBigThingEngine::runAction() {
 		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
 		switch (_state.room) {
-		case kFlysShip: flysShipAction(action.spot, action.verb, action.item); break;
 		case kBedroom: bedroomAction(action.spot, action.verb, action.item); break;
 		case kCourtyard: courtyardAction(action.spot, action.verb, action.item); break;
 		case kOraclesRoom: oraclesRoomAction(action.spot, action.verb, action.item); break;
@@ -620,7 +617,6 @@ void NextBigThingEngine::drawRoom() {
 		return;
 	}
 	switch (_state.room) {
-	case kFlysShip: drawFlysShip(); break;
 	case kTheaterBooth: drawTheaterBooth(); break;
 	case kBedroom: drawBedroom(); break;
 	case kCourtyard: drawCourtyard(); break;
@@ -667,7 +663,6 @@ void NextBigThingEngine::advanceActors() {
 		return;
 	}
 	switch (_state.room) {
-	case kFlysShip: advanceFlysShip(); break;
 	case kBedroom: advanceBedroom(); break;
 	case kCourtyard: advanceTempleGuard(); break;
 	case kOraclesRoom: advanceOracle(); break;
@@ -715,7 +710,6 @@ bool NextBigThingEngine::areActorsStill() const {
 	if (_scene)
 		return _scene->areActorsStill(*this);
 	switch (_state.room) {
-	case kFlysShip: return isFlyStill() && isVisitorStill();
 	case kBedroom: return areTheyStill();
 	case kTheater: return isPazzoStill();
 	case kArmchair: return isFitzStill() && isLizStill();
