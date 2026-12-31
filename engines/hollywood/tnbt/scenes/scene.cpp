@@ -73,7 +73,8 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
 		&kScene110, &kScene201, &kScene202, &kScene203, &kScene204, &kScene206, &kScene208, &kScene301,
 		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene402,
-		&kScene404, &kScene405, &kScene406, &kScene421, &kScene501, &kScene502, &kScene511
+		&kScene404, &kScene405, &kScene406, &kScene421, &kScene501, &kScene502, &kScene503, &kScene504,
+		&kScene511
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -142,9 +143,7 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kLaboratory: enterLaboratory(); break;
 	case kFilmSet: enterFilmSet(); break;
 	case kQueeniesStudio: enterQueeniesStudio(); break;
-	case kBallroom: enterBallroom(); break;
 	case kFlowerpot: enterFlowerpot(); break;
-	case kCrocodile: enterCrocodile(); break;
 	case kJungle: enterJungle(); break;
 	case kIceCave: enterIceCave(); break;
 	case kProducersOffice: enterProducersOffice(); break;
@@ -198,9 +197,7 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	case kLaboratory: return playLaboratoryEntrance(way, atOnce);
 	case kFilmSet: return playFilmSetEntrance(atOnce);
 	case kQueeniesStudio: return playQueeniesStudioEntrance(atOnce);
-	case kBallroom: return playBallroomEntrance(way, atOnce);
 	case kFlowerpot: return playFlowerpotEntrance();
-	case kCrocodile: return playCrocodileEntrance(atOnce);
 	case kJungle: return playJungleEntrance();
 	case kIceCave: return playIceCaveEntrance(way);
 	case kStudio: return playStudioEntrance(atOnce);
@@ -505,9 +502,7 @@ void NextBigThingEngine::runAction() {
 		case kLaboratory: laboratoryAction(action.spot, action.verb, action.item); break;
 		case kFilmSet: filmSetAction(action.spot, action.verb, action.item); break;
 		case kQueeniesStudio: queeniesStudioAction(action.spot, action.verb, action.item); break;
-		case kBallroom: dreamBallroomAction(action.spot, action.verb, action.item); break;
 		case kFlowerpot: flowerpotAction(action.spot); break;
-		case kCrocodile: crocodileAction(action.spot, action.verb, action.item); break;
 		case kIceCave: iceCaveAction(action.spot, action.verb, action.item); break;
 		case kCaveBridge: caveBridgeAction(action.spot, action.verb, action.item); break;
 		case kStudio: studioAction(action.spot, action.verb, action.item); break;
@@ -546,8 +541,6 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	switch (_state.room) {
 	case kFilmSet: return position.y < 785;
 	case kQueeniesStudio: return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
-	case kBallroom: return position.x > 1890 && zone == 3;
-	case kCrocodile: return isBehindDoors(zone);
 	case kJungle: return position.y < 879;
 	case kOtherJungle: return position.y < 879;
 	case kMachineHall: return position.y < 948 && position.x < 200;
@@ -572,9 +565,7 @@ void NextBigThingEngine::drawRoom() {
 	case kLaboratory: drawLaboratory(); break;
 	case kFilmSet: drawFilmSet(); break;
 	case kQueeniesStudio: drawQueeniesStudio(); break;
-	case kBallroom: drawBallroom(); break;
 	case kFlowerpot: drawFlowerpot(); break;
-	case kCrocodile: drawCrocodile(); break;
 	case kJungle: drawJungle(); break;
 	case kIceCave: drawIceCave(); break;
 	case kProducersOffice: drawProducersOffice(); break;
@@ -602,9 +593,7 @@ void NextBigThingEngine::advanceActors() {
 	case kLaboratory: advanceLaboratory(); break;
 	case kFilmSet: advanceFilmSet(); break;
 	case kQueeniesStudio: advanceQueeniesStudio(); break;
-	case kBallroom: advanceBallroom(); break;
 	case kFlowerpot: advanceFlowerpot(); break;
-	case kCrocodile: advanceCrocodile(); break;
 	case kJungle: advanceJungle(); break;
 	case kIceCave: advanceIceCave(); break;
 	case kProducersOffice: _actors[kFitz].advance(); break;
