@@ -37,15 +37,46 @@ enum { kWaterStart };
 enum { kSpencerSpeaker = 32 };
 enum { kWaterTime = 40, kWaterLength = 121 };
 
-void NextBigThingEngine::enterBathroom() {
-	setUpElevator();
-	_map.change(RoomMap::kZone, 3, 0);
-	updateBathroom();
+class Scene502 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override { vm.advanceElevator(); }
+	void draw(NextBigThingEngine &vm) const override;
+	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 744; }
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void updateRoom(NextBigThingEngine &vm);
+	static void bathroomSafeAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void turnSafeDial(NextBigThingEngine &vm);
+	static void trySafe(NextBigThingEngine &vm);
+	static void meetSpencer(NextBigThingEngine &vm);
+	static void bathroomPaintingAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void bogeymanAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void faucetAction(NextBigThingEngine &vm, Verb verb);
+	static void turnFaucet(NextBigThingEngine &vm, bool water);
+	static void closeFaucet(NextBigThingEngine &vm);
+	static void brokenFaucetAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void bathtubAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void talkToSpencer(NextBigThingEngine &vm);
+	static void setUpSpencerDialogue(NextBigThingEngine &vm);
+	static void spencerReply(NextBigThingEngine &vm, uint menu, uint option);
+};
+
+static const Scene502 kBathroomScene;
+
+const Room kScene502 = {kBathroom, kBathroomScene};
+
+void Scene502::init(NextBigThingEngine &vm) const {
+	vm.setUpElevator();
+	vm._map.change(RoomMap::kZone, 3, 0);
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::updateBathroom() {
-	const byte *flags = _state.flags;
-	RoomInfo::Hotspot *spots = _room.hotspots;
+void Scene502::updateRoom(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
+	RoomInfo::Hotspot *spots = vm._room.hotspots;
 	// Once Spencer has spoken Liz can talk to him.
 	if (flags[kUsedSafe502]) {
 		spots[kPaintingSpot].nameVariant = flags[kUsedPaintWithQueenie505] ? 2 : 1;
@@ -55,230 +86,229 @@ void NextBigThingEngine::updateBathroom() {
 		spots[kSafeSpot].approaches[kUse] = RoomInfo::kTurn;
 	if (flags[kTookHelmet502])
 		spots[kBogeymanSpot].approaches[kUse] = RoomInfo::kTurn;
-	_map.change(RoomMap::kHotspot, kHelmetSpot, flags[kTookHelmet502] ? 0 : kBogeymanSpot);
+	vm._map.change(RoomMap::kHotspot, kHelmetSpot, flags[kTookHelmet502] ? 0 : kBogeymanSpot);
 	if (flags[kTookShowerhead502])
-		_map.change(RoomMap::kHotspot, kShowerheadSpot, 0);
+		vm._map.change(RoomMap::kHotspot, kShowerheadSpot, 0);
 }
 
-bool NextBigThingEngine::playBathroomEntrance(uint way, bool atOnce) {
+void Scene502::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
 	if (way != 2) {
-		comeFromElevator(atOnce);
-		return true;
+		vm.comeFromElevator(atOnce);
+		return;
 	}
 	// Queenie has painted a body for Spencer, and he tells the combination.
-	playMovie("VE15", false, 1, 416);
-	placePlayer(_room.hotspots[kPaintingSpot].walkPoint, _room.hotspots[kPaintingSpot].facing);
+	vm.playMovie("VE15", false, 1, 416);
+	vm.placePlayer(vm._room.hotspots[kPaintingSpot].walkPoint, vm._room.hotspots[kPaintingSpot].facing);
 	for (uint i = 10; i <= 17; ++i)
-		say(0, i);
-	leavePaintingTheme();
-	showGoal(27, TextStore::textId(_room.id, 0, 20));
-	walkInView(_room.hotspots[kSafeSpot].walkPoint, 7);
-	turnSafeDial();
-	animate(kUseSafeChunk, 11, 15);
-	playStep(0.15f);
-	animate(kUseSafeChunk, 16, 27);
-	placePlayer(_room.hotspots[kSafeSpot].walkPoint, _room.hotspots[kSafeSpot].facing);
-	take(kCourage, 0, 30);
-	say(0, 31);
-	return true;
+		vm.say(0, i);
+	vm.leavePaintingTheme();
+	vm.showGoal(27, TextStore::textId(vm._room.id, 0, 20));
+	vm.walkInView(vm._room.hotspots[kSafeSpot].walkPoint, 7);
+	turnSafeDial(vm);
+	vm.animate(kUseSafeChunk, 11, 15);
+	vm.playStep(0.15f);
+	vm.animate(kUseSafeChunk, 16, 27);
+	vm.placePlayer(vm._room.hotspots[kSafeSpot].walkPoint, vm._room.hotspots[kSafeSpot].facing);
+	vm.take(kCourage, 0, 30);
+	vm.say(0, 31);
 }
 
-void NextBigThingEngine::drawBathroom() {
-	const byte *flags = _state.flags;
-	const bool talks = _speaking && _speaker == kSpencerSpeaker;
-	const uint water = _sceneValues[kWaterStart] ? (_time - _sceneValues[kWaterStart]) / kWaterTime : (uint)kWaterLength;
+void Scene502::draw(NextBigThingEngine &vm) const {
+	const byte *flags = vm._state.flags;
+	const bool talks = vm._speaking && vm._speaker == kSpencerSpeaker;
+	const uint water = vm._sceneValues[kWaterStart] ? (vm._time - vm._sceneValues[kWaterStart]) / kWaterTime : (uint)kWaterLength;
 	if (flags[kTookHelmet502])
-		drawAnimation(kNoHelmetChunk, 0);
-	drawActor(1);
-	drawAnimation(kMobileChunk, _time / kFrameTime % 30);
+		vm.drawAnimation(kNoHelmetChunk, 0);
+	vm.drawActor(1);
+	vm.drawAnimation(kMobileChunk, vm._time / NextBigThingEngine::kFrameTime % 30);
 	// At first he has his head in his hands.
-	drawAnimation(kSpencerChunk, (flags[kUsedPaintWithQueenie505] ? 18 : 0) + face(talks));
-	drawAnimation(kElevatorChunk, _actors[kElevator].frame());
-	drawAnimation(kSafeChunk, _animation == kUseSafeChunk && _frame > 10 ? _frame - 10 : 0);
+	vm.drawAnimation(kSpencerChunk, (flags[kUsedPaintWithQueenie505] ? 18 : 0) + vm.face(talks));
+	vm.drawAnimation(kElevatorChunk, vm._actors[kElevator].frame());
+	vm.drawAnimation(kSafeChunk, vm._animation == kUseSafeChunk && vm._frame > 10 ? vm._frame - 10 : 0);
 	// The showerhead comes off in the hands of Liz.
-	const bool unscrews = _animation == kTakeShowerheadChunk && _frame > 5;
+	const bool unscrews = vm._animation == kTakeShowerheadChunk && vm._frame > 5;
 	if (unscrews)
-		drawAnimation(kShowerheadChunk, _frame - 6);
-	drawActor(0);
+		vm.drawAnimation(kShowerheadChunk, vm._frame - 6);
+	vm.drawActor(0);
 	if (!flags[kTookShowerhead502] && !unscrews)
-		drawAnimation(kShowerheadChunk, 0);
-	drawAnimation(kFaucetChunk, _animation == kTurnFaucetChunk && _frame > 4 ? _frame - 4 : 0);
+		vm.drawAnimation(kShowerheadChunk, 0);
+	vm.drawAnimation(kFaucetChunk, vm._animation == kTurnFaucetChunk && vm._frame > 4 ? vm._frame - 4 : 0);
 	if (water < kWaterLength)
-		drawAnimation(kWaterChunk, water);
+		vm.drawAnimation(kWaterChunk, water);
 }
 
-void NextBigThingEngine::bathroomAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene502::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
 	switch (spot) {
 	case kElevatorSpot:
-		takeElevator();
+		vm.takeElevator();
 		break;
 	case kSafeSpot:
-		bathroomSafeAction(verb, item);
+		bathroomSafeAction(vm, verb, item);
 		break;
 	case kPaintingSpot:
-		bathroomPaintingAction(verb, item);
+		bathroomPaintingAction(vm, verb, item);
 		break;
 	case kBogeymanSpot:
-		bogeymanAction(verb, item);
+		bogeymanAction(vm, verb, item);
 		break;
 	case kShowerheadSpot:
 		if (verb == kLook) {
-			say(18, 0);
+			vm.say(18, 0);
 			break;
 		}
 		if (!flags[kUsedFaucet502]) {
-			say(19, 0);
-			turnFaucet(true);
-			say(19, 1);
-			wait(160);
-			say(19, 2);
+			vm.say(19, 0);
+			turnFaucet(vm, true);
+			vm.say(19, 1);
+			vm.wait(160);
+			vm.say(19, 2);
 		}
-		animate(kTakeShowerheadChunk, 1, 9);
-		playEffect(72, 0.73f);
-		animate(kTakeShowerheadChunk, 10, 16);
-		playEffect(73, 0.73f);
-		animate(kTakeShowerheadChunk, 17, 19);
+		vm.animate(kTakeShowerheadChunk, 1, 9);
+		vm.playEffect(72, 0.73f);
+		vm.animate(kTakeShowerheadChunk, 10, 16);
+		vm.playEffect(73, 0.73f);
+		vm.animate(kTakeShowerheadChunk, 17, 19);
 		flags[kTookShowerhead502] = 1;
-		updateBathroom();
-		take(kShowerhead, 19, 3);
+		updateRoom(vm);
+		vm.take(kShowerhead, 19, 3);
 		break;
 	case kFaucetSpot:
-		faucetAction(verb);
+		faucetAction(vm, verb);
 		break;
 	case kBrokenFaucetSpot:
-		brokenFaucetAction(verb, item);
+		brokenFaucetAction(vm, verb, item);
 		break;
 	case kBathtubSpot:
-		bathtubAction(verb, item);
+		bathtubAction(vm, verb, item);
 		break;
 	case kMobileSpot:
 		if (item)
-			say(30, 0);
+			vm.say(30, 0);
 		else if (verb == kLook)
-			say(28, nextLine(kSeenMobile502, 2));
+			vm.say(28, vm.nextLine(kSeenMobile502, 2));
 		else
-			say(29, nextLine(kUsedMobile502, 2));
+			vm.say(29, vm.nextLine(kUsedMobile502, 2));
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::bathroomSafeAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene502::bathroomSafeAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	byte &seen = flags[kSeenSafe502], &tries = flags[kUsedSafe502];
 	const bool opened = flags[kUsedPaintWithQueenie505];
 	if (item) {
 		if (item == kShowerhead)
-			say(5, nextLine(kUsedShowerheadWithSafe502, 2));
+			vm.say(5, vm.nextLine(kUsedShowerheadWithSafe502, 2));
 		else if (opened)
-			refuse();
+			vm.refuse();
 		else
-			say(item == kSewingKit ? 4 : 6, 0);
+			vm.say(item == kSewingKit ? 4 : 6, 0);
 	} else if (verb == kLook) {
 		if (opened) {
-			say(2, 4);
+			vm.say(2, 4);
 		} else if (!seen) {
-			say(2, 0);
-			wait(160);
-			say(2, 1);
+			vm.say(2, 0);
+			vm.wait(160);
+			vm.say(2, 1);
 			seen = 1;
 		} else {
-			const uint line = seen < 3 ? ++seen : _random.getRandomNumber(2);
-			say(2, line == 1 ? 3 : line);
+			const uint line = seen < 3 ? ++seen : vm._random.getRandomNumber(2);
+			vm.say(2, line == 1 ? 3 : line);
 		}
 	} else if (opened) {
-		say(3, 40);
+		vm.say(3, 40);
 	} else if (!tries) {
-		meetSpencer();
+		meetSpencer(vm);
 	} else {
 		if (tries < 4) {
-			trySafe();
+			trySafe(vm);
 			++tries;
-			say(3, 28 + tries);
+			vm.say(3, 28 + tries);
 		} else {
-			say(3, 30 + _random.getRandomNumber(2));
+			vm.say(3, 30 + vm._random.getRandomNumber(2));
 		}
-		updateBathroom();
+		updateRoom(vm);
 	}
 }
 
-void NextBigThingEngine::turnSafeDial() {
-	animate(kUseSafeChunk, 1, 3);
-	playStep(0.13f, -1, true);
-	animate(kUseSafeChunk, 4, 10);
-	hold(kUseSafeChunk, 10);
-	turnDial(74, 1, 0);
+void Scene502::turnSafeDial(NextBigThingEngine &vm) {
+	vm.animate(kUseSafeChunk, 1, 3);
+	vm.playStep(0.13f, -1, true);
+	vm.animate(kUseSafeChunk, 4, 10);
+	vm.hold(kUseSafeChunk, 10);
+	vm.turnDial(74, 1, 0);
 }
 
-void NextBigThingEngine::trySafe() {
-	turnSafeDial();
-	animate(kUseSafeChunk, 9, 2);
-	playStep(0.15f);
-	animate(kUseSafeChunk, 1, 0);
-	placePlayer(_room.hotspots[kSafeSpot].walkPoint, _room.hotspots[kSafeSpot].facing);
+void Scene502::trySafe(NextBigThingEngine &vm) {
+	turnSafeDial(vm);
+	vm.animate(kUseSafeChunk, 9, 2);
+	vm.playStep(0.15f);
+	vm.animate(kUseSafeChunk, 1, 0);
+	vm.placePlayer(vm._room.hotspots[kSafeSpot].walkPoint, vm._room.hotspots[kSafeSpot].facing);
 }
 
-void NextBigThingEngine::meetSpencer() {
+void Scene502::meetSpencer(NextBigThingEngine &vm) {
 	// The painting knows the combination, but Liz has never done anything for him.
-	say(3, 0);
-	trySafe();
-	playTheme(0, 0.45f, 3000, 0, kPaintingMusic);
-	say(3, 1);
-	startLine(_texts.find(TextStore::textId(_room.id, 3, 2)));
-	walkInView(_room.hotspots[kPaintingSpot].walkPoint, 7);
-	finishSpeech();
+	vm.say(3, 0);
+	trySafe(vm);
+	vm.playTheme(0, 0.45f, 3000, 0, kPaintingMusic);
+	vm.say(3, 1);
+	vm.startLine(vm._texts.find(TextStore::textId(vm._room.id, 3, 2)));
+	vm.walkInView(vm._room.hotspots[kPaintingSpot].walkPoint, 7);
+	vm.finishSpeech();
 	for (uint i = 3; i <= 13; ++i) {
 		if (i <= 6 || i >= 10)
-			say(3, i);
+			vm.say(3, i);
 	}
-	leavePaintingTheme();
-	_state.flags[kUsedSafe502] = 1;
-	showGoal(27, TextStore::textId(_room.id, 3, 20));
-	updateBathroom();
+	vm.leavePaintingTheme();
+	vm._state.flags[kUsedSafe502] = 1;
+	vm.showGoal(27, TextStore::textId(vm._room.id, 3, 20));
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::bathroomPaintingAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene502::bathroomPaintingAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	const bool met = flags[kUsedSafe502], helped = flags[kUsedPaintWithQueenie505];
 	if (item && !met) {
-		say(9, 0);
+		vm.say(9, 0);
 		return;
 	}
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook)
-			say(7, !met ? 0 : helped ? 3 : 1 + _random.getRandomBit());
+			vm.say(7, !met ? 0 : helped ? 3 : 1 + vm._random.getRandomBit());
 		else if (verb == kUse)
-			say(8, 0);
+			vm.say(8, 0);
 		else
-			talkToSpencer();
+			talkToSpencer(vm);
 		break;
 	case kPaint:
 		if (helped) {
-			say(14, 4);
+			vm.say(14, 4);
 		} else {
 			for (uint i = 0; i < 4; ++i)
-				say(14, i);
+				vm.say(14, i);
 		}
 		break;
 	case kSewingKit:
 	case kDreamHipFlask: {
 		const uint row = item == kSewingKit ? 10 : 13;
 		if (helped) {
-			refuse();
+			vm.refuse();
 		} else {
-			say(row, 0);
-			say(row, 1);
+			vm.say(row, 0);
+			vm.say(row, 1);
 		}
 		break;
 	}
 	case kShowerhead:
 	case kDanceCard: {
 		const uint row = item == kShowerhead ? 11 : 12;
-		say(row, 0);
-		say(row, 1);
+		vm.say(row, 0);
+		vm.say(row, 1);
 		break;
 	}
 	default:
@@ -286,196 +316,196 @@ void NextBigThingEngine::bathroomPaintingAction(Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::bogeymanAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene502::bogeymanAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	byte &uses = flags[kUsedBogeyman502];
 	if (item) {
-		const uint line = _random.getRandomNumber(2);
+		const uint line = vm._random.getRandomNumber(2);
 		if (line)
-			say(17, line - 1);
+			vm.say(17, line - 1);
 		else
-			inventoryLine(53, 3);
+			vm.inventoryLine(53, 3);
 	} else if (verb == kLook) {
-		say(15, nextLine(kSeenBogeyman502, 3));
+		vm.say(15, vm.nextLine(kSeenBogeyman502, 3));
 	} else if (!flags[kTookHelmet502]) {
-		say(16, 0);
-		animate(kTakeHelmetChunk, 1, 7);
+		vm.say(16, 0);
+		vm.animate(kTakeHelmetChunk, 1, 7);
 		flags[kTookHelmet502] = 1;
-		updateBathroom();
-		take(kHelmet, 16, 1);
+		updateRoom(vm);
+		vm.take(kHelmet, 16, 1);
 	} else {
-		say(16, uses == 0 || (uses > 1 && _random.getRandomBit()) ? 2 : 4);
+		vm.say(16, uses == 0 || (uses > 1 && vm._random.getRandomBit()) ? 2 : 4);
 		if (!uses && flags[kWentToMouth503]) {
-			wait(160);
-			say(16, 3);
+			vm.wait(160);
+			vm.say(16, 3);
 		}
 		uses = MIN(uses + 1, 2);
 	}
 }
 
-void NextBigThingEngine::faucetAction(Verb verb) {
-	byte *flags = _state.flags;
+void Scene502::faucetAction(NextBigThingEngine &vm, Verb verb) {
+	byte *flags = vm._state.flags;
 	byte &waterings = flags[kWateredCardTree502];
 	if (verb == kLook) {
 		const bool turned = flags[kUsedFaucet502] || waterings;
-		say(20, !turned ? 0 : !flags[kSeenFaucet502] ? 1 : _random.getRandomBit());
+		vm.say(20, !turned ? 0 : !flags[kSeenFaucet502] ? 1 : vm._random.getRandomBit());
 		flags[kSeenFaucet502] = turned;
 	} else if (!flags[kTookShowerhead502]) {
 		const bool first = !flags[kUsedFaucet502];
 		if (first)
-			say(19, 0);
-		turnFaucet(true);
+			vm.say(19, 0);
+		turnFaucet(vm, true);
 		if (first)
-			say(19, 1);
+			vm.say(19, 1);
 		flags[kUsedFaucet502] = 1;
 	} else if (!flags[kUsedShowerheadWithCardTree503]) {
-		say(21, 0);
+		vm.say(21, 0);
 	} else if (!waterings) {
 		// The water comes out in another room.
-		turnFaucet(false);
-		_noises[0].fadeOut(500);
-		_noises[1].fadeOut(500);
-		playEffect(79, 0.77f);
-		playMovie("VE06");
-		playNoise(0, 56, 0.8f, 0.5f, 500);
-		playNoise(1, 57, 0.8f, 0.5f, 500);
-		closeFaucet();
+		turnFaucet(vm, false);
+		vm._noises[0].fadeOut(500);
+		vm._noises[1].fadeOut(500);
+		vm.playEffect(79, 0.77f);
+		vm.playMovie("VE06");
+		vm.playNoise(0, 56, 0.8f, 0.5f, 500);
+		vm.playNoise(1, 57, 0.8f, 0.5f, 500);
+		closeFaucet(vm);
 		waterings = 1;
 	} else {
-		say(21, waterings < 3 ? waterings++ : 1 + _random.getRandomBit());
+		vm.say(21, waterings < 3 ? waterings++ : 1 + vm._random.getRandomBit());
 	}
 }
 
-void NextBigThingEngine::turnFaucet(bool water) {
-	animate(kTurnFaucetChunk, 1, 6);
+void Scene502::turnFaucet(NextBigThingEngine &vm, bool water) {
+	vm.animate(kTurnFaucetChunk, 1, 6);
 	if (water) {
-		playEffect(78, 0.77f);
-		_sceneValues[kWaterStart] = gameTime();
+		vm.playEffect(78, 0.77f);
+		vm._sceneValues[kWaterStart] = vm.gameTime();
 	}
-	animate(kTurnFaucetChunk, 7, 7);
-	playEffect(70, 0.7f);
-	animate(kTurnFaucetChunk, 8, 13);
-	playEffect(71, 0.7f);
-	animate(kTurnFaucetChunk, 14, 23);
-	hold(kTurnFaucetChunk, 23);
+	vm.animate(kTurnFaucetChunk, 7, 7);
+	vm.playEffect(70, 0.7f);
+	vm.animate(kTurnFaucetChunk, 8, 13);
+	vm.playEffect(71, 0.7f);
+	vm.animate(kTurnFaucetChunk, 14, 23);
+	vm.hold(kTurnFaucetChunk, 23);
 	if (water) {
-		wait(1000);
-		closeFaucet();
-		while (running() && gameTime() - _sceneValues[kWaterStart] < kWaterLength * kWaterTime && !poll(false))
-			tick();
-		_sceneValues[kWaterStart] = 0;
+		vm.wait(1000);
+		closeFaucet(vm);
+		while (vm.running() && vm.gameTime() - vm._sceneValues[kWaterStart] < kWaterLength * kWaterTime && !vm.poll(false))
+			vm.tick();
+		vm._sceneValues[kWaterStart] = 0;
 	}
 }
 
-void NextBigThingEngine::closeFaucet() {
-	animate(kTurnFaucetChunk, 22, 18);
-	playEffect(71, 0.7f);
-	animate(kTurnFaucetChunk, 17, 10);
-	playEffect(70, 0.7f, 0.6f);
-	animate(kTurnFaucetChunk, 9, 0);
+void Scene502::closeFaucet(NextBigThingEngine &vm) {
+	vm.animate(kTurnFaucetChunk, 22, 18);
+	vm.playEffect(71, 0.7f);
+	vm.animate(kTurnFaucetChunk, 17, 10);
+	vm.playEffect(70, 0.7f, 0.6f);
+	vm.animate(kTurnFaucetChunk, 9, 0);
 }
 
-void NextBigThingEngine::brokenFaucetAction(Verb verb, byte item) {
-	byte &seen = _state.flags[kSeenBrokenFaucet502];
+void Scene502::brokenFaucetAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte &seen = vm._state.flags[kSeenBrokenFaucet502];
 	if (item) {
-		say(item == kSewingKit ? 23 : 24, 0);
+		vm.say(item == kSewingKit ? 23 : 24, 0);
 	} else if (verb != kLook) {
-		say(31, nextLine(kUsedBrokenFaucet502, 2));
+		vm.say(31, vm.nextLine(kUsedBrokenFaucet502, 2));
 	} else {
-		say(22, seen < 2 ? seen : _random.getRandomBit());
+		vm.say(22, seen < 2 ? seen : vm._random.getRandomBit());
 		if (seen == 1) {
-			wait(160);
-			say(22, 2);
+			vm.wait(160);
+			vm.say(22, 2);
 		}
 		seen = MIN(seen + 1, 2);
 	}
 }
 
-void NextBigThingEngine::bathtubAction(Verb verb, byte item) {
-	byte &seen = _state.flags[kSeenBathtub502];
+void Scene502::bathtubAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte &seen = vm._state.flags[kSeenBathtub502];
 	if (item) {
-		say(27, nextLine(kUsedItemWithBathtub502, 2));
+		vm.say(27, vm.nextLine(kUsedItemWithBathtub502, 2));
 	} else if (verb != kLook) {
-		say(26, nextLine(kUsedBathtub502, 2));
+		vm.say(26, vm.nextLine(kUsedBathtub502, 2));
 	} else {
-		say(25, seen < 3 ? MIN<uint>(seen, 1) : _random.getRandomBit());
+		vm.say(25, seen < 3 ? MIN<uint>(seen, 1) : vm._random.getRandomBit());
 		if (seen == 2) {
-			wait(160);
-			say(25, 2);
+			vm.wait(160);
+			vm.say(25, 2);
 		}
 		seen = MIN(seen + 1, 3);
 	}
 }
 
-void NextBigThingEngine::talkToSpencer() {
-	say(90, 0);
-	playPaintingTheme();
-	say(91, nextLine(kTalkedToSpencer502, 4));
-	setUpSpencerDialogue();
-	_inConversation = true;
-	while (running()) {
-		const uint menu = _dialogue.menu();
-		const int option = choose();
+void Scene502::talkToSpencer(NextBigThingEngine &vm) {
+	vm.say(90, 0);
+	vm.playPaintingTheme();
+	vm.say(91, vm.nextLine(kTalkedToSpencer502, 4));
+	setUpSpencerDialogue(vm);
+	vm._inConversation = true;
+	while (vm.running()) {
+		const uint menu = vm._dialogue.menu();
+		const int option = vm.choose();
 		if (option < 0) {
-			say(92, 30);
-			say(93, 30);
+			vm.say(92, 30);
+			vm.say(93, 30);
 			break;
 		}
-		spencerReply(menu, option);
-		if (!_dialogue.advance())
+		spencerReply(vm, menu, option);
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
-	leavePaintingTheme();
+	vm._inConversation = false;
+	vm.leavePaintingTheme();
 }
 
-void NextBigThingEngine::setUpSpencerDialogue() {
-	const byte *flags = _state.flags;
+void Scene502::setUpSpencerDialogue(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
 	const bool helped = flags[kUsedPaintWithQueenie505];
-	_dialogue.clear();
+	vm._dialogue.clear();
 	// Liz asks for the combination in three ways, and then he does not let her finish.
 	for (uint i = 0; i < 4; ++i)
-		_dialogue.setOption(0, i, !helped && !i, 0, 92, i, 93, i, i < 3, i == 3);
-	_dialogue.setOption(0, 4, helped, 0, 92, 10, 93, 10);
-	_dialogue.setOption(0, 5, !helped, 0, 92, 11);
-	_dialogue.setOption(0, 6, helped, 0, 92, 15, 93, 15);
-	_dialogue.setOption(0, 7, !flags[kAsked502_92_20], 0, 92, 20, 93, 20);
-	_dialogue.setOption(0, 8, flags[kAsked502_92_20], 1, 92, 21);
+		vm._dialogue.setOption(0, i, !helped && !i, 0, 92, i, 93, i, i < 3, i == 3);
+	vm._dialogue.setOption(0, 4, helped, 0, 92, 10, 93, 10);
+	vm._dialogue.setOption(0, 5, !helped, 0, 92, 11);
+	vm._dialogue.setOption(0, 6, helped, 0, 92, 15, 93, 15);
+	vm._dialogue.setOption(0, 7, !flags[kAsked502_92_20], 0, 92, 20, 93, 20);
+	vm._dialogue.setOption(0, 8, flags[kAsked502_92_20], 1, 92, 21);
 	// The first dance on her card is a tango, and the orchestra cannot play it.
 	const bool tango = flags[kTookDanceCard503] && !flags[kTunedOrchestra504] && !flags[kAsked502_92_22];
-	_dialogue.setOption(0, 9, tango, 0, 92, 22, 93, 22);
+	vm._dialogue.setOption(0, 9, tango, 0, 92, 22, 93, 22);
 	static const byte farewells[] = {0, 1, 1, 2};
-	const uint talks = flags[kLeftSpencer502], line = 30 + (talks < 3 ? talks : farewells[_random.getRandomNumber(3)]);
-	_dialogue.setOption(0, 10, true, Dialogue::kEnd, 92, line, 93, line);
+	const uint talks = flags[kLeftSpencer502], line = 30 + (talks < 3 ? talks : farewells[vm._random.getRandomNumber(3)]);
+	vm._dialogue.setOption(0, 10, true, Dialogue::kEnd, 92, line, 93, line);
 
 	for (uint i = 0; i < 4; ++i)
-		_dialogue.setOption(1, i, true, 1, 94, i, 95, i);
-	_dialogue.setOption(1, 19, true, 0, 94, 4);
+		vm._dialogue.setOption(1, i, true, 1, 94, i, 95, i);
+	vm._dialogue.setOption(1, 19, true, 0, 94, 4);
 }
 
-void NextBigThingEngine::spencerReply(uint menu, uint option) {
-	byte *flags = _state.flags;
+void Scene502::spencerReply(NextBigThingEngine &vm, uint menu, uint option) {
+	byte *flags = vm._state.flags;
 	if (menu)
 		return;
 	switch (option) {
 	case 0:
 	case 1:
 	case 2:
-		_dialogue.showOption(0, option + 1);
+		vm._dialogue.showOption(0, option + 1);
 		break;
 	case 3:
-		say(92, 4);
-		say(93, 4);
+		vm.say(92, 4);
+		vm.say(93, 4);
 		break;
 	case 5:
-		say(93, 11 + nextLine(kAsked502_92_11, 4));
+		vm.say(93, 11 + vm.nextLine(kAsked502_92_11, 4));
 		break;
 	case 7:
 		flags[kAsked502_92_20] = 1;
 		break;
 	case 9:
-		say(92, 23);
-		say(93, 23);
+		vm.say(92, 23);
+		vm.say(93, 23);
 		flags[kAsked502_92_22] = 1;
 		break;
 	case 10:

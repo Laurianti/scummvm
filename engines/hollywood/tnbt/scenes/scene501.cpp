@@ -37,10 +37,27 @@ static uint sewnButtonFrame(byte button) {
 	return button == kFirstButton ? 7 : button == kSecondButton ? 0 : 14;
 }
 
-void NextBigThingEngine::enterElevatorPanel() {
+class Scene501 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void attachButton(NextBigThingEngine &vm, uint hole, byte button);
+	static void sewButton(NextBigThingEngine &vm, uint hole, byte button);
+	static void pressSewnButton(NextBigThingEngine &vm, uint hole);
+};
+
+static const Scene501 kElevatorPanelScene;
+
+const Room kScene501 = {kElevatorPanel, kElevatorPanelScene};
+
+void Scene501::init(NextBigThingEngine &vm) const {
 	for (uint i = 0; i < kHoleCount; ++i) {
-		RoomInfo::Hotspot &hotspot = _room.hotspots[kHoleSpot + i];
-		if (_state.flags[kHole501 + i]) {
+		RoomInfo::Hotspot &hotspot = vm._room.hotspots[kHoleSpot + i];
+		if (vm._state.flags[kHole501 + i]) {
 			hotspot.itemApproaches.erase(kSewingKit);
 			hotspot.itemApproaches.erase(kCactusButton);
 		} else {
@@ -50,108 +67,107 @@ void NextBigThingEngine::enterElevatorPanel() {
 	}
 }
 
-bool NextBigThingEngine::playElevatorPanelEntrance(uint way) {
-	byte *flags = _state.flags;
+void Scene501::enter(NextBigThingEngine &vm, uint way, bool) const {
+	byte *flags = vm._state.flags;
 	if (way == 2) {
 		// Liz has both halves of the last button.
-		playMovie("VE16");
+		vm.playMovie("VE16");
 		uint hole = 0;
 		while (hole + 1 < kHoleCount && flags[kHole501 + hole])
 			++hole;
-		attachButton(hole, kThirdButton);
-		pressSewnButton(hole);
+		attachButton(vm, hole, kThirdButton);
+		pressSewnButton(vm, hole);
 	} else if (!flags[kVisitedRoom501]) {
 		flags[kVisitedRoom501] = 1;
-		playMovie("VE01");
+		vm.playMovie("VE01");
 		for (uint i = 0; i < 3; ++i) {
 			// Around the goals it is dark: the elevator comes with the next movie.
-			_closeup.create(kWidth, kHeight, _screen.format);
-			showGoal(23 + i, TextStore::textId(kElevatorPanel, 0, 10 + i));
+			vm._closeup.create(NextBigThingEngine::kWidth, NextBigThingEngine::kHeight, vm._screen.format);
+			vm.showGoal(23 + i, TextStore::textId(kElevatorPanel, 0, 10 + i));
 		}
-		playMovie("VE02");
+		vm.playMovie("VE02");
 	}
-	return true;
 }
 
-void NextBigThingEngine::drawElevatorPanel() {
+void Scene501::draw(NextBigThingEngine &vm) const {
 	for (int i = 0; i < kHoleCount; ++i) {
-		const byte button = _state.flags[kHole501 + i];
+		const byte button = vm._state.flags[kHole501 + i];
 		if (!button)
 			continue;
-		const byte alpha = i == _sceneValues[kNewButton] ? 255 - _sceneValues[kTransparency] : 255;
-		drawAnimation(kNumberChunk + i, 0, alpha);
-		drawAnimation(kSewnButtonChunk + i, sewnButtonFrame(button), alpha);
+		const byte alpha = i == vm._sceneValues[kNewButton] ? 255 - vm._sceneValues[kTransparency] : 255;
+		vm.drawAnimation(kNumberChunk + i, 0, alpha);
+		vm.drawAnimation(kSewnButtonChunk + i, sewnButtonFrame(button), alpha);
 	}
-	if (_animation >= 0)
-		drawAnimation(_animation, _frame);
+	if (vm._animation >= 0)
+		vm.drawAnimation(vm._animation, vm._frame);
 }
 
-void NextBigThingEngine::elevatorPanelAction(byte spot, byte item) {
+void Scene501::performAction(NextBigThingEngine &vm, byte spot, Verb, byte item) const {
 	const int hole = spot - kHoleSpot;
-	const bool empty = hole >= 0 && !_state.flags[kHole501 + hole];
+	const bool empty = hole >= 0 && !vm._state.flags[kHole501 + hole];
 	switch (item) {
 	case kNoItem:
 		if (empty) {
-			say(1, nextLine(kUsedHole501, 4));
+			vm.say(1, vm.nextLine(kUsedHole501, 4));
 		} else if (hole >= 0) {
-			pressSewnButton(hole);
+			pressSewnButton(vm, hole);
 		} else {
-			pressElevatorButton(kFilmSetButtonChunk + spot - kFilmSetSpot);
-			enter(spot == kFilmSetSpot ? kFilmSet : spot == kStudioSpot ? kQueeniesStudio : kBathroom, 1);
+			vm.pressElevatorButton(kFilmSetButtonChunk + spot - kFilmSetSpot);
+			vm.enter(spot == kFilmSetSpot ? kFilmSet : spot == kStudioSpot ? kQueeniesStudio : kBathroom, 1);
 		}
 		break;
 	case kFirstButton:
 	case kSecondButton:
 	case kThirdButton:
 		if (!empty)
-			say(4, nextLine(kUsedButtonWithFloor501, 2));
+			vm.say(4, vm.nextLine(kUsedButtonWithFloor501, 2));
 		else if (item == kThirdButton)
-			say(3, 0);
+			vm.say(3, 0);
 		else
-			sewButton(hole, item);
+			sewButton(vm, hole, item);
 		break;
 	case kSewingKit:
-		say(5, _state.flags[kSewnButtons501] < 2 ? 0 : 1);
+		vm.say(5, vm._state.flags[kSewnButtons501] < 2 ? 0 : 1);
 		break;
 	case kCactusButton:
-		say(6, 0);
+		vm.say(6, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::attachButton(uint hole, byte button) {
-	int &transparency = _sceneValues[kTransparency];
-	playEffect(66);
-	_state.flags[kHole501 + hole] = button;
-	_sceneValues[kNewButton] = hole;
-	for (transparency = 230; running() && transparency > 0; transparency -= 25)
-		wait(kFrameTime);
+void Scene501::attachButton(NextBigThingEngine &vm, uint hole, byte button) {
+	int &transparency = vm._sceneValues[kTransparency];
+	vm.playEffect(66);
+	vm._state.flags[kHole501 + hole] = button;
+	vm._sceneValues[kNewButton] = hole;
+	for (transparency = 230; vm.running() && transparency > 0; transparency -= 25)
+		vm.wait(NextBigThingEngine::kFrameTime);
 	transparency = 0;
 }
 
-void NextBigThingEngine::sewButton(uint hole, byte button) {
-	byte *flags = _state.flags;
+void Scene501::sewButton(NextBigThingEngine &vm, uint hole, byte button) {
+	byte *flags = vm._state.flags;
 	if (!flags[kTookSewingKit505]) {
-		say(2, nextLine(kTriedButtons501, 2));
+		vm.say(2, vm.nextLine(kTriedButtons501, 2));
 		return;
 	}
 	const bool second = flags[kSewnButtons501];
-	removeItem(button);
-	say(2, second ? 4 : 2);
-	attachButton(hole, button);
-	say(2, second ? 5 : 3);
+	vm.removeItem(button);
+	vm.say(2, second ? 4 : 2);
+	attachButton(vm, hole, button);
+	vm.say(2, second ? 5 : 3);
 	flags[kFloor501 + hole] = ++flags[kSewnButtons501];
-	pressSewnButton(hole);
+	pressSewnButton(vm, hole);
 }
 
-void NextBigThingEngine::pressSewnButton(uint hole) {
-	const byte button = _state.flags[kHole501 + hole];
-	pressElevatorButton(kSewnButtonChunk + hole, sewnButtonFrame(button));
+void Scene501::pressSewnButton(NextBigThingEngine &vm, uint hole) {
+	const byte button = vm._state.flags[kHole501 + hole];
+	vm.pressElevatorButton(kSewnButtonChunk + hole, sewnButtonFrame(button));
 	// It does not matter which floor it is: the first button that she sews on takes her to the ballroom, the second one to
 	// the crocodile, and the one in two halves to the jungle.
-	enter(button == kThirdButton ? kJungle : _state.flags[kFloor501 + hole] == 1 ? kBallroom : kCrocodile, 1);
+	vm.enter(button == kThirdButton ? kJungle : vm._state.flags[kFloor501 + hole] == 1 ? kBallroom : kCrocodile, 1);
 }
 
 } // End of namespace NextBigThing

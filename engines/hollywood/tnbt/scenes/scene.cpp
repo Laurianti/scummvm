@@ -73,7 +73,7 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
 		&kScene110, &kScene201, &kScene202, &kScene203, &kScene204, &kScene206, &kScene208, &kScene301,
 		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene402,
-		&kScene404, &kScene405, &kScene406, &kScene421
+		&kScene404, &kScene405, &kScene406, &kScene421, &kScene501, &kScene502, &kScene511
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -139,12 +139,9 @@ bool NextBigThingEngine::openRoom(uint id) {
 		return _error.getCode() == Common::kNoError;
 	}
 	switch (id) {
-	case kElevatorPanel: enterElevatorPanel(); break;
-	case kOtherElevatorPanel: enterOtherElevatorPanel(); break;
 	case kLaboratory: enterLaboratory(); break;
 	case kFilmSet: enterFilmSet(); break;
 	case kQueeniesStudio: enterQueeniesStudio(); break;
-	case kBathroom: enterBathroom(); break;
 	case kBallroom: enterBallroom(); break;
 	case kFlowerpot: enterFlowerpot(); break;
 	case kCrocodile: enterCrocodile(); break;
@@ -195,15 +192,12 @@ void NextBigThingEngine::comeIn(uint way, bool atOnce) {
 
 bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 	switch (_state.room) {
-	case kElevatorPanel: return playElevatorPanelEntrance(way);
-	case kOtherElevatorPanel: return playOtherElevatorPanelEntrance();
 	case kProducersOffice:
 		sitWithFitz();
 		return true;
 	case kLaboratory: return playLaboratoryEntrance(way, atOnce);
 	case kFilmSet: return playFilmSetEntrance(atOnce);
 	case kQueeniesStudio: return playQueeniesStudioEntrance(atOnce);
-	case kBathroom: return playBathroomEntrance(way, atOnce);
 	case kBallroom: return playBallroomEntrance(way, atOnce);
 	case kFlowerpot: return playFlowerpotEntrance();
 	case kCrocodile: return playCrocodileEntrance(atOnce);
@@ -508,12 +502,9 @@ void NextBigThingEngine::runAction() {
 		_scene->performAction(*this, action.spot, action.verb, action.item);
 	} else {
 		switch (_state.room) {
-		case kElevatorPanel: elevatorPanelAction(action.spot, action.item); break;
-		case kOtherElevatorPanel: otherElevatorPanelAction(action.spot); break;
 		case kLaboratory: laboratoryAction(action.spot, action.verb, action.item); break;
 		case kFilmSet: filmSetAction(action.spot, action.verb, action.item); break;
 		case kQueeniesStudio: queeniesStudioAction(action.spot, action.verb, action.item); break;
-		case kBathroom: bathroomAction(action.spot, action.verb, action.item); break;
 		case kBallroom: dreamBallroomAction(action.spot, action.verb, action.item); break;
 		case kFlowerpot: flowerpotAction(action.spot); break;
 		case kCrocodile: crocodileAction(action.spot, action.verb, action.item); break;
@@ -555,7 +546,6 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	switch (_state.room) {
 	case kFilmSet: return position.y < 785;
 	case kQueeniesStudio: return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
-	case kBathroom: return position.y < 744;
 	case kBallroom: return position.x > 1890 && zone == 3;
 	case kCrocodile: return isBehindDoors(zone);
 	case kJungle: return position.y < 879;
@@ -579,12 +569,9 @@ void NextBigThingEngine::drawRoom() {
 		return;
 	}
 	switch (_state.room) {
-	case kElevatorPanel: drawElevatorPanel(); break;
-	case kOtherElevatorPanel: drawOtherElevatorPanel(); break;
 	case kLaboratory: drawLaboratory(); break;
 	case kFilmSet: drawFilmSet(); break;
 	case kQueeniesStudio: drawQueeniesStudio(); break;
-	case kBathroom: drawBathroom(); break;
 	case kBallroom: drawBallroom(); break;
 	case kFlowerpot: drawFlowerpot(); break;
 	case kCrocodile: drawCrocodile(); break;
@@ -615,7 +602,6 @@ void NextBigThingEngine::advanceActors() {
 	case kLaboratory: advanceLaboratory(); break;
 	case kFilmSet: advanceFilmSet(); break;
 	case kQueeniesStudio: advanceQueeniesStudio(); break;
-	case kBathroom: advanceElevator(); break;
 	case kBallroom: advanceBallroom(); break;
 	case kFlowerpot: advanceFlowerpot(); break;
 	case kCrocodile: advanceCrocodile(); break;

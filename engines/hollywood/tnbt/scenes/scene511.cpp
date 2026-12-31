@@ -30,50 +30,61 @@ enum { kRedButtonSpot = 1, kFilmSetSpot, kPianoRoomSpot, kMachineHallSpot };
 
 enum { kRedFloor };
 
-void NextBigThingEngine::enterOtherElevatorPanel() {
+class Scene511 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+};
+
+static const Scene511 kOtherElevatorPanelScene;
+
+const Room kScene511 = {kOtherElevatorPanel, kOtherElevatorPanelScene};
+
+void Scene511::init(NextBigThingEngine &vm) const {
 	uint floor = 0;
-	while (floor < 2 && _state.flags[kHole501 + floor] != kThirdButton)
+	while (floor < 2 && vm._state.flags[kHole501 + floor] != kThirdButton)
 		++floor;
-	_sceneValues[kRedFloor] = floor;
+	vm._sceneValues[kRedFloor] = floor;
 	// The names are in another order.
-	_room.hotspots[kRedButtonSpot].name = floor + 1;
-	_room.hotspots[kRedButtonSpot].nameVariant = floor;
-	_room.hotspots[kFilmSetSpot].name = 4;
-	_room.hotspots[kPianoRoomSpot].name = 2;
-	_room.hotspots[kMachineHallSpot].name = 3;
+	vm._room.hotspots[kRedButtonSpot].name = floor + 1;
+	vm._room.hotspots[kRedButtonSpot].nameVariant = floor;
+	vm._room.hotspots[kFilmSetSpot].name = 4;
+	vm._room.hotspots[kPianoRoomSpot].name = 2;
+	vm._room.hotspots[kMachineHallSpot].name = 3;
 }
 
-bool NextBigThingEngine::playOtherElevatorPanelEntrance() {
-	if (!_state.flags[kVisitedRoom511]) {
-		say(0, 0);
-		_state.flags[kVisitedRoom511] = 1;
+void Scene511::enter(NextBigThingEngine &vm, uint, bool) const {
+	if (!vm._state.flags[kVisitedRoom511]) {
+		vm.say(0, 0);
+		vm._state.flags[kVisitedRoom511] = 1;
 	}
-	return true;
 }
 
-void NextBigThingEngine::drawOtherElevatorPanel() {
-	drawAnimation(kNumberChunk + _sceneValues[kRedFloor], 0);
-	if (_animation >= 0)
-		drawAnimation(_animation, _frame);
+void Scene511::draw(NextBigThingEngine &vm) const {
+	vm.drawAnimation(kNumberChunk + vm._sceneValues[kRedFloor], 0);
+	if (vm._animation >= 0)
+		vm.drawAnimation(vm._animation, vm._frame);
 }
 
-void NextBigThingEngine::otherElevatorPanelAction(byte spot) {
+void Scene511::performAction(NextBigThingEngine &vm, byte spot, Verb, byte) const {
 	switch (spot) {
 	case kRedButtonSpot:
-		pressElevatorButton(kRedButtonChunk);
-		enter(kOtherJungle, 1);
+		vm.pressElevatorButton(kRedButtonChunk);
+		vm.enter(kOtherJungle, 1);
 		break;
 	case kFilmSetSpot:
-		pressElevatorButton(kFilmSetButtonChunk);
-		enter(kOtherFilmSet, 1);
+		vm.pressElevatorButton(kFilmSetButtonChunk);
+		vm.enter(kOtherFilmSet, 1);
 		break;
 	case kPianoRoomSpot:
-		pressElevatorButton(kPianoRoomButtonChunk);
-		enter(kPianoRoom, 1);
+		vm.pressElevatorButton(kPianoRoomButtonChunk);
+		vm.enter(kPianoRoom, 1);
 		break;
 	case kMachineHallSpot:
-		pressElevatorButton(kMachineHallButtonChunk);
-		enter(kMachineHall, 1);
+		vm.pressElevatorButton(kMachineHallButtonChunk);
+		vm.enter(kMachineHall, 1);
 		break;
 	default:
 		break;
