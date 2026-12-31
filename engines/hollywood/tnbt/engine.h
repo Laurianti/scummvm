@@ -46,8 +46,6 @@ class VideoDecoder;
 namespace Hollywood {
 namespace NextBigThing {
 
-struct WorkPlace;
-
 class NextBigThingEngine : public RunawayMenuEngine {
 public:
 	explicit NextBigThingEngine(OSystem *system);
@@ -79,6 +77,9 @@ private:
 	friend class Scene110;
 	friend class Scene201;
 	friend class Scene202;
+	friend class Scene203;
+	friend class Scene206;
+	friend class Scene208;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -431,54 +432,6 @@ private:
 	ItemInfo chapter5Item(byte item) const;
 	ItemInfo chapter6Item(byte item) const;
 	void admireKit();
-	void enterStoreroom();
-	void updateStoreroom();
-	bool playStoreroomEntrance(uint way, bool atOnce);
-	void drawStoreroom();
-	void storeroomAction(byte spot, Verb verb, byte item);
-	void trapdoorAction(Verb verb, byte item);
-	void storeroomPosterAction(Verb verb, byte item);
-	void boothAction(Verb verb, byte item);
-	void boilerAction(Verb verb, byte item);
-	void sofaAction(Verb verb, byte item);
-	void newspapersAction(Verb verb, byte item);
-	void restOnSofa();
-	void getUpFromSofa();
-	void enterBackyard();
-	void updateBackyard();
-	bool playBackyardEntrance(uint way, bool atOnce);
-	void drawBackyard();
-	bool isWorkerStill() const;
-	void moveWorker(byte state);
-	void advanceWorker();
-	void cleanWall(const WorkPlace &place);
-	void backyardAction(byte spot, Verb verb, byte item);
-	void kajdanovskiAction(Verb verb, byte item);
-	void graffitiAction(Verb verb, byte item);
-	void setUpBackyardDialogue();
-	void talkToKajdanovski();
-	void backyardReply(uint menu, uint option);
-	void enterPier();
-	void updatePier();
-	bool playPierEntrance(uint way);
-	void showPoet(bool there);
-	void drawPier();
-	bool isPoetStill() const;
-	void advancePoet();
-	void advancePier();
-	void pierAction(byte spot, Verb verb, byte item);
-	void shipAction(Verb verb, byte item);
-	void ropeAction(Verb verb, byte item);
-	void poetAction(Verb verb, byte item);
-	void blackboardAction(Verb verb, byte item);
-	void setUpPoetDialogue();
-	void callPoet();
-	void leavePoet();
-	void recitePoem(uint row, uint variant, bool thinks);
-	void listenToPoem(uint row, uint variant);
-	void askPoet();
-	void poetReply(uint menu, uint option);
-	void talkToPoet();
 	void enterFlysShip();
 	void updateFlysShip();
 	bool playFlysShipEntrance(uint way, bool atOnce);

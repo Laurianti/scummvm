@@ -33,81 +33,114 @@ enum { kShipSpot = 2, kRopeSpot, kPoetOfPainSpot, kBlackboardSpot, kStudiosSpot,
 enum { kCalled, kSeagull, kSeagullFrame, kSeagullsGone };
 enum { kPoet };
 
-void NextBigThingEngine::enterPier() {
+class Scene203 final : public NextBigThingScene {
+public:
+	void init(NextBigThingEngine &vm) const override;
+	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
+	void advance(NextBigThingEngine &vm) const override;
+	bool areActorsStill(const NextBigThingEngine &vm) const override;
+	void draw(NextBigThingEngine &vm) const override;
+	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+
+private:
+	static void showPoet(NextBigThingEngine &vm, bool there);
+	static void updateRoom(NextBigThingEngine &vm);
+	static void advancePoet(NextBigThingEngine &vm);
+	static void shipAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void ropeAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void poetAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void blackboardAction(NextBigThingEngine &vm, Verb verb, byte item);
+	static void setUpPoetDialogue(NextBigThingEngine &vm);
+	static void callPoet(NextBigThingEngine &vm);
+	static void leavePoet(NextBigThingEngine &vm);
+	static void recitePoem(NextBigThingEngine &vm, uint row, uint variant, bool thinks);
+	static void listenToPoem(NextBigThingEngine &vm, uint row, uint variant);
+	static void askPoet(NextBigThingEngine &vm);
+	static void poetReply(NextBigThingEngine &vm, uint menu, uint option);
+	static void talkToPoet(NextBigThingEngine &vm);
+};
+
+static const Scene203 kPierScene;
+
+const Room kScene203 = {kPier, kPierScene};
+
+void Scene203::init(NextBigThingEngine &vm) const {
 	// The poet is not there at the beginning. Then he writes, until somebody calls him.
 	static const AnimationState poetStates[] = {
 		{43, 43, 0}, {1, 14, 4}, {119, 121, 3}, {15, 34, 1}, {0, 0, 2}, {36, 40, 6}, {41, 41, 6}, {40, 36, 4},
 		{49, 56, 9}, {57, 57, 9}, {56, 49, 4}, {76, 87, 12}, {88, 88, 12}, {107, 114, 9}
 	};
-	byte *flags = _state.flags;
-	_actors[kPoet].setStates(poetStates);
-	_map.change(RoomMap::kZone, 2, 0);
+	byte *flags = vm._state.flags;
+	vm._actors[kPoet].setStates(poetStates);
+	vm._map.change(RoomMap::kZone, 2, 0);
 	if (flags[kWentToShip203] == 2)
 		flags[kWentToShip203] = 1;
-	showPoet(flags[kTalkedToPoetOfPain203]);
-	updatePier();
+	showPoet(vm, flags[kTalkedToPoetOfPain203]);
+	updateRoom(vm);
 }
 
-void NextBigThingEngine::showPoet(bool there) {
-	_actors[kPoet].set(there ? 4 : 0);
-	_map.change(RoomMap::kHotspot, 4, there ? 4 : 0);
+void Scene203::showPoet(NextBigThingEngine &vm, bool there) {
+	vm._actors[kPoet].set(there ? 4 : 0);
+	vm._map.change(RoomMap::kHotspot, 4, there ? 4 : 0);
 }
 
-void NextBigThingEngine::updatePier() {
-	const byte *flags = _state.flags;
-	RoomInfo::Hotspot &ship = _room.hotspots[kShipSpot];
+void Scene203::updateRoom(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
+	RoomInfo::Hotspot &ship = vm._room.hotspots[kShipSpot];
 	if (flags[kUsedClawWithBlackboard203])
-		_room.hotspots[kBlackboardSpot].itemApproaches.erase(kClaw);
+		vm._room.hotspots[kBlackboardSpot].itemApproaches.erase(kClaw);
 	// Dan does not go on board before he knows why.
 	ship.leavesAtOnce = flags[kChapter2Phase];
 	ship.approaches[kGo] = flags[kChapter2Phase] ? RoomInfo::kWalkAway : flags[kWentToShip203] == 2 ? RoomInfo::kTurn : RoomInfo::kWalk;
 	if (flags[kTookRope203])
-		_map.change(RoomMap::kHotspot, 3, 0);
+		vm._map.change(RoomMap::kHotspot, 3, 0);
 }
 
-bool NextBigThingEngine::playPierEntrance(uint way) {
-	byte *flags = _state.flags;
+void Scene203::enter(NextBigThingEngine &vm, uint way, bool atOnce) const {
+	byte *flags = vm._state.flags;
 	if (way == 1 && !flags[kVisitedRoom203])
 		flags[kVisitedRoom203] = 1;
-	if (way != 2 || flags[kVisitedRoom203] != 1)
-		return false;
+	if (way != 2 || flags[kVisitedRoom203] != 1) {
+		vm.comeIn(way, atOnce);
+		return;
+	}
 	// Dan meets the poet when he comes from the ship.
-	placePlayer(Common::Point(1200, 535), 4, 3);
-	showPoet(true);
-	walkToSpot(kPoetOfPainSpot);
-	talkToPoet();
+	vm.placePlayer(Common::Point(1200, 535), 4, 3);
+	showPoet(vm, true);
+	vm.walkToSpot(kPoetOfPainSpot);
+	talkToPoet(vm);
 	flags[kVisitedRoom203] = 2;
-	return true;
 }
 
-void NextBigThingEngine::drawPier() {
-	const byte *flags = _state.flags;
-	const byte state = _actors[kPoet].state();
+void Scene203::draw(NextBigThingEngine &vm) const {
+	const byte *flags = vm._state.flags;
+	const byte state = vm._actors[kPoet].state();
 	if (flags[kUsedClawWithBlackboard203])
-		drawAnimation(kScratchesChunk, 0);
+		vm.drawAnimation(kScratchesChunk, 0);
 	if (flags[kUsedRopeWithTrapdoor206])
-		drawAnimation(kNoShipRopeChunk, 0);
+		vm.drawAnimation(kNoShipRopeChunk, 0);
 	if (flags[kTookRope203])
-		drawAnimation(kNoRopeChunk, 0);
-	drawAnimation(kLogoChunk, _time / kFrameTime % 96);
-	if (_sceneValues[kSeagull])
-		drawAnimation(kSeagullChunk + _sceneValues[kSeagull] - 1, _sceneValues[kSeagullFrame]);
+		vm.drawAnimation(kNoRopeChunk, 0);
+	vm.drawAnimation(kLogoChunk, vm._time / NextBigThingEngine::kFrameTime % 96);
+	if (vm._sceneValues[kSeagull])
+		vm.drawAnimation(kSeagullChunk + vm._sceneValues[kSeagull] - 1, vm._sceneValues[kSeagullFrame]);
 	if (state)
-		drawAnimation(kPoetChunk, _actors[kPoet].frame() + (state == 9 || state == 12 ? face(_speaking && !isPlayerTalking()) : 0));
-	drawActor(false);
+		vm.drawAnimation(kPoetChunk,
+			vm._actors[kPoet].frame() + (state == 9 || state == 12 ? vm.face(vm._speaking && !vm.isPlayerTalking()) : 0));
+	vm.drawActor(false);
 	// What is nearer goes by faster.
-	drawAnimation(kFarRopesChunk, 0, 255, Common::Point((744 - _camera.x) / 2, 0));
-	drawAnimation(kNearRopesChunk, 0, 255, Common::Point(-_camera.x, 0));
+	vm.drawAnimation(kFarRopesChunk, 0, 255, Common::Point((744 - vm._camera.x) / 2, 0));
+	vm.drawAnimation(kNearRopesChunk, 0, 255, Common::Point(-vm._camera.x, 0));
 }
 
-bool NextBigThingEngine::isPoetStill() const {
-	const byte state = _actors[kPoet].state();
+bool Scene203::areActorsStill(const NextBigThingEngine &vm) const {
+	const byte state = vm._actors[kPoet].state();
 	return state == 4 || state == 6 || state == 9 || state == 12;
 }
 
-void NextBigThingEngine::advancePoet() {
-	Actor &poet = _actors[kPoet];
-	const bool called = _sceneValues[kCalled];
+void Scene203::advancePoet(NextBigThingEngine &vm) {
+	Actor &poet = vm._actors[kPoet];
+	const bool called = vm._sceneValues[kCalled];
 	switch (poet.state()) {
 	case 0:
 		return;
@@ -117,10 +150,10 @@ void NextBigThingEngine::advancePoet() {
 		else if (called)
 			poet.set(4);
 		else
-			poet.set(_random.getRandomNumber(9) ? 3 : 1);
+			poet.set(vm._random.getRandomNumber(9) ? 3 : 1);
 		break;
 	case 4:
-		if (!called && !_random.getRandomNumber(14))
+		if (!called && !vm._random.getRandomNumber(14))
 			poet.set(2);
 		break;
 	default:
@@ -128,18 +161,18 @@ void NextBigThingEngine::advancePoet() {
 		break;
 	}
 	if (poet.frame() == 3)
-		playEffect(31 + _random.getRandomBit());
+		vm.playEffect(31 + vm._random.getRandomBit());
 	else if (poet.frame() == 40)
-		playEffect(34);
+		vm.playEffect(34);
 	else if (poet.frame() == 86)
-		playEffect(35);
+		vm.playEffect(35);
 }
 
-void NextBigThingEngine::advancePier() {
+void Scene203::advance(NextBigThingEngine &vm) const {
 	static const uint16 lastFrames[] = {720, 720, 335};
-	advancePoet();
+	advancePoet(vm);
 	// Now and then a seagull flies by, each one a single time.
-	int &seagull = _sceneValues[kSeagull], &frame = _sceneValues[kSeagullFrame], &gone = _sceneValues[kSeagullsGone];
+	int &seagull = vm._sceneValues[kSeagull], &frame = vm._sceneValues[kSeagullFrame], &gone = vm._sceneValues[kSeagullsGone];
 	if (seagull) {
 		if (frame < lastFrames[seagull - 1])
 			++frame;
@@ -147,7 +180,7 @@ void NextBigThingEngine::advancePier() {
 			seagull = 0;
 		return;
 	}
-	for (uint next = _random.getRandomNumber(99) / 4; next < ARRAYSIZE(lastFrames) && !seagull; ++next) {
+	for (uint next = vm._random.getRandomNumber(99) / 4; next < ARRAYSIZE(lastFrames) && !seagull; ++next) {
 		if (!(gone & (1 << next))) {
 			seagull = next + 1;
 			frame = 0;
@@ -156,48 +189,48 @@ void NextBigThingEngine::advancePier() {
 	}
 }
 
-void NextBigThingEngine::pierAction(byte spot, Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene203::performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {
+	byte *flags = vm._state.flags;
 	switch (spot) {
 	case kShipSpot:
-		shipAction(verb, item);
+		shipAction(vm, verb, item);
 		break;
 	case kRopeSpot:
-		ropeAction(verb, item);
+		ropeAction(vm, verb, item);
 		break;
 	case kPoetOfPainSpot:
-		poetAction(verb, item);
+		poetAction(vm, verb, item);
 		break;
 	case kBlackboardSpot:
-		blackboardAction(verb, item);
+		blackboardAction(vm, verb, item);
 		break;
 	case kStudiosSpot:
 		if (verb == kLook)
-			say(25, nextLine(kSeenStudios203, 2));
+			vm.say(25, vm.nextLine(kSeenStudios203, 2));
 		else
-			say(26, nextLine(kWentToStudios203, 2));
+			vm.say(26, vm.nextLine(kWentToStudios203, 2));
 		break;
 	case kZeppelinSpot:
 		if (verb == kLook) {
-			say(27, nextLine(kSeenZeppelin203, 2));
+			vm.say(27, vm.nextLine(kSeenZeppelin203, 2));
 		} else if (!flags[kChapter2Phase]) {
-			say(26, 0);
-			wait(160);
-			say(26, 1);
+			vm.say(26, 0);
+			vm.wait(160);
+			vm.say(26, 1);
 		} else {
-			say(28, 0);
+			vm.say(28, 0);
 		}
 		break;
 	case kGalleonSpot:
 		if (verb == kLook) {
-			say(29, flags[kSeenGalleon203]);
+			vm.say(29, flags[kSeenGalleon203]);
 			if (flags[kSeenGalleon203] == 3) {
-				turnPlayer(4);
-				say(29, 4);
+				vm.turnPlayer(4);
+				vm.say(29, 4);
 			}
 			flags[kSeenGalleon203] = (1 + flags[kSeenGalleon203]) % 4;
 		} else {
-			say(30, 5 + nextLine(kWentToGalleon203, 2));
+			vm.say(30, 5 + vm.nextLine(kWentToGalleon203, 2));
 		}
 		break;
 	default:
@@ -205,207 +238,207 @@ void NextBigThingEngine::pierAction(byte spot, Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::shipAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene203::shipAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	const byte phase = flags[kChapter2Phase];
 	switch (item) {
 	case kNoItem:
 		if (phase) {
-			enter(kFlysShip, 1, _atOnce);
+			vm.enter(kFlysShip, 1, vm._atOnce);
 		} else if (flags[kWentToShip203] == 2) {
-			say(2, 5);
+			vm.say(2, 5);
 		} else {
 			if (flags[kWentToShip203] == 0) {
-				say(2, 0);
-				wait(1000);
-				say(2, 1);
-				wait(2000);
-				say(2, 2);
-				turnPlayer(4);
+				vm.say(2, 0);
+				vm.wait(1000);
+				vm.say(2, 1);
+				vm.wait(2000);
+				vm.say(2, 2);
+				vm.turnPlayer(4);
 			} else {
-				say(2, 4);
-				wait(160);
+				vm.say(2, 4);
+				vm.wait(160);
 			}
-			say(2, 3);
+			vm.say(2, 3);
 			flags[kWentToShip203] = 2;
-			updatePier();
+			updateRoom(vm);
 		}
 		break;
 	case kHat:
-		say(3, 0);
+		vm.say(3, 0);
 		break;
 	case kBat:
 	case kClaw:
 		if (!phase) {
-			say(item == kBat ? 4 : 5, 0);
+			vm.say(item == kBat ? 4 : 5, 0);
 		} else {
-			say(4, 1);
-			wait(160);
-			say(4, 1 + phase);
+			vm.say(4, 1);
+			vm.wait(160);
+			vm.say(4, 1 + phase);
 		}
 		break;
 	case kSoulExtractor:
-		say(6, 0);
+		vm.say(6, 0);
 		break;
 	case kSprayCans:
-		inventoryLine(55, 0);
-		wait(160);
-		inventoryLine(55, 1);
+		vm.inventoryLine(55, 0);
+		vm.wait(160);
+		vm.inventoryLine(55, 1);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::ropeAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene203::ropeAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
-			say(8, !flags[kUsedRope203] ? 0 : 1);
+			vm.say(8, !flags[kUsedRope203] ? 0 : 1);
 		} else {
-			if (nextLine(kUsedRope203, 2)) {
-				say(9, 2);
+			if (vm.nextLine(kUsedRope203, 2)) {
+				vm.say(9, 2);
 			} else {
-				say(9, 0);
-				wait(160);
-				say(9, 1);
+				vm.say(9, 0);
+				vm.wait(160);
+				vm.say(9, 1);
 			}
 		}
 		break;
 	case kClaw:
-		animate(kTakeRopeChunk, 1, 9);
-		playEffect(30, 0.52f);
-		animate(kTakeRopeChunk, 10, 12);
+		vm.animate(kTakeRopeChunk, 1, 9);
+		vm.playEffect(30, 0.52f);
+		vm.animate(kTakeRopeChunk, 10, 12);
 		flags[kTookRope203] = 1;
-		updatePier();
-		take(kRope, 10, 0);
+		updateRoom(vm);
+		vm.take(kRope, 10, 0);
 		break;
 	case kSoulExtractor:
-		inventoryLine(52, 0);
+		vm.inventoryLine(52, 0);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::poetAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene203::poetAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook)
-			say(12, !flags[kTalkedToPoetOfPain203] ? 0 : flags[kTalkedToProfessorFly204] < 4 ? 1 : 0);
+			vm.say(12, !flags[kTalkedToPoetOfPain203] ? 0 : flags[kTalkedToProfessorFly204] < 4 ? 1 : 0);
 		else
-			talkToPoet();
+			talkToPoet(vm);
 		break;
 	case kSaltAndLemon:
 		if (!flags[kTalkedToPoetOfPain203]) {
-			say(14, 0);
+			vm.say(14, 0);
 		} else {
-			removeItem(kSaltAndLemon);
-			walkToSpot(kPoetOfPainSpot);
-			say(14, 1);
-			callPoet();
-			say(91, 1);
-			say(14, 2);
-			_musics[kDayMusic].leave();
-			playMovie("VB16");
-			listenToPoem(14, 23);
+			vm.removeItem(kSaltAndLemon);
+			vm.walkToSpot(kPoetOfPainSpot);
+			vm.say(14, 1);
+			callPoet(vm);
+			vm.say(91, 1);
+			vm.say(14, 2);
+			vm._musics[kDayMusic].leave();
+			vm.playMovie("VB16");
+			listenToPoem(vm, 14, 23);
 			flags[kUsedSaltAndLemonWithPoetOfPain203] = 1;
 		}
 		break;
 	case kSoulExtractor:
 		if (!flags[kTalkedToPoetOfPain203]) {
-			say(14, 0);
+			vm.say(14, 0);
 		} else {
-			removeItem(kSoulExtractor);
-			walkToSpot(kPoetOfPainSpot);
-			say(14, 1);
-			callPoet();
-			say(91, 1);
-			say(15, 0);
-			_musics[kDayMusic].leave();
-			playMovie("VB17");
-			listenToPoem(15, 20);
+			vm.removeItem(kSoulExtractor);
+			vm.walkToSpot(kPoetOfPainSpot);
+			vm.say(14, 1);
+			callPoet(vm);
+			vm.say(91, 1);
+			vm.say(15, 0);
+			vm._musics[kDayMusic].leave();
+			vm.playMovie("VB17");
+			listenToPoem(vm, 15, 20);
 			flags[kUsedSoulExtractorWithPoetOfPain203] = 1;
 		}
 		break;
 	case kBat:
 		if (!flags[kTalkedToPoetOfPain203]) {
-			say(14, 0);
+			vm.say(14, 0);
 		} else if (!flags[kUsedBatWithPoetOfPain203]) {
-			walkToSpot(kPoetOfPainSpot);
-			say(14, 1);
-			callPoet();
-			say(91, 1);
-			say(17, 0);
-			say(17, 1);
-			say(17, 2);
-			say(91, 1);
-			leavePoet();
+			vm.walkToSpot(kPoetOfPainSpot);
+			vm.say(14, 1);
+			callPoet(vm);
+			vm.say(91, 1);
+			vm.say(17, 0);
+			vm.say(17, 1);
+			vm.say(17, 2);
+			vm.say(91, 1);
+			leavePoet(vm);
 			flags[kUsedBatWithPoetOfPain203] = 1;
-			say(17, 3);
+			vm.say(17, 3);
 		} else {
-			say(17, 4);
+			vm.say(17, 4);
 		}
 		break;
 	case kClaw:
 		if (!flags[kTalkedToPoetOfPain203]) {
-			say(14, 0);
+			vm.say(14, 0);
 		} else if (!flags[kUsedClawWithPoetOfPain203]) {
-			walkToSpot(kPoetOfPainSpot);
-			say(14, 1);
-			callPoet();
-			say(91, 1);
-			say(18, 0);
-			say(17, 1);
-			say(18, 1);
-			say(91, 1);
-			leavePoet();
+			vm.walkToSpot(kPoetOfPainSpot);
+			vm.say(14, 1);
+			callPoet(vm);
+			vm.say(91, 1);
+			vm.say(18, 0);
+			vm.say(17, 1);
+			vm.say(18, 1);
+			vm.say(91, 1);
+			leavePoet(vm);
 			flags[kUsedClawWithPoetOfPain203] = 1;
-			say(17, 3);
+			vm.say(17, 3);
 		} else {
-			say(17, 4);
+			vm.say(17, 4);
 		}
 		break;
 	case kRope:
 		if (!flags[kTalkedToPoetOfPain203]) {
-			say(14, 0);
+			vm.say(14, 0);
 		} else if (!flags[kUsedRopeWithPoetOfPain203]) {
-			walkToSpot(kPoetOfPainSpot);
-			say(14, 1);
-			callPoet();
-			say(91, 1);
-			say(19, 0);
-			say(17, 1);
-			say(19, 1);
-			say(91, 1);
-			leavePoet();
-			say(17, 3);
+			vm.walkToSpot(kPoetOfPainSpot);
+			vm.say(14, 1);
+			callPoet(vm);
+			vm.say(91, 1);
+			vm.say(19, 0);
+			vm.say(17, 1);
+			vm.say(19, 1);
+			vm.say(91, 1);
+			leavePoet(vm);
+			vm.say(17, 3);
 			flags[kUsedRopeWithPoetOfPain203] = 1;
 		} else {
-			say(17, 4);
+			vm.say(17, 4);
 		}
 		break;
 	case kSprayCans:
 		if (!flags[kTalkedToPoetOfPain203]) {
-			say(14, 0);
+			vm.say(14, 0);
 		} else if (!flags[kUsedSprayCansWithPoetOfPain203]) {
-			walkToSpot(kPoetOfPainSpot);
-			say(14, 1);
-			callPoet();
-			say(91, 1);
-			say(20, 0);
-			say(20, 1);
-			say(20, 2);
-			say(20, 3);
-			wait(160);
-			say(20, 4);
-			leavePoet();
-			say(20, 5);
+			vm.walkToSpot(kPoetOfPainSpot);
+			vm.say(14, 1);
+			callPoet(vm);
+			vm.say(91, 1);
+			vm.say(20, 0);
+			vm.say(20, 1);
+			vm.say(20, 2);
+			vm.say(20, 3);
+			vm.wait(160);
+			vm.say(20, 4);
+			leavePoet(vm);
+			vm.say(20, 5);
 			flags[kUsedSprayCansWithPoetOfPain203] = 1;
 		} else {
-			say(20, 6);
+			vm.say(20, 6);
 		}
 		break;
 	default:
@@ -413,50 +446,50 @@ void NextBigThingEngine::poetAction(Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::blackboardAction(Verb verb, byte item) {
-	byte *flags = _state.flags;
+void Scene203::blackboardAction(NextBigThingEngine &vm, Verb verb, byte item) {
+	byte *flags = vm._state.flags;
 	switch (item) {
 	case kNoItem:
 		if (verb == kLook) {
 			if (!flags[kUsedClawWithBlackboard203]) {
-				say(21, 0);
-				if (flags[kSeenBlackboard203] && _random.getRandomNumber(99) >= 25)
+				vm.say(21, 0);
+				if (flags[kSeenBlackboard203] && vm._random.getRandomNumber(99) >= 25)
 					return;
-				wait(160);
+				vm.wait(160);
 				flags[kSeenBlackboard203] = 1;
-				say(21, 1);
+				vm.say(21, 1);
 			} else {
-				say(21, 2);
+				vm.say(21, 2);
 			}
 		} else {
-			say(22, _random.getRandomNumber(2));
+			vm.say(22, vm._random.getRandomNumber(2));
 		}
 		break;
 	case kSprayCans:
-		inventoryLine(55, 0);
-		wait(160);
-		inventoryLine(55, 1);
+		vm.inventoryLine(55, 0);
+		vm.wait(160);
+		vm.inventoryLine(55, 1);
 		break;
 	case kClaw:
 		if (!flags[kTalkedToPoetOfPain203]) {
-			speak(TextStore::textId(0, 53, 0));
+			vm.speak(TextStore::textId(0, 53, 0));
 		} else {
-			_held = 0;
-			walkToSpot(kBlackboardSpot);
-			say(23, 2);
-			animate(kScratchChunk, 1, 9);
-			playStep(0.35f, -1, true);
-			animate(kScratchChunk, 10, 14);
-			playEffect(36, 0.35f);
-			animate(kScratchChunk, 15, 24);
+			vm._held = 0;
+			vm.walkToSpot(kBlackboardSpot);
+			vm.say(23, 2);
+			vm.animate(kScratchChunk, 1, 9);
+			vm.playStep(0.35f, -1, true);
+			vm.animate(kScratchChunk, 10, 14);
+			vm.playEffect(36, 0.35f);
+			vm.animate(kScratchChunk, 15, 24);
 			flags[kUsedClawWithBlackboard203] = 1;
-			updatePier();
-			_musics[kDayMusic].leave();
-			playMovie("VB15");
-			placePlayer(_room.hotspots[kPoetOfPainSpot].walkPoint, _room.hotspots[kPoetOfPainSpot].facing);
-			_sceneValues[kCalled] = 1;
-			_actors[kPoet].set(9);
-			listenToPoem(23, 20);
+			updateRoom(vm);
+			vm._musics[kDayMusic].leave();
+			vm.playMovie("VB15");
+			vm.placePlayer(vm._room.hotspots[kPoetOfPainSpot].walkPoint, vm._room.hotspots[kPoetOfPainSpot].facing);
+			vm._sceneValues[kCalled] = 1;
+			vm._actors[kPoet].set(9);
+			listenToPoem(vm, 23, 20);
 		}
 		break;
 	default:
@@ -464,124 +497,124 @@ void NextBigThingEngine::blackboardAction(Verb verb, byte item) {
 	}
 }
 
-void NextBigThingEngine::setUpPoetDialogue() {
-	const byte *flags = _state.flags;
-	_dialogue.clear();
+void Scene203::setUpPoetDialogue(NextBigThingEngine &vm) {
+	const byte *flags = vm._state.flags;
+	vm._dialogue.clear();
 	if (flags[kTalkedToProfessorFly204] < 4)
-		_dialogue.setOption(0, 0, true, 1, 92, 0, 93, 0);
+		vm._dialogue.setOption(0, 0, true, 1, 92, 0, 93, 0);
 	if (flags[kChapter2Phase] == 2) {
 		if (!flags[kAsked204_92_23])
-			_dialogue.setOption(0, 1, true, 0, 92, 1, 93, 1);
+			vm._dialogue.setOption(0, 1, true, 0, 92, 1, 93, 1);
 		else
-			_dialogue.setOption(0, 2, true, 0, 92, 2, 93, 2);
+			vm._dialogue.setOption(0, 2, true, 0, 92, 2, 93, 2);
 	}
-	_dialogue.setOption(0, 3, true, 2, 92, 10);
+	vm._dialogue.setOption(0, 3, true, 2, 92, 10);
 	if (!flags[kAsked203_92_11])
-		_dialogue.setOption(0, 4, true, 0, 92, 11, 93, 11);
+		vm._dialogue.setOption(0, 4, true, 0, 92, 11, 93, 11);
 	else
-		_dialogue.setOption(0, 5, true, 3, 92, 12);
-	_dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 20, 93, 20);
-	_dialogue.setOption(1, 0, true, 1, 94, 0);
+		vm._dialogue.setOption(0, 5, true, 3, 92, 12);
+	vm._dialogue.setOption(0, 19, true, Dialogue::kEnd, 92, 20, 93, 20);
+	vm._dialogue.setOption(1, 0, true, 1, 94, 0);
 	if (flags[kUsedClawWithBlackboard203] == 1)
-		_dialogue.setOption(1, 1, true, 1, 94, 1);
+		vm._dialogue.setOption(1, 1, true, 1, 94, 1);
 	if (flags[kUsedSoulExtractorWithPoetOfPain203] == 1)
-		_dialogue.setOption(1, 2, true, 1, 94, 2);
+		vm._dialogue.setOption(1, 2, true, 1, 94, 2);
 	if (flags[kUsedSaltAndLemonWithPoetOfPain203] == 1)
-		_dialogue.setOption(1, 3, true, 1, 94, 3);
-	_dialogue.setOption(1, 4, true, 1, 94, 4, 95, 4);
+		vm._dialogue.setOption(1, 3, true, 1, 94, 3);
+	vm._dialogue.setOption(1, 4, true, 1, 94, 4, 95, 4);
 	if (!flags[kUsedClawWithBlackboard203] || !flags[kUsedSoulExtractorWithPoetOfPain203] || !flags[kUsedSaltAndLemonWithPoetOfPain203])
-		_dialogue.setOption(1, 5, true, 1, 94, 5, 95, 5);
-	_dialogue.setOption(1, 6, true, 0, 94, 6);
-	_dialogue.setOption(2, 2, true, 2, 94, 12, 95, 12);
-	_dialogue.setOption(2, 0, false, 2, 94, 10, 95, 10);
-	_dialogue.setOption(2, 1, false, 2, 94, 11, 95, 11);
-	_dialogue.setOption(2, 7, false, 2, 94, 20, 95, 20);
-	_dialogue.setOption(2, 8, false, 2, 94, 21, 95, 21);
-	_dialogue.setOption(2, 9, false, 2, 94, 23, 95, 20);
-	_dialogue.setOption(2, 10, false, 2, 94, 25, 95, 25);
+		vm._dialogue.setOption(1, 5, true, 1, 94, 5, 95, 5);
+	vm._dialogue.setOption(1, 6, true, 0, 94, 6);
+	vm._dialogue.setOption(2, 2, true, 2, 94, 12, 95, 12);
+	vm._dialogue.setOption(2, 0, false, 2, 94, 10, 95, 10);
+	vm._dialogue.setOption(2, 1, false, 2, 94, 11, 95, 11);
+	vm._dialogue.setOption(2, 7, false, 2, 94, 20, 95, 20);
+	vm._dialogue.setOption(2, 8, false, 2, 94, 21, 95, 21);
+	vm._dialogue.setOption(2, 9, false, 2, 94, 23, 95, 20);
+	vm._dialogue.setOption(2, 10, false, 2, 94, 25, 95, 25);
 	static const byte among[] = {0, 1, 7, 8, 9, 10};
-	_dialogue.showOptions(2, 2, among, _random);
-	_dialogue.setOption(2, 3, false, 2, 94, 13, 95, 13);
-	_dialogue.setOption(2, 4, false, 2, 94, 14, 95, 14);
-	_dialogue.setOption(2, 5, false, 2, 94, 15, 95, 15);
-	_dialogue.setOption(2, 6, false, 2, 94, 16, 95, 12);
-	_dialogue.setOption(2, 19, true, 0, 94, 26);
-	_dialogue.setOption(3, 0, false, 3, 96, 0, 97, 0);
-	_dialogue.setOption(3, 1, false, 3, 96, 1, 97, 1);
-	_dialogue.setOption(3, 2, false, 3, 96, 2, 97, 2);
-	_dialogue.setOption(3, 3, false, 3, 96, 3, 97, 3);
-	_dialogue.setOption(3, 4, false, 3, 96, 4, 97, 4);
-	_dialogue.showOptions(3, 3, 5, _random);
-	_dialogue.setOption(3, 19, true, 0, 96, 10);
+	vm._dialogue.showOptions(2, 2, among, vm._random);
+	vm._dialogue.setOption(2, 3, false, 2, 94, 13, 95, 13);
+	vm._dialogue.setOption(2, 4, false, 2, 94, 14, 95, 14);
+	vm._dialogue.setOption(2, 5, false, 2, 94, 15, 95, 15);
+	vm._dialogue.setOption(2, 6, false, 2, 94, 16, 95, 12);
+	vm._dialogue.setOption(2, 19, true, 0, 94, 26);
+	vm._dialogue.setOption(3, 0, false, 3, 96, 0, 97, 0);
+	vm._dialogue.setOption(3, 1, false, 3, 96, 1, 97, 1);
+	vm._dialogue.setOption(3, 2, false, 3, 96, 2, 97, 2);
+	vm._dialogue.setOption(3, 3, false, 3, 96, 3, 97, 3);
+	vm._dialogue.setOption(3, 4, false, 3, 96, 4, 97, 4);
+	vm._dialogue.showOptions(3, 3, 5, vm._random);
+	vm._dialogue.setOption(3, 19, true, 0, 96, 10);
 }
 
-void NextBigThingEngine::callPoet() {
-	_sceneValues[kCalled] = 1;
-	waitForActor(kPoet, 4);
-	_actors[kPoet].set(8);
-	waitForActor(kPoet, 9);
+void Scene203::callPoet(NextBigThingEngine &vm) {
+	vm._sceneValues[kCalled] = 1;
+	vm.waitForActor(kPoet, 4);
+	vm._actors[kPoet].set(8);
+	vm.waitForActor(kPoet, 9);
 }
 
-void NextBigThingEngine::leavePoet() {
-	_actors[kPoet].set(10);
-	_sceneValues[kCalled] = 0;
+void Scene203::leavePoet(NextBigThingEngine &vm) {
+	vm._actors[kPoet].set(10);
+	vm._sceneValues[kCalled] = 0;
 }
 
-void NextBigThingEngine::recitePoem(uint row, uint variant, bool thinks) {
+void Scene203::recitePoem(NextBigThingEngine &vm, uint row, uint variant, bool thinks) {
 	if (thinks) {
-		_actors[kPoet].set(10);
-		waitForActor(kPoet, 4);
-		_actors[kPoet].set(5);
-		waitForActor(kPoet, 6);
-		wait(1000 + _random.getRandomNumber(499));
-		_actors[kPoet].set(7);
-		waitForActor(kPoet, 4);
-		_actors[kPoet].set(8);
-		waitForActor(kPoet, 9);
+		vm._actors[kPoet].set(10);
+		vm.waitForActor(kPoet, 4);
+		vm._actors[kPoet].set(5);
+		vm.waitForActor(kPoet, 6);
+		vm.wait(1000 + vm._random.getRandomNumber(499));
+		vm._actors[kPoet].set(7);
+		vm.waitForActor(kPoet, 4);
+		vm._actors[kPoet].set(8);
+		vm.waitForActor(kPoet, 9);
 	}
-	_actors[kPoet].set(11);
-	waitForActor(kPoet, 12);
-	say(row, variant);
-	_actors[kPoet].set(13);
-	waitForActor(kPoet, 9);
+	vm._actors[kPoet].set(11);
+	vm.waitForActor(kPoet, 12);
+	vm.say(row, variant);
+	vm._actors[kPoet].set(13);
+	vm.waitForActor(kPoet, 9);
 }
 
-void NextBigThingEngine::listenToPoem(uint row, uint variant) {
+void Scene203::listenToPoem(NextBigThingEngine &vm, uint row, uint variant) {
 	for (uint i = 20; i <= 22; ++i)
-		say(14, i);
-	recitePoem(row, variant, true);
-	say(14, 24);
-	say(14, 25);
-	leavePoet();
-	leaveTheme();
+		vm.say(14, i);
+	recitePoem(vm, row, variant, true);
+	vm.say(14, 24);
+	vm.say(14, 25);
+	leavePoet(vm);
+	vm.leaveTheme();
 }
 
-void NextBigThingEngine::askPoet() {
-	setUpPoetDialogue();
-	_inConversation = true;
-	while (running()) {
-		const int option = choose();
+void Scene203::askPoet(NextBigThingEngine &vm) {
+	setUpPoetDialogue(vm);
+	vm._inConversation = true;
+	while (vm.running()) {
+		const int option = vm.choose();
 		if (option < 0) {
-			say(92, 20);
-			say(93, 20);
+			vm.say(92, 20);
+			vm.say(93, 20);
 			break;
 		}
-		poetReply(_dialogue.menu(), option);
-		if (!_dialogue.advance())
+		poetReply(vm, vm._dialogue.menu(), option);
+		if (!vm._dialogue.advance())
 			break;
 	}
-	_inConversation = false;
+	vm._inConversation = false;
 }
 
-void NextBigThingEngine::poetReply(uint menu, uint option) {
-	byte *flags = _state.flags;
+void Scene203::poetReply(NextBigThingEngine &vm, uint menu, uint option) {
+	byte *flags = vm._state.flags;
 	switch (menu * 100 + option) {
 	case 2:
-		say(92, 3);
+		vm.say(92, 3);
 		break;
 	case 3:
 		if (!flags[kAsked203_92_10]) {
-			say(93, 10);
+			vm.say(93, 10);
 			flags[kAsked203_92_10] = 1;
 		}
 		break;
@@ -591,58 +624,58 @@ void NextBigThingEngine::poetReply(uint menu, uint option) {
 	case 5:
 		if (flags[kAsked203_92_12])
 			return;
-		say(92, 13);
+		vm.say(92, 13);
 		flags[kAsked203_92_12] = 1;
 		break;
 	case 100:
-		recitePoem(91, 3, false);
+		recitePoem(vm, 91, 3, false);
 		break;
 	case 101:
-		recitePoem(23, 20, false);
+		recitePoem(vm, 23, 20, false);
 		break;
 	case 102:
-		recitePoem(15, 20, false);
+		recitePoem(vm, 15, 20, false);
 		break;
 	case 103:
-		recitePoem(14, 23, false);
+		recitePoem(vm, 14, 23, false);
 		break;
 	case 202:
 	case 203:
 	case 204:
 	case 205:
-		_dialogue.showOption(2, option + 1);
+		vm._dialogue.showOption(2, option + 1);
 		break;
 	case 206:
-		_dialogue.showOption(2, 3);
+		vm._dialogue.showOption(2, 3);
 		break;
 	default:
 		break;
 	}
 }
 
-void NextBigThingEngine::talkToPoet() {
-	byte *flags = _state.flags;
+void Scene203::talkToPoet(NextBigThingEngine &vm) {
+	byte *flags = vm._state.flags;
 	if (!flags[kTalkedToPoetOfPain203]) {
-		playPoetTheme(0);
-		say(90, 0);
-		callPoet();
-		say(91, 2);
-		recitePoem(91, 3, true);
-		say(90, 4);
-		say(91, 4);
-		say(90, 5);
+		vm.playPoetTheme(0);
+		vm.say(90, 0);
+		callPoet(vm);
+		vm.say(91, 2);
+		recitePoem(vm, 91, 3, true);
+		vm.say(90, 4);
+		vm.say(91, 4);
+		vm.say(90, 5);
 		flags[kTalkedToPoetOfPain203] = 1;
 	} else {
 		byte &greeting = flags[kTalkedToPoetOfPain203_2];
-		playPoetTheme(kAnywhere);
-		say(90, 10);
-		callPoet();
-		say(91, 10 + greeting);
+		vm.playPoetTheme(kAnywhere);
+		vm.say(90, 10);
+		callPoet(vm);
+		vm.say(91, 10 + greeting);
 		greeting = (greeting + 1) % 6;
-		askPoet();
+		askPoet(vm);
 	}
-	leavePoet();
-	leaveTheme();
+	leavePoet(vm);
+	vm.leaveTheme();
 }
 
 } // End of namespace NextBigThing
