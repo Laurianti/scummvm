@@ -33,6 +33,7 @@ public:
 	void enter(NextBigThingEngine &vm, uint way, bool atOnce) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void advanceRoomSound(NextBigThingEngine &vm, uint) const override { vm.keepPartyMusic(); }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

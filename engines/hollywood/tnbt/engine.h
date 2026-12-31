@@ -372,9 +372,9 @@ private:
 	void chapter1Goals(byte *goals) const;
 	void chapter1Hint();
 	void updateChapter1Sounds();
-	void advanceChapter1Sounds();
 	void playPartyMusic(float volume, float side);
 	void keepNightMusic(uint elapsed);
+	void keepPartyMusic();
 	// Which of the two records is on the phonograph of the office.
 	uint officeRecord() const;
 	void resumeOfficeRecord();

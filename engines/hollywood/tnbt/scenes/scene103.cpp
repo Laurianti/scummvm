@@ -44,6 +44,7 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 11 || position.y < 767; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void advanceRoomSound(NextBigThingEngine &vm, uint) const override { vm.keepPartyMusic(); }
 
 private:
 	static bool isHostStill(const NextBigThingEngine &vm);

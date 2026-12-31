@@ -51,6 +51,7 @@ public:
 	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	void startRoomSound(NextBigThingEngine &vm) const override { vm._musics[kNightMusic].leave(); }
+	void advanceRoomSound(NextBigThingEngine &vm, uint) const override { vm.keepPartyMusic(); }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

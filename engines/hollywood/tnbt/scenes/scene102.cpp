@@ -507,6 +507,7 @@ void Scene102::philReply(NextBigThingEngine &vm, uint menu, uint option) {
 
 void Scene102::advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const {
 	vm.keepNightMusic(elapsed);
+	vm.keepPartyMusic();
 	// One can hear Tobby in its house.
 	const int x = vm._state.position.x;
 	if (vm._state.flags[kTakenNotebook] || x <= 850 || x >= 1100 || (vm._growl && vm._growl->isPlaying()))

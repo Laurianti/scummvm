@@ -48,6 +48,7 @@ public:
 	bool isCovered(byte, Common::Point position, byte) const override { return position.x > 598 && position.y < 417; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	void startRoomSound(NextBigThingEngine &vm) const override { vm._musics[vm.officeRecord()].leave(); }
+	void advanceRoomSound(NextBigThingEngine &vm, uint) const override { vm.keepPartyMusic(); }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

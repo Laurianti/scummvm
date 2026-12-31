@@ -131,7 +131,6 @@ void NextBigThingEngine::advanceSounds(uint elapsed) {
 		if (!_room.id || _movie)
 			continue;
 		switch (chapter()) {
-		case 1: advanceChapter1Sounds(); break;
 		case 3: advanceChapter3Sounds(kStep); break;
 		case 4: advanceChapter4Sounds(kStep); break;
 		case 5: advanceChapter5Sounds(kStep); break;

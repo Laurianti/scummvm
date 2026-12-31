@@ -108,15 +108,15 @@ void NextBigThingEngine::updateChapter1Sounds() {
 		music.fadeTo(0, kMusicFade);
 }
 
-void NextBigThingEngine::advanceChapter1Sounds() {
-	const PartyPlace *place = findPartyPlace(_state.room);
-	if (place && place->music && !_musics[kPartyMusic].isPlaying())
-		playPartyMusic(place->music, place->side);
-}
-
 void NextBigThingEngine::keepNightMusic(uint elapsed) {
 	if (!_quiet && !_musics[kThemeMusic].isPlaying() && _musics[kNightMusic].isOver(elapsed, _random))
 		playMusic(kNightMusic, 5 + _random.getRandomBit(), kMusicVolume, 0.5f, kMusicFade);
+}
+
+void NextBigThingEngine::keepPartyMusic() {
+	const PartyPlace *place = findPartyPlace(_state.room);
+	if (place && !_musics[kPartyMusic].isPlaying())
+		playPartyMusic(place->music, place->side);
 }
 
 uint NextBigThingEngine::officeRecord() const {
