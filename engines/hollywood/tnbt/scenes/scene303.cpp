@@ -44,6 +44,7 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override;
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -496,6 +497,11 @@ void Scene303::leaveTempleGuard(NextBigThingEngine &vm, bool walksBack) {
 	vm.playStep(0.48f);
 	vm.animate(kGoToGuardChunk, 41, 42);
 	vm._sceneValues[kGuardCalled] = 0;
+}
+
+void Scene303::startRoomSound(NextBigThingEngine &vm) const {
+	if (!vm._state.flags[kTookBookOfTheDead303])
+		vm.playNoise(0, 11, kNoiseVolume);
 }
 
 } // End of namespace NextBigThing

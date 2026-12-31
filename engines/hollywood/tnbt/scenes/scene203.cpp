@@ -42,6 +42,8 @@ public:
 	bool areActorsStill(const NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override;
+	void advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const override { vm.keepMusic(kDayMusic, 16, kMusicVolume, elapsed); }
 
 private:
 	static void showPoet(NextBigThingEngine &vm, bool there);
@@ -685,6 +687,12 @@ void Scene203::talkToPoet(NextBigThingEngine &vm) {
 	}
 	leavePoet(vm);
 	vm.leaveTheme();
+}
+
+void Scene203::startRoomSound(NextBigThingEngine &vm) const {
+	vm._noises[0].stop();
+	vm._noises[1].stop();
+	vm.setNoise(2, 2, 0.2f, 0.3f);
 }
 
 } // End of namespace NextBigThing

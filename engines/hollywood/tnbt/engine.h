@@ -375,8 +375,13 @@ private:
 	void chapter1Goals(byte *goals) const;
 	void chapter1Hint();
 	void updateChapter1Sounds();
-	void advanceChapter1Sounds(uint elapsed);
+	void advanceChapter1Sounds();
 	void playPartyMusic(float volume, float side);
+	void keepNightMusic(uint elapsed);
+	// Which of the two records is on the phonograph of the office.
+	uint officeRecord() const;
+	void resumeOfficeRecord();
+	void keepOfficeRecord(uint elapsed);
 	void examineChapter1(byte item);
 	void combineChapter1(byte item);
 	void endChapter1();
@@ -389,7 +394,7 @@ private:
 	void chapter2Goals(byte *goals) const;
 	void chapter2Hint();
 	void updateChapter2Sounds();
-	void advanceChapter2Sounds(uint elapsed);
+	void playDayNoises();
 	void chapter2MovieCue(const Common::String &name, uint frame);
 	void playPoetTheme(uint32 start);
 	void leaveTheme();
@@ -413,9 +418,6 @@ private:
 	void chapter5Goals(byte *goals) const;
 	void chapter5Hint();
 	void secondDreamHint();
-	// The channel for the music of the place, and the piece that goes on there now, or 0.
-	uint dreamMusic() const;
-	uint dreamPiece() const;
 	void updateChapter5Sounds();
 	void advanceChapter5Sounds(uint elapsed);
 	void chapter5MovieCue(const Common::String &name, uint frame);

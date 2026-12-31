@@ -55,6 +55,8 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 785; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	uint musicChannel() const override { return kFilmSetMusic; }
+	uint musicPiece(const NextBigThingEngine &) const override { return 3; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

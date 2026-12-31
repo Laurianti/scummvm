@@ -57,6 +57,8 @@ public:
 	bool areActorsStill(const NextBigThingEngine &vm) const override { return isFlyStill(vm) && isVisitorStill(vm); }
 	void draw(NextBigThingEngine &vm) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override;
+	void advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const override;
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -969,6 +971,18 @@ void Scene204::flyReply(NextBigThingEngine &vm, uint menu, uint option) {
 	default:
 		break;
 	}
+}
+
+void Scene204::startRoomSound(NextBigThingEngine &vm) const {
+	if (!vm._state.flags[kVisitedRoom204])
+		return;
+	vm._noises[2].stop();
+	vm.setNoise(0, 76, 0.06f, 0.5f);
+}
+
+void Scene204::advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const {
+	vm.keepMusic(kShipMusic, 17, 0.7f, elapsed);
+	vm._noises[0].setSide(0.45f - 0.4f * vm._camera.x / 1248);
 }
 
 } // End of namespace NextBigThing

@@ -53,6 +53,8 @@ public:
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 643; }
 	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 16 || position.y < 643; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override;
+	uint musicChannel() const override { return kStudioMusic; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -647,6 +649,13 @@ void Scene515::anneMarieReply(NextBigThingEngine &vm, uint option) {
 		vm._actors[kAnneMarie].set(kTakesTomTom);
 		updateRoom(vm);
 	}
+}
+
+void Scene515::startRoomSound(NextBigThingEngine &vm) const {
+	// This piece has no end.
+	const uint32 start = vm._musics[kStudioMusic].position();
+	vm.playTheme(115, kMusicVolume, start ? kMusicFade : 500, start, kStudioMusic);
+	vm._musics[kStudioMusic].setPiece(115, start, 0);
 }
 
 } // End of namespace NextBigThing

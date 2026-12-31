@@ -41,6 +41,8 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	bool isCovered(byte cover, Common::Point, byte zone) const override { return cover != 10 || zone == 26; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override { vm.playDayNoises(); }
+	void advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const override { vm.keepMusic(kDayMusic, 16, kMusicVolume, elapsed); }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

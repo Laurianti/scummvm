@@ -45,6 +45,7 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 744; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override;
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -520,6 +521,14 @@ void Scene502::spencerReply(NextBigThingEngine &vm, uint menu, uint option) {
 	default:
 		break;
 	}
+}
+
+void Scene502::startRoomSound(NextBigThingEngine &vm) const {
+	// When Liz comes through the painting they start in the movie.
+	if (vm._way == 2)
+		return;
+	vm.playNoise(0, 56, 0.8f);
+	vm.playNoise(1, 57, 0.8f);
 }
 
 } // End of namespace NextBigThing

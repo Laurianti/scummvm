@@ -31,15 +31,7 @@ void NextBigThingEngine::startChapter4() {
 }
 
 void NextBigThingEngine::updateChapter4Sounds() {
-	// The wind, the refrigerators or the parakeet.
 	_noises[0].stop();
-	if (_state.room == kBalcony)
-		playNoise(0, 0, 0.3f);
-	else if (_state.room == kColdRoom)
-		playNoise(0, 1, 1);
-	else if (_state.room == kTrophyRoom && !_state.flags[kUsedPistolWithBox405])
-		playNoise(0, 2, kNoiseVolume, 0.3f);
-
 	if (_state.room == kArmchair) {
 		_musics[kZeppelinMusic].leave();
 		if (_state.flags[kVisitedRoom421])
@@ -67,8 +59,6 @@ void NextBigThingEngine::advanceChapter4Sounds(uint elapsed) {
 		keepMusic(kTrophyRoomMusic, 12, kMusicVolume, elapsed);
 	else if (_state.room != kArmchair)
 		keepMusic(kZeppelinMusic, 9 + _random.getRandomNumber(2), kMusicVolume, elapsed);
-	if (_state.room == kBalcony && !_random.getRandomNumber(79))
-		playEffect(4 + _random.getRandomBit(), _random.getRandomNumber(7) / 10.0f, _random.getRandomNumber(4) / 10.0f);
 }
 
 void NextBigThingEngine::playArmchairMusic() {

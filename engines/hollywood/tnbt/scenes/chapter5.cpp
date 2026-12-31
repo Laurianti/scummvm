@@ -45,89 +45,23 @@ bool NextBigThingEngine::isSecondDream() const {
 	return chapter() == 5 && _state.room >= kOtherElevatorPanel;
 }
 
-uint NextBigThingEngine::dreamMusic() const {
-	// Nobody ever plays anything in the machine hall, where one hears only strange sounds.
-	switch (_state.room) {
-	case kCrocodile: return kCrocodileMusic;
-	case kBallroom:
-	case kMachineHall: return kOrchestraMusic;
-	case kQueeniesStudio:
-	case kPianoRoom: return kStudioMusic;
-	case kJungle:
-	case kOtherJungle: return kJungleMusic;
-	case kFilmSet:
-	case kOtherFilmSet: return kFilmSetMusic;
-	default: return kMusicCount;
-	}
-}
-
-uint NextBigThingEngine::dreamPiece() const {
-	// Some of them have to wait for the story.
-	const byte *flags = _state.flags;
-	switch (_state.room) {
-	case kCrocodile: return flags[kVisitedRoom503] ? 1 : 0;
-	case kBallroom: return flags[kOrchestraPiece504] < kNoOrchestraPiece ? flags[kOrchestraPiece504] : 0;
-	case kQueeniesStudio: return flags[kSeenCanvas505] ? 2 : 0;
-	case kFilmSet: return flags[kVisitedRoom507] ? 3 : 0;
-	case kOtherFilmSet: return 3;
-	case kOtherJungle: return 97;
-	default: return 0;
-	}
-}
-
 void NextBigThingEngine::updateChapter5Sounds() {
-	const uint channel = dreamMusic(), piece = dreamPiece();
+	const uint channel = _scene->musicChannel(), piece = _scene->musicPiece(*this);
 	for (Music &music : _musics)
 		music.leave();
 	if (piece && _musics[channel].sample() == piece)
 		resumeMusic(channel, kMusicVolume);
-
 	_noises[0].stop();
 	_noises[1].stop();
-	switch (_state.room) {
-	case kBathroom:
-		// When Liz comes through the painting they start in the movie.
-		if (_way != 2) {
-			playNoise(0, 56, 0.8f);
-			playNoise(1, 57, 0.8f);
-		}
-		break;
-	case kCrocodile:
-		playNoise(0, 58, 0.5f);
-		break;
-	case kBallroom:
-		playNoise(0, 59, 0.3f);
-		break;
-	case kFlowerpot:
-		startInstruments();
-		break;
-	case kMachineHall:
-		playNoise(0, 99, 0.7f);
-		break;
-	case kPianoRoom: {
-		// This piece has no end.
-		const uint32 start = _musics[kStudioMusic].position();
-		playTheme(115, kMusicVolume, start ? kMusicFade : 500, start, kStudioMusic);
-		_musics[kStudioMusic].setPiece(115, start, 0);
-		break;
-	}
-	case kOtherJungle:
-		// The first time there are only its strange sounds for a while.
-		if (!_state.flags[kVisitedRoom516])
-			_musics[kJungleMusic].startWithSilence();
-		break;
-	default:
-		break;
-	}
 }
 
 void NextBigThingEngine::advanceChapter5Sounds(uint elapsed) {
-	const uint channel = dreamMusic(), piece = dreamPiece();
+	const uint channel = _scene->musicChannel(), piece = _scene->musicPiece(*this);
 	if (piece)
 		keepMusic(channel, piece, kMusicVolume, elapsed);
 	// Where the music is over something strange makes a sound now and then.
 	const bool heard = _dreamSound && _dreamSound->isPlaying();
-	if (channel < kMusicCount && !_musics[channel].isPlaying() && !heard && !_random.getRandomNumber(99)) {
+	if (channel != kNoMusic && !_musics[channel].isPlaying() && !heard && !_random.getRandomNumber(99)) {
 		const uint sample = 30 + 2 * _random.getRandomNumber(12);
 		_dreamSound = &playEffect(sample, 0.5f, 0.4f * kQuiet);
 		playEffect(sample + 1, 0.5f, 0.6f * kQuiet);

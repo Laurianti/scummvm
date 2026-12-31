@@ -44,6 +44,8 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 785; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	uint musicChannel() const override { return kFilmSetMusic; }
+	uint musicPiece(const NextBigThingEngine &vm) const override { return vm._state.flags[kVisitedRoom507] ? 3 : 0; }
 
 private:
 	static void cactusAction(NextBigThingEngine &vm, Verb verb, byte item);

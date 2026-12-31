@@ -44,6 +44,9 @@ public:
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 879; }
 	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 7 || position.y < 907; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override;
+	uint musicChannel() const override { return kJungleMusic; }
+	uint musicPiece(const NextBigThingEngine &) const override { return 97; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -403,6 +406,12 @@ void Scene516::jungleDanReply(NextBigThingEngine &vm, uint menu, uint option) {
 	default:
 		break;
 	}
+}
+
+void Scene516::startRoomSound(NextBigThingEngine &vm) const {
+	// The first time there are only its strange sounds for a while.
+	if (!vm._state.flags[kVisitedRoom516])
+		vm._musics[kJungleMusic].startWithSilence();
 }
 
 } // End of namespace NextBigThing

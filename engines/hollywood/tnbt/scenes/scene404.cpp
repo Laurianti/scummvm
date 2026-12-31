@@ -41,6 +41,7 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override { vm.playNoise(0, 1, 1); }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

@@ -50,6 +50,7 @@ public:
 	uint isBehind(const NextBigThingEngine &, Common::Point position, byte) const override { return position.y < 850; }
 	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override { vm._musics[kNightMusic].leave(); }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

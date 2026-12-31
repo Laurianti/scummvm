@@ -31,57 +31,21 @@ void NextBigThingEngine::startChapter2() {
 }
 
 void NextBigThingEngine::updateChapter2Sounds() {
-	const byte *flags = _state.flags;
-	const uint music = _state.room == kFlysShip ? kShipMusic : _state.room == kStoreroom ? kStoreroomMusic : kDayMusic;
 	// The way from the front door to the storeroom is a movie, and the music changes there.
-	if (_state.room != kStoreroom || _way != 3) {
-		for (uint i = kDayMusic; i <= kStoreroomMusic; ++i) {
-			if (i != music)
-				_musics[i].leave();
-		}
-		resumeMusic(music, music == kShipMusic ? 0.7f : kMusicVolume);
+	if (_state.room == kStoreroom && _way == 3)
+		return;
+	const uint music = _state.room == kFlysShip ? kShipMusic : _state.room == kStoreroom ? kStoreroomMusic : kDayMusic;
+	for (uint i = kDayMusic; i <= kStoreroomMusic; ++i) {
+		if (i != music)
+			_musics[i].leave();
 	}
-	switch (_state.room) {
-	case kPier:
-		_noises[0].stop();
-		_noises[1].stop();
-		setNoise(2, 2, 0.2f, 0.3f);
-		break;
-	case kFlysShip:
-		if (flags[kVisitedRoom204]) {
-			_noises[2].stop();
-			setNoise(0, 76, 0.06f, 0.5f);
-		}
-		break;
-	case kStoreroom:
-		if (flags[kVisitedRoom206]) {
-			_noises[0].stop();
-			_noises[1].stop();
-			setNoise(2, 3, 0.5f, 0.3f);
-		}
-		break;
-	default:
-		_noises[2].stop();
-		setNoise(0, 0, kNoiseVolume, 0.5f);
-		setNoise(1, 1, kNoiseVolume, 0.5f);
-		break;
-	}
+	resumeMusic(music, music == kShipMusic ? 0.7f : kMusicVolume);
 }
 
-void NextBigThingEngine::advanceChapter2Sounds(uint elapsed) {
-	switch (_state.room) {
-	case kFlysShip:
-		keepMusic(kShipMusic, 17, 0.7f, elapsed);
-		_noises[0].setSide(0.45f - 0.4f * _camera.x / 1248);
-		break;
-	case kStoreroom:
-		if (_state.flags[kVisitedRoom206])
-			keepMusic(kStoreroomMusic, 15, kMusicVolume, elapsed);
-		break;
-	default:
-		keepMusic(kDayMusic, 16, kMusicVolume, elapsed);
-		break;
-	}
+void NextBigThingEngine::playDayNoises() {
+	_noises[2].stop();
+	setNoise(0, 0, kNoiseVolume, 0.5f);
+	setNoise(1, 1, kNoiseVolume, 0.5f);
 }
 
 void NextBigThingEngine::playPoetTheme(uint32 start) {

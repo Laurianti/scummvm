@@ -248,7 +248,7 @@ enum { kDayMusic, kShipMusic, kStoreroomMusic, kMovieMusic = 7 };
 enum { kTempleMusic, kCharacterMusic, kLoveMusic, kShellGameMusic = 6 };
 // In the dream of chapter 5 each place has its own music, and a moment of the story can have another one. The instruments
 // of the orchestra take the first channels, one each.
-enum { kMomentMusic, kOrchestraMusic, kPaintingMusic, kCrocodileMusic, kStudioMusic = 5, kJungleMusic, kFilmSetMusic };
+enum { kMomentMusic, kOrchestraMusic, kPaintingMusic, kCrocodileMusic, kStudioMusic = 5, kJungleMusic, kFilmSetMusic, kNoMusic = 255 };
 // In chapter 4 some rooms have their own music, and the robot is the theme. When Liz whistles one hears her in the music.
 enum { kZeppelinMusic, kTrophyRoomMusic, kBoxMusic, kStaircaseMusic = 5, kArmchairMusic, kWhistleMusic, kLastMusic };
 // Chapter 6 has a music for the laboratory and its caves, and one for the studios above them. Dan has one for his great
@@ -294,6 +294,13 @@ public:
 	virtual void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const {}
 	// A click can end what the characters are doing. It is true when nothing more has to come from that click.
 	virtual bool interrupt(NextBigThingEngine &vm) const { return false; }
+
+	// The noises and the music that are only of this place, when the player comes in and then every quarter of a second.
+	virtual void startRoomSound(NextBigThingEngine &vm) const {}
+	virtual void advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const {}
+	// In the dream each place has a channel for its music. There is no piece on it until the story gets there.
+	virtual uint musicChannel() const { return kNoMusic; }
+	virtual uint musicPiece(const NextBigThingEngine &vm) const { return 0; }
 };
 
 // The player comes into the room from a point, in the middle of a step, and walks to another one.

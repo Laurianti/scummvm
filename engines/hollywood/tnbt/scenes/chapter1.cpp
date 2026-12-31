@@ -95,25 +95,6 @@ void NextBigThingEngine::updateChapter1Sounds() {
 	const PartyPlace *place = findPartyPlace(_state.room);
 	if (!place)
 		return;
-	const uint record = _state.flags[kChangedRecord] ? kNewRecord : kOldRecord;
-	switch (_state.room) {
-	case kParkingLot:
-	case kMansion:
-		resumeMusic(kNightMusic, kMusicVolume);
-		break;
-	case kVestibule:
-		_musics[kNightMusic].leave();
-		break;
-	case kHallway:
-		_musics[record].leave();
-		break;
-	case kOffice:
-	case kBeverleysOffice:
-		resumeMusic(record, kRecordVolume);
-		break;
-	default:
-		break;
-	}
 	if (place->night >= 0)
 		setNoise(kNightNoise, 0, place->night, place->nightSide);
 	setNoise(kPartyNoise, 1, place->people, place->side);
@@ -127,26 +108,27 @@ void NextBigThingEngine::updateChapter1Sounds() {
 		music.fadeTo(0, kMusicFade);
 }
 
-void NextBigThingEngine::advanceChapter1Sounds(uint elapsed) {
+void NextBigThingEngine::advanceChapter1Sounds() {
 	const PartyPlace *place = findPartyPlace(_state.room);
-	if (!place)
-		return;
-	const uint record = _state.flags[kChangedRecord] ? kNewRecord : kOldRecord;
-	if (_state.room == kParkingLot || _state.room == kMansion) {
-		if (!_quiet && !_musics[kThemeMusic].isPlaying() && _musics[kNightMusic].isOver(elapsed, _random))
-			playMusic(kNightMusic, 5 + _random.getRandomBit(), kMusicVolume, 0.5f, kMusicFade);
-	} else if (_state.room == kOffice || _state.room == kBeverleysOffice) {
-		keepMusic(record, record == kOldRecord ? 20 : 21, kRecordVolume, elapsed);
-	}
-	if (place->music && !_musics[kPartyMusic].isPlaying())
+	if (place && place->music && !_musics[kPartyMusic].isPlaying())
 		playPartyMusic(place->music, place->side);
-	// One can hear Tobby in its house.
-	if (_state.room == kMansion && !_state.flags[kTakenNotebook] && _state.position.x > 850 && _state.position.x < 1100 &&
-			(!_growl || !_growl->isPlaying())) {
-		const uint sample = 48 + (_growlNumber + 1 + _random.getRandomNumber(5)) % 7;
-		_growlNumber = sample - 48;
-		_growl = &playEffect(sample, 0.4f, 0.35f, GameAudio::kMuffled);
-	}
+}
+
+void NextBigThingEngine::keepNightMusic(uint elapsed) {
+	if (!_quiet && !_musics[kThemeMusic].isPlaying() && _musics[kNightMusic].isOver(elapsed, _random))
+		playMusic(kNightMusic, 5 + _random.getRandomBit(), kMusicVolume, 0.5f, kMusicFade);
+}
+
+uint NextBigThingEngine::officeRecord() const {
+	return _state.flags[kChangedRecord] ? kNewRecord : kOldRecord;
+}
+
+void NextBigThingEngine::resumeOfficeRecord() {
+	resumeMusic(officeRecord(), kRecordVolume);
+}
+
+void NextBigThingEngine::keepOfficeRecord(uint elapsed) {
+	keepMusic(officeRecord(), officeRecord() == kOldRecord ? 20 : 21, kRecordVolume, elapsed);
 }
 
 void NextBigThingEngine::playPartyMusic(float volume, float side) {

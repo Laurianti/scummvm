@@ -32,14 +32,8 @@ void NextBigThingEngine::startChapter3() {
 }
 
 void NextBigThingEngine::updateChapter3Sounds() {
-	if (_state.room == kBedroom)
-		playNoise(1, 10, 0.1f, 0.6f);
-	else
-		_noises[1].stop();
-	if (_state.room == kCourtyard && !_state.flags[kTookBookOfTheDead303])
-		playNoise(0, 11, kNoiseVolume);
-	else
-		_noises[0].stop();
+	_noises[0].stop();
+	_noises[1].stop();
 }
 
 void NextBigThingEngine::advanceChapter3Sounds(uint elapsed) {

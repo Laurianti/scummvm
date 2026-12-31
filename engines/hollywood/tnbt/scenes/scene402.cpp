@@ -39,6 +39,8 @@ public:
 	void init(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override { vm.playNoise(0, 0, 0.3f); }
+	void advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const override;
 
 private:
 	static void curtainRingAction(NextBigThingEngine &vm, Verb verb, byte item);
@@ -235,6 +237,12 @@ void Scene402::lookAtFootbridge(NextBigThingEngine &vm) {
 	seen = 1;
 	vm.panCamera(Common::Point(), kPanTime);
 	vm.endGesture();
+}
+
+void Scene402::advanceRoomSound(NextBigThingEngine &vm, uint) const {
+	// The wind.
+	if (!vm._random.getRandomNumber(79))
+		vm.playEffect(4 + vm._random.getRandomBit(), vm._random.getRandomNumber(7) / 10.0f, vm._random.getRandomNumber(4) / 10.0f);
 }
 
 } // End of namespace NextBigThing

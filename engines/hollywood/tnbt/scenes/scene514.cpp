@@ -46,6 +46,9 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override { vm.playNoise(0, 99, 0.7f); }
+	// Nobody ever plays anything here: one hears only strange sounds.
+	uint musicChannel() const override { return kOrchestraMusic; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

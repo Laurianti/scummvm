@@ -40,6 +40,7 @@ public:
 	void advance(NextBigThingEngine &vm) const override;
 	void draw(NextBigThingEngine &vm) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override { vm.startInstruments(); }
 
 private:
 	static void shuffleInstruments(NextBigThingEngine &vm);

@@ -71,6 +71,8 @@ public:
 	uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const override;
 	bool isCovered(byte, Common::Point, byte zone) const override { return zone == 3; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	uint musicChannel() const override { return kStudioMusic; }
+	uint musicPiece(const NextBigThingEngine &vm) const override { return vm._state.flags[kSeenCanvas505] ? 2 : 0; }
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);

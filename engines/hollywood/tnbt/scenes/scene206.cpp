@@ -36,6 +36,8 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &, Common::Point, byte zone) const override { return zone == 7; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override;
+	void advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const override;
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -424,6 +426,19 @@ void Scene206::getUpFromSofa(NextBigThingEngine &vm) {
 	vm.animate(kRestChunk, 39, 45);
 	vm.playStep(0.52f);
 	vm.animate(kRestChunk, 46, 51);
+}
+
+void Scene206::startRoomSound(NextBigThingEngine &vm) const {
+	if (!vm._state.flags[kVisitedRoom206])
+		return;
+	vm._noises[0].stop();
+	vm._noises[1].stop();
+	vm.setNoise(2, 3, 0.5f, 0.3f);
+}
+
+void Scene206::advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const {
+	if (vm._state.flags[kVisitedRoom206])
+		vm.keepMusic(kStoreroomMusic, 15, kMusicVolume, elapsed);
 }
 
 } // End of namespace NextBigThing

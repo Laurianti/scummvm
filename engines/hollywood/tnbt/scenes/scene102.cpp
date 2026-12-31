@@ -42,6 +42,8 @@ public:
 	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	bool isCompanionInFront() const override { return true; }
+	void startRoomSound(NextBigThingEngine &vm) const override { vm.resumeMusic(kNightMusic, kMusicVolume); }
+	void advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const override;
 
 private:
 	static void raiseRobot(NextBigThingEngine &vm, bool up);
@@ -501,6 +503,17 @@ void Scene102::philReply(NextBigThingEngine &vm, uint menu, uint option) {
 	default:
 		break;
 	}
+}
+
+void Scene102::advanceRoomSound(NextBigThingEngine &vm, uint elapsed) const {
+	vm.keepNightMusic(elapsed);
+	// One can hear Tobby in its house.
+	const int x = vm._state.position.x;
+	if (vm._state.flags[kTakenNotebook] || x <= 850 || x >= 1100 || (vm._growl && vm._growl->isPlaying()))
+		return;
+	const uint sample = 48 + (vm._growlNumber + 1 + vm._random.getRandomNumber(5)) % 7;
+	vm._growlNumber = sample - 48;
+	vm._growl = &vm.playEffect(sample, 0.4f, 0.35f, GameAudio::kMuffled);
 }
 
 } // End of namespace NextBigThing

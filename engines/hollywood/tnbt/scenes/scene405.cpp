@@ -46,6 +46,7 @@ public:
 	uint isBehind(const NextBigThingEngine &vm, Common::Point, byte zone) const override { return isBehindBox(vm, zone); }
 	bool isCovered(byte cover, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override;
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -467,6 +468,12 @@ void Scene405::lookAtFishHead(NextBigThingEngine &vm) {
 		vm.wait(160);
 		vm.say(30, 2);
 	}
+}
+
+void Scene405::startRoomSound(NextBigThingEngine &vm) const {
+	// The parakeet.
+	if (!vm._state.flags[kUsedPistolWithBox405])
+		vm.playNoise(0, 2, kNoiseVolume, 0.3f);
 }
 
 } // End of namespace NextBigThing

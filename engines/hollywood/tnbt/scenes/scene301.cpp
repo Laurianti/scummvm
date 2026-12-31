@@ -46,6 +46,7 @@ public:
 	bool isCovered(byte cover, Common::Point position, byte) const override { return cover != 6 || position.y < 755; }
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
 	bool interrupt(NextBigThingEngine &vm) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override { vm.playNoise(1, 10, 0.1f, 0.6f); }
 
 private:
 	static void wakeWithKromHa(NextBigThingEngine &vm);

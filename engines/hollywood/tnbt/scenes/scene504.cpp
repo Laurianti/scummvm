@@ -50,6 +50,9 @@ public:
 	void draw(NextBigThingEngine &vm) const override;
 	uint isBehind(const NextBigThingEngine &vm, Common::Point position, byte zone) const override;
 	void performAction(NextBigThingEngine &vm, byte spot, Verb verb, byte item) const override;
+	void startRoomSound(NextBigThingEngine &vm) const override { vm.playNoise(0, 59, 0.3f); }
+	uint musicChannel() const override { return kOrchestraMusic; }
+	uint musicPiece(const NextBigThingEngine &vm) const override;
 
 private:
 	static void updateRoom(NextBigThingEngine &vm);
@@ -506,6 +509,11 @@ void Scene504::talkToOrchestra(NextBigThingEngine &vm) {
 	if (option <= 5)
 		vm.playOrchestra(kTango + option);
 	vm.say(50, 10);
+}
+
+uint Scene504::musicPiece(const NextBigThingEngine &vm) const {
+	const byte piece = vm._state.flags[kOrchestraPiece504];
+	return piece < kNoPiece ? piece : 0;
 }
 
 } // End of namespace NextBigThing
