@@ -88,6 +88,8 @@ private:
 	friend class Scene305;
 	friend class Scene309;
 	friend class Scene310;
+	friend class Scene401;
+	friend class Scene421;
 
 	enum { kWidth = 1920, kHeight = 1080, kFrameTime = 80, kDoubleClickTime = 500 };
 	enum { kCursorSize = 96, kCursorColumns = 16 };
@@ -225,6 +227,8 @@ private:
 	void removeItem(byte item);
 	void take(byte item, uint row, uint variant, uint room = 0, uint32 other = 0);
 	void refuse();
+	// The noises of a safe, while somebody looks for its combination.
+	void turnDial(uint sample, float volume, float step);
 	// The lines are the ones of the inventory, or of a room. Room 0 has the ones for every chapter.
 	void showItem(byte item, uint row, uint variant, int second = -1, int third = -1, int room = -1);
 	uint nextLine(Flag flag, uint count);
@@ -506,39 +510,6 @@ private:
 	bool playOtherElevatorPanelEntrance();
 	void drawOtherElevatorPanel();
 	void otherElevatorPanelAction(byte spot);
-	void enterArmchair();
-	void talkInArmchair();
-	void showSpeaker(uint row, uint variant);
-	void drawArmchair();
-	bool isFitzStill() const;
-	bool isLizStill() const;
-	void advanceArmchair();
-	void advanceLiz();
-	void moveLiz(byte state);
-	void setUpArmchairDialogue();
-	void armchairReply(uint menu, uint option);
-	void enterDiningRoom();
-	void updateDiningRoom();
-	void nameFitz();
-	bool playDiningRoomEntrance(uint way);
-	void callCook();
-	void leaveArmchair();
-	void drawDiningRoom();
-	void setFitz(byte state);
-	void advanceDiningRoom();
-	void diningRoomAction(byte spot, Verb verb, byte item);
-	void fitzAction(Verb verb);
-	void useWithFitz(byte item);
-	void shiftPlayer();
-	bool saysMore(Flag flag);
-	void pipeAction(Verb verb, byte item);
-	void drugFitz();
-	void cartAction(Verb verb);
-	void safeAction(Verb verb, byte item);
-	void lookAtSafe();
-	void useSafe(byte item);
-	void tryCombinations();
-	void turnDial(uint sample, float volume, float step);
 	void enterLaboratory();
 	void setUpSleepers();
 	void updateLaboratory();

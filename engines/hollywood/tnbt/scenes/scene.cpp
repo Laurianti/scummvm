@@ -72,7 +72,7 @@ const Room *NextBigThingEngine::findRoom(uint id) {
 	static const Room *const rooms[] = {
 		&kScene101, &kScene102, &kScene103, &kScene104, &kScene105, &kScene106, &kScene107, &kScene108,
 		&kScene110, &kScene201, &kScene202, &kScene203, &kScene204, &kScene206, &kScene208, &kScene301,
-		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310
+		&kScene302, &kScene303, &kScene304, &kScene305, &kScene309, &kScene310, &kScene401, &kScene421
 	};
 	for (const Room *room : rooms) {
 		if ((uint)room->id == id)
@@ -144,8 +144,6 @@ bool NextBigThingEngine::openRoom(uint id) {
 	case kBalcony: enterBalcony(); break;
 	case kElevatorPanel: enterElevatorPanel(); break;
 	case kOtherElevatorPanel: enterOtherElevatorPanel(); break;
-	case kDiningRoom: enterDiningRoom(); break;
-	case kArmchair: enterArmchair(); break;
 	case kLaboratory: enterLaboratory(); break;
 	case kFilmSet: enterFilmSet(); break;
 	case kQueeniesStudio: enterQueeniesStudio(); break;
@@ -206,13 +204,9 @@ bool NextBigThingEngine::playEntrance(uint way, bool &atOnce) {
 		return true;
 	case kElevatorPanel: return playElevatorPanelEntrance(way);
 	case kOtherElevatorPanel: return playOtherElevatorPanelEntrance();
-	case kArmchair:
-		talkInArmchair();
-		return true;
 	case kProducersOffice:
 		sitWithFitz();
 		return true;
-	case kDiningRoom: return playDiningRoomEntrance(way);
 	case kLaboratory: return playLaboratoryEntrance(way, atOnce);
 	case kFilmSet: return playFilmSetEntrance(atOnce);
 	case kQueeniesStudio: return playQueeniesStudioEntrance(atOnce);
@@ -376,6 +370,15 @@ void NextBigThingEngine::take(byte item, uint row, uint variant, uint room, uint
 	toggleInventory();
 }
 
+void NextBigThingEngine::turnDial(uint sample, float volume, float step) {
+	// Three of the four noises.
+	const uint first = _random.getRandomNumber(3);
+	for (uint i = 0; i < 3; ++i) {
+		playEffect(sample + (first + 3 * i) % 4, 0.25f, volume - i * step);
+		wait(1000);
+	}
+}
+
 void NextBigThingEngine::refuse() {
 	// Another cursor tells that the item does nothing there.
 	playInterfaceSound(12);
@@ -518,7 +521,6 @@ void NextBigThingEngine::runAction() {
 		case kBalcony: balconyAction(action.spot, action.verb, action.item); break;
 		case kElevatorPanel: elevatorPanelAction(action.spot, action.item); break;
 		case kOtherElevatorPanel: otherElevatorPanelAction(action.spot); break;
-		case kDiningRoom: diningRoomAction(action.spot, action.verb, action.item); break;
 		case kLaboratory: laboratoryAction(action.spot, action.verb, action.item); break;
 		case kFilmSet: filmSetAction(action.spot, action.verb, action.item); break;
 		case kQueeniesStudio: queeniesStudioAction(action.spot, action.verb, action.item); break;
@@ -564,7 +566,6 @@ uint NextBigThingEngine::isBehind(Common::Point position, byte zone) const {
 	switch (_state.room) {
 	case kLounge: return zone == 4 || zone == 7;
 	case kTrophyRoom: return isBehindBox(zone);
-	case kDiningRoom: return position.y > 1000 ? 0 : position.y >= 718 ? 1 : 2;
 	case kFilmSet: return position.y < 785;
 	case kQueeniesStudio: return position.y < 631 ? 2 : position.y < 912 ? 1 : 0;
 	case kBathroom: return position.y < 744;
@@ -597,8 +598,6 @@ void NextBigThingEngine::drawRoom() {
 	case kBalcony: drawBalcony(); break;
 	case kElevatorPanel: drawElevatorPanel(); break;
 	case kOtherElevatorPanel: drawOtherElevatorPanel(); break;
-	case kDiningRoom: drawDiningRoom(); break;
-	case kArmchair: drawArmchair(); break;
 	case kLaboratory: drawLaboratory(); break;
 	case kFilmSet: drawFilmSet(); break;
 	case kQueeniesStudio: drawQueeniesStudio(); break;
@@ -633,8 +632,6 @@ void NextBigThingEngine::advanceActors() {
 	case kLounge: advanceAdrian(); break;
 	case kColdRoom: advanceColdRoom(); break;
 	case kTrophyRoom: advanceTrophyRoom(); break;
-	case kDiningRoom: advanceDiningRoom(); break;
-	case kArmchair: advanceArmchair(); break;
 	case kLaboratory: advanceLaboratory(); break;
 	case kFilmSet: advanceFilmSet(); break;
 	case kQueeniesStudio: advanceQueeniesStudio(); break;
@@ -673,7 +670,6 @@ bool NextBigThingEngine::areActorsStill() const {
 	if (_scene)
 		return _scene->areActorsStill(*this);
 	switch (_state.room) {
-	case kArmchair: return isFitzStill() && isLizStill();
 	case kLaboratory: return isLaboratoryStill();
 	case kQueeniesStudio: return isQueenieStill();
 	default:
