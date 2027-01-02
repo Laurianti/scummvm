@@ -60,7 +60,10 @@ struct W3DMaterial {
 
 enum W3DTextureType {
 	kW3DTextureJpeg24 = 1,
+	kW3DTextureRaw8 = 2,
 	kW3DTextureZlib8 = 3,
+	kW3DTextureRaw24 = 4,
+	kW3DTextureRaw32 = 5,
 	kW3DTextureJpeg8 = 6,
 	kW3DTextureDeclaration = 7
 };
@@ -69,7 +72,8 @@ enum W3DTextureSource {
 	kW3DTextureEmpty,
 	kW3DTextureFromFile,
 	kW3DTextureFromCastMember,
-	kW3DTextureFromImage
+	kW3DTextureFromImage,
+	kW3DTextureRendered		// D11.5: what a camera sees
 };
 
 struct W3DTexture : public W3DItem {
@@ -82,13 +86,19 @@ struct W3DTexture : public W3DItem {
 	Graphics::Surface *image = nullptr;
 	W3DTextureSource source = kW3DTextureEmpty;
 	int member = 0, castLib = 0;	// The cast member it was made from
-	bool isSmooth = true;
 
+	// An empty texture tells low, 0 and 0 for these until it gets an image
 	bool nearFiltering = true;		// Smooth if it is drawn larger than it is
 	// shortcut: only kept for Lingo, textures are always drawn complete
 	bool compressed = true;
 	Common::String quality = "medium", renderFormat = "default";
 	Common::String defaultFormat = "rgba5551";	// What "default" is, the same for all textures
+
+	// Of rendered ones. Lingo gets a copy, which only changes if isImageUpdated is set.
+	bool isImageUpdated = true, isRendered = false;
+	Common::SharedPtr<Datum> lingoImage;	// Made when it is needed
+
+	int scaledDown = 0;	// How often its size was halved
 
 	// The encoded image, and its optional alpha channel
 	byte type = 0;
@@ -97,8 +107,9 @@ struct W3DTexture : public W3DItem {
 	Common::Array<byte> alphaData;
 
 	// Returns 32-bit RGBA, first line of the picture first, or nullptr. The
-	// caller has to free it.
-	Graphics::Surface *decode(bool &hasAlpha) const;
+	// caller has to free it. Overlays keep their size if it was scaled down.
+	Graphics::Surface *decode(bool &hasAlpha, bool keepsSize = false) const;
+	void scaleDown();
 	Common::SharedPtr<W3DTexture> clone() const;
 	// Takes over the image, which may be nullptr
 	void setImage(W3DTextureSource newSource, Graphics::Surface *newImage);
@@ -106,6 +117,7 @@ struct W3DTexture : public W3DItem {
 	void setDefaultFormat(const Common::String &format);
 
 private:
+	Graphics::Surface *decodeImage(bool &hasAlpha) const;
 	W3DTexture(const W3DTexture &);
 	W3DTexture &operator=(const W3DTexture &);
 };
@@ -178,6 +190,7 @@ struct W3DShader : public W3DItem {
 	bool transparent = true;
 	bool flat = false;
 	bool useDiffuseWithTexture = false;
+	byte multiTexturing = 1;	// Only kept, all layers are drawn in one pass
 	W3DRenderStyle renderStyle = kW3DRenderFill;
 };
 
@@ -496,6 +509,9 @@ struct W3DUserData {
 	const Datum &getList();
 };
 
+class W3DWorld;
+struct W3DView;
+
 struct W3DNode : public W3DItem {
 	W3DNodeType type = kW3DNodeGroup;
 	Common::String parent;
@@ -508,6 +524,7 @@ struct W3DNode : public W3DItem {
 	Math::Vector3d pointAtUp = Math::Vector3d(0, 1, 0);
 
 	Common::String resource;		// Light or model resource
+	mutable int parentIndex = -1, resourceIndex = -1;	// Where they were found the last time
 	Common::String style;
 	Common::String shader;
 	uint visibility = 0;			// 1: front, 2: back
@@ -529,17 +546,15 @@ struct W3DNode : public W3DItem {
 	// The one which is drawn over this one, also not copied. Use setNextView(),
 	// they must not form a circle.
 	Common::WeakPtr<W3DNode> nextView;
+	Common::WeakPtr<W3DWorld> nextWorld;	// Where it is from
 	// A camera only shows this node and what is below it
 	Common::WeakPtr<W3DNode> rootNode;
 	bool isWorldRoot = true;	// Otherwise it is rootNode
-	void setNextView(const Common::SharedPtr<W3DNode> &view);
+	void setNextView(const W3DView &view);
 
+	// The other modifiers belong to the model resource
 	W3DMotionPlayer keyframePlayer, bonesPlayer;
 	W3DCollision collision;
-	W3DInker inker;
-	W3DSubdivision subdivision;
-	bool hasMeshDeform = false;	// The meshes are the ones of the model resource
-	Common::Array<Common::String> addedModifiers;	// In this order, the ones of the file are before them
 	bool hasLod = false;	// Otherwise the one of the model resource is used
 	W3DLod lod;
 
@@ -632,6 +647,7 @@ struct W3DParticles {
 	bool isGaussian = false;	// Only kept for Lingo, Director does not use it either
 	bool paused = false;
 	bool faceCamera = true, useUpVector = false;
+	byte blendFunction = kW3DLayerBlend;
 	int loop = 1;			// Emits the dead ones again
 	float lifetime = 10;
 	float angle = 180;		// Between the direction and the ones farthest from it
@@ -706,6 +722,16 @@ struct W3DModelResource : public W3DItem {
 	uint32 maxResolution = 0;		// 0 if there is no level of detail
 	bool canSubdivide = true;		// Files can be exported without support for the modifier sds
 
+	// Modifiers of all models with this resource
+	W3DInker inker;
+	W3DSubdivision subdivision;
+	bool hasMeshDeform = false;
+	// All in the order of Director. A model only has the players and collision if
+	// they were also added to itself.
+	Common::Array<Common::String> modifiers;
+	void addModifier(const Common::String &name);
+	bool removeModifier(const Common::String &name);	// False if it is not in the list
+
 private:
 	void buildSide(bool isBack);
 	void buildGlyphs();
@@ -732,6 +758,12 @@ struct W3DContact {
 struct W3DEventHandler;
 
 // The contents of a W3D file, which is a "world" in Lingo
+// Sprites can also show cameras from the worlds of other members
+struct W3DView {
+	Common::SharedPtr<W3DWorld> world;
+	Common::SharedPtr<W3DNode> camera;
+};
+
 class W3DWorld {
 public:
 	template<typename T>
@@ -760,8 +792,19 @@ public:
 				return i;
 		return -1;
 	}
+	// The same, but it looks at the last place first
+	template<typename T>
+	static int find(const List<T> &items, const Common::String &name, int &last) {
+		if ((uint)last >= items.size() || !items[last]->name.equalsIgnoreCase(name))
+			last = find(items, name);
+		return last;
+	}
 	W3DMaterial *getMaterial(const W3DShader &shader);
 	const W3DMaterial *getMaterial(const W3DShader &shader) const { return const_cast<W3DWorld *>(this)->getMaterial(shader); }
+	W3DModelResource *getModelResource(const W3DNode &node) const {	// nullptr if there is none
+		const int index = find(_modelResources, node.resource, node.resourceIndex);
+		return index >= 0 ? _modelResources[index].get() : nullptr;
+	}
 	bool isInWorld(const W3DNode &node) const;
 	Common::SharedPtr<W3DNode> getRootNode(const W3DNode &camera) const;	// nullptr if there is none
 	// Also true for the node itself
@@ -806,6 +849,7 @@ public:
 	List<W3DShader> _shaders;
 	List<W3DLight> _lights;
 	List<W3DNode> _nodes;
+	bool _isReplaced = false;	// The member has got another one
 	List<W3DEventHandler> _eventHandlers;	// Of Lingo, a copy of the world has none
 	List<W3DModelResource> _modelResources;
 	List<W3DMotion> _motions;

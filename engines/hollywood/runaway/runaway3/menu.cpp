@@ -23,6 +23,7 @@
 #include "common/memstream.h"
 #include "common/system.h"
 #include "image/png.h"
+#include "hollywood/runaway/navigation.h"
 #include "hollywood/runaway/runaway3/engine.h"
 
 namespace Hollywood {
@@ -87,7 +88,7 @@ void FateMenu::captureThumbnail(const Graphics::ManagedSurface &screen) {
 	_volume = false;
 	_creditsStart = 0;
 	_panelFrame = 0;
-	_gameAudio.play("RESOURCE.S00", 0, Audio::Mixer::kSFXSoundType, _preview, 190);
+	_gameAudio.playMenuSample(0, Audio::Mixer::kSFXSoundType, _preview, 190);
 }
 
 Common::U32String FateMenu::text(RunawayStrings::TextId id) const {
@@ -95,8 +96,14 @@ Common::U32String FateMenu::text(RunawayStrings::TextId id) const {
 	case RunawayStrings::kLoad: return _labels.label(27);
 	case RunawayStrings::kSave: return _labels.label(67);
 	case RunawayStrings::kNewSave: return _labels.label(30);
-	case RunawayStrings::kDeleteKey: return _labels.label(33);
-	case RunawayStrings::kQuitKey: return _labels.label(36);
+	case RunawayStrings::kDeleteKey:
+	case RunawayStrings::kQuitKey: {
+		// The English labels share an initial (Erase and Exit), so use their
+		// explicit shortcuts. The Spanish records only contain the labels.
+		const uint label = id == RunawayStrings::kDeleteKey ? 33 : 36;
+		const Common::U32String key = _labels.label(label + 1);
+		return key.empty() ? _labels.label(label) : key;
+	}
 	case RunawayStrings::kPlay: return _labels.label(39);
 	case RunawayStrings::kYes: return _labels.label(42);
 	case RunawayStrings::kNo: return _labels.label(43);
@@ -191,7 +198,7 @@ bool FateMenu::startCredits() {
 	_page = kCredits;
 	_creditsStart = _now;
 	_playing = true;
-	_gameAudio.play("RESOURCE.S00", 18, Audio::Mixer::kMusicSoundType, _preview, 190);
+	_gameAudio.playMenuSample(18, Audio::Mixer::kMusicSoundType, _preview, 190);
 	return true;
 }
 
@@ -234,14 +241,6 @@ RunawayMenu::Command FateMenu::click(bool right) {
 	}
 	_volume = false;
 	return RunawayMenu::click(right);
-}
-
-RunawayMenu::Command FateMenu::update(Common::Point mouse) {
-	if (_dragging == kVolume) {
-		_mouse = mouse;
-		return adjustVolume(_dragValue + (mouse.x - _dragX) * 256 / 400 - _settings.volume);
-	}
-	return RunawayMenu::update(mouse);
 }
 
 void FateMenu::tick(uint32 now) {
@@ -315,7 +314,8 @@ void FateMenu::draw(Graphics::ManagedSurface &screen) {
 		_sprites[frames[i]].draw(screen, Common::Point(), enabled ? (controlAt(_mouse) == buttons[i]) : 2);
 	}
 	screen.transBlitFrom(_logo, Common::Point(596, y));
-	_captionFont.drawString(screen.surfacePtr(), _labels.label(191), 1008, y + 31, 180, RunawayFont::getColor(33), Graphics::kTextAlignCenter);
+	if (_demo)
+		_captionFont.drawString(screen.surfacePtr(), _labels.label(191), 1008, y + 31, 180, RunawayFont::getColor(33), Graphics::kTextAlignCenter);
 	if (_panelFrame == 12)
 		drawPanel(screen);
 	_captionFont.drawString(screen.surfacePtr(), caption(), 20, 650, 1240, 0xffff, Graphics::kTextAlignCenter);
@@ -332,7 +332,8 @@ void RunawayEngine::showMenu() {
 	_menu.stopPreview();
 	_time = _system->getMillis();
 	_mouse = _eventMan->getMousePos();
-	_loadedGame = _scrollLeft = _scrollRight = false;
+	_loadedGame = false;
+	resetScroll();
 	_toolbarTime = 0;
 	_spot = 0;
 	_cursor = -1;

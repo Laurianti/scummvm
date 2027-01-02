@@ -34,6 +34,7 @@ const PlainGameDescriptor plainGameDescriptors[] = {
 	{"runaway", "Runaway: A Road Adventure"},
 	{"runaway2", "Runaway 2: The Dream of the Turtle"},
 	{"runaway3", "Runaway 3: A Twist of Fate"},
+	{"tnbt", "The Next BIG Thing"},
 	{nullptr, nullptr}
 };
 
@@ -54,6 +55,7 @@ const ADGameDescription gameDescriptions[] = {
 #include "hollywood/runaway/runaway1/detection_tables.h"
 #include "hollywood/runaway/runaway2/detection_tables.h"
 #include "hollywood/runaway/runaway3/detection_tables.h"
+#include "hollywood/tnbt/detection_tables.h"
 #include "hollywood/monsters/detection_tables.h"
 
 	AD_TABLE_END_MARKER
@@ -67,17 +69,21 @@ public:
 		_directoryGlobs = directoryGlobs;
 	}
 
-#ifdef USE_TRANSLATION
 	ADDetectedGames detectGame(const Common::FSNode &parent, const FileMap &allFiles, Common::Language language,
 			Common::Platform platform, const Common::String &extra, uint32 skipADFlags, bool skipIncomplete) override {
+#ifdef USE_TRANSLATION
 		// The German catalog uses the Spanish game files and speech.
 		if (language == Common::DE_DEU && allFiles.contains("MONSTERS.EXE")) {
 			language = Common::ES_ESP;
 			skipADFlags |= ADGF_DEMO;
 		}
+#endif
+		// GOG replaces Runaway 3's language files in place. Older targets
+		// also recorded Spanish for every installation.
+		if (allFiles.contains("RESOURCE.F03") && allFiles.contains("RESOURCE.005"))
+			language = Common::UNK_LANG;
 		return AdvancedMetaEngineDetection::detectGame(parent, allFiles, language, platform, extra, skipADFlags, skipIncomplete);
 	}
-#endif
 
 	DetectedGame toDetectedGame(const ADDetectedGame &adGame, ADDetectedGameExtraInfo *extraInfo) const override {
 		DetectedGame game = AdvancedMetaEngineDetection::toDetectedGame(adGame, extraInfo);

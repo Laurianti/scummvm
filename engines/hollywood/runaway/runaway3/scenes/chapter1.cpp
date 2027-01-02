@@ -37,17 +37,17 @@ void RunawayEngine::startChapter1(int boot) {
 
 	switch (boot) {
 	case kCemeteryPath: enter(kCemeteryPath, Common::Point(340, 555), 4); break;
-	case kCryptExterior: enterExterior(); break;
-	case kCrypt: enterCrypt(); break;
-	case kAngel: enter(kAngel, Common::Point(), 0); break;
+	case kCryptExterior: enter(kCryptExterior); break;
+	case kCrypt: enter(kCrypt); break;
+	case kAngel: enter(kAngel); break;
 	case kBasement: enter(kBasement, Common::Point(1011, 595), 7); break;
-	case kUrnChamber: enterChamber(); break;
+	case kUrnChamber: enter(kUrnChamber); break;
 	case kGallery: enter(kGallery, Common::Point(590, 655), 4); break;
 	case kChapel: enter(kChapel, Common::Point(368, 697), 7); break;
 	case kWorkshop: enter(kWorkshop, Common::Point(761, 546), 3); break;
 	case kCemeteryEntrance: enter(kCemeteryEntrance, Common::Point(681, 555), 7); break;
-	case kCrack: enter(kCrack, Common::Point(), 0); break;
-	default: enterGrave(boot != kGrave); break;
+	case kCrack: enter(kCrack); break;
+	default: enter(kGrave, boot == kGrave ? kDefaultEntry : kChapterOpening); break;
 	}
 }
 
@@ -185,190 +185,15 @@ RunawayEngine::Hint RunawayEngine::chapter1Hint() {
 	return alternate(37, 54, 32, 33);
 }
 
-byte RunawayEngine::chapter1Spot(byte spot) const {
+// The same cable can be reached from three rooms.
+uint RunawayEngine::cableCommand() const {
 	const byte *flags = _state.flags;
-	switch (_state.room) {
-	case kGallery:
-		if (spot == 3 && flags[kRangBell])
-			return 4;
-		if (spot == 8 && flags[kSearchedStorage])
-			return 9;
-		break;
-	case kChapel:
-		// The tilted mat, both trapdoor positions and the glove share a mask.
-		if (!flags[kMatLifted]) {
-			if (spot == 3 || spot == 5)
-				return 0;
-			if (spot == 4 || spot == 6 || (spot >= 19 && spot <= 21))
-				return 2;
-		} else {
-			if (spot == 2)
-				return 0;
-			if (spot == 21)
-				return 3;
-			if (spot == 19 || spot == 20)
-				return flags[kTrapdoorOpen] ? 5 : 4;
-			if (spot == 4 && flags[kTrapdoorOpen])
-				return 0;
-			if (spot == 5 && !flags[kTrapdoorOpen])
-				return 3;
-			if (spot == 6 && (!flags[kTrapdoorOpen] || flags[kTakenGlove]))
-				return flags[kTrapdoorOpen] ? 0 : 4;
-		}
-		if (spot == 7 && flags[kTakenBox])
-			return 0;
-		if (!flags[kLatticeOpen]) {
-			if (spot == 9 || spot == 10 || spot == 22)
-				return 8;
-			if (spot == 23 || spot == 24)
-				return spot == 24 ? 13 : 0;
-		} else {
-			if (spot == 22 || (spot == 9 && flags[kTakenBasket]))
-				return 0;
-			if (spot == 23 || spot == 24)
-				return 8;
-		}
-		break;
-	case kWorkshop:
-		if (spot == 2 && flags[kLuanneLeft])
-			return 0;
-		if (spot == 5 || spot == 6 || spot == 7)
-			return !flags[kGateOpen] ? 5 : spot == 5 ? 6 : 7;
-		if (spot == 11 || spot == 12)
-			return (spot == 12) == (bool)flags[kLuanneLeft] ? 11 : 0;
-		break;
-	case kCemeteryEntrance:
-		if (flags[kLuanneLeft] && (spot == 2 || spot == 6))
-			return 0;
-		break;
-	case kGrave:
-		if (spot == 7)
-			return flags[kRavenFrame] >= 55 && flags[kRavenFrame] <= 118 ? 7 : 6;
-		if (spot == 8 || spot == 9) {
-			if (flags[kRavenFrame] >= 130 && flags[kRavenFrame] <= 176)
-				return 8;
-			return spot == 9 ? 5 : 0;
-		}
-		break;
-	case kCemeteryPath:
-		if (spot == 6 && !flags[kKnowsHolmgren])
-			return 0;
-		break;
-	case kCryptExterior:
-		if (spot == 4 && !flags[kAgathaOutside])
-			return 3;
-		if (spot == 18)
-			return flags[kAgathaOutside] ? 4 : 0;
-		if (spot == 8 && !flags[kAtlasPropped])
-			return 7;
-		if (spot == 14)
-			return flags[kAtlasPropped] ? 0 : 5;
-		if (spot == 15)
-			return flags[kAtlasPropped] ? 7 : 6;
-		if (spot == 16 || spot == 17)
-			return 7;
-		if (spot == 6 && flags[kAtlasPropped])
-			return 5;
-		break;
-	case kCrypt:
-		if (flags[kMetAgatha] && !flags[kAgathaOutside]) {
-			if (spot == 12 || spot == 13)
-				return 4;
-			if (spot == 7)
-				return 0;
-		} else {
-			if (spot == 4)
-				return 0;
-			if (spot == 12 || spot == 13)
-				return spot == 12 ? 7 : 8;
-		}
-		break;
-	case kAngel:
-		if (spot == 7)
-			return flags[kAngelFell] ? 7 : 3;
-		if (spot == 8 || spot == 9)
-			return flags[kAngelFell] ? 7 : spot == 8 ? 2 : 5;
-		if (flags[kAngelFell] && spot >= 3 && spot <= 5)
-			return 2;
-		break;
-	case kBasement:
-		if (spot == 19 || spot == 20)
-			return !flags[kRiggedAngel] ? (spot == 19 ? 10 : 17) : flags[kRiggedStone] ? 0 : 12;
-		if (spot == 12 && (!flags[kRiggedAngel] || flags[kRiggedStone]))
-			return 0;
-		if (spot == 13 && !(flags[kRiggedAngel] && flags[kRiggedStone]))
-			return 0;
-		break;
-	case kUrnChamber:
-		// The painting, the straps and the urn overlap on the same mask.
-		if (spot == 2 || spot == 14) {
-			if (!flags[kTakenUrn])
-				return 2;
-			return spot == 14 && flags[kRiggedStone] && !flags[kRiggedAngel] ? 10 : 0;
-		}
-		if (!flags[kMovedPainting]) {
-			if (spot == 1 || spot == 7 || spot == 9)
-				return spot;
-			if (spot == 3 || spot == 5 || spot == 8 || spot == 12 || spot == 15 || spot == 16)
-				return 3;
-			return 0;
-		}
-		if (spot == 3)
-			return 0;
-		if (spot == 4)
-			return 4;
-		if (flags[kRiggedStone] && !flags[kRiggedAngel] && (spot == 10 || spot == 12 || spot == 13))
-			return 10;
-		if (flags[kRiggedStone] && flags[kRiggedAngel] && !flags[kAngelFell] && (spot == 11 || spot >= 15))
-			return 11;
-		if (spot == 5 || spot == 6 || spot == 12 || spot == 15 || (spot == 8 && flags[kAngelFell]))
-			return flags[kAngelFell] ? 6 : 5;
-		if (spot >= 10)
-			return 0;
-		break;
-	default:
-		break;
-	}
-	return spot;
+	return !flags[kAskedCable] ? 0 : flags[kCableAction] < 2 ? 1 : flags[kCableAction] == 2 ? 0 : 2;
 }
 
-uint RunawayEngine::chapter1Label(byte spot) const {
-	// Both exits return to the gallery, but their arrows face opposite ways.
-	if (_state.room == kCrack && spot == 4)
-		return 1;
-	if (_state.room == kChapel) {
-		if (spot == 7 && !_state.flags[kSeenBox])
-			return 19;
-		if (spot == 11 && _state.flags[kReadRegister])
-			return 21;
-		if (spot == 13 && _state.flags[kSeenMailbox])
-			return 20;
-	}
-	if (_state.room == kWorkshop && _state.flags[kAskedCoffins]) {
-		if (spot == 8)
-			return 21;
-		if (spot == 11)
-			return 20;
-	}
-	if (_state.room == kBasement) {
-		if (spot >= 16 && spot <= 18)
-			return 10;
-		if (spot == 15)
-			return 11;
-	}
-	if (_state.flags[kAskedMachine] && _state.room == kCryptExterior && spot == 11)
-		return 21;
-	if (_state.flags[kAskedCable]) {
-		if (_state.room == kCryptExterior && spot == 13)
-			return 20;
-		if (_state.room == kCrypt && spot == 11)
-			return 12;
-		if (_state.room == kAngel && spot == 6)
-			return 10;
-		if (_state.room == kBasement && spot == 3)
-			return 30;
-	}
-	return spot;
+bool RunawayEngine::lookingForSwede() const {
+	const byte *flags = _state.flags;
+	return (flags[kAskedManual] || flags[kAskedManualOutside]) && !flags[kKnowsHolmgren];
 }
 
 bool RunawayEngine::canAskForDonation(byte spot, byte item) const {
@@ -378,181 +203,170 @@ bool RunawayEngine::canAskForDonation(byte spot, byte item) const {
 			((_state.room == kWorkshop || _state.room == kCemeteryEntrance) && spot == 2);
 }
 
-Common::U32String RunawayEngine::chapter1ItemCommand(byte spot, byte item) const {
-	if (canAskForDonation(spot, item))
-		return _strings.caption(6, 0, kBasket, 20);
-
-	// Many captions are templates shared by several targets or either of the two straps.
-	const byte *flags = _state.flags;
-	const bool strap = item == kStrap || item == kOtherStrap;
-	const bool grinder = item == kGrinder || item == kLongGrinder;
-	uint target = spot;
-	uint action = item;
-	switch (_state.room) {
-	case kCemeteryPath:
-		if (spot <= 4 || spot == 8) {
-			target = 9;
-			action = 20;
-		} else if (spot == 6 && item != kManual) {
-			action = 20;
-		}
-		break;
-	case kCryptExterior:
-		if (spot <= 3 || spot == 10) {
-			target = 14;
-			action = 20;
-		} else if (strap && spot == 5 && flags[kAtlasPropped]) {
-			target = 15;
-			action = 20;
-		} else if (item == kUrn && flags[kUrnState] == 3 && (spot == 7 || spot == 11 || spot == 13)) {
-			const bool named = flags[kAgathaOutside] || flags[kAskedMachine];
-			if (spot == 7)
-				target = 16;
-			else if (spot == 11)
-				target = named ? 19 : 18;
-			else
-				target = named ? 20 : 17;
-			action = 20;
-		}
-		break;
-	case kCrypt:
-		if (spot == 4 && item != kManual && item != kTorch)
-			action = strap ? kStrap : grinder ? kGrinder : 20;
-		if (spot == 8 || spot == 9) {
-			if (item == kTorch)
-				target = 8;
-			else if (item == kProp || item == kBollard) {
-				target = flags[kTombAction] ? 13 : 12;
-				action = 20;
-			}
-		}
-		break;
-	case kAngel:
-		if (spot == 2)
-			action = 20;
-		else if (spot == 3 && strap)
-			action = kStrap;
-		else if (item == kGrinder && spot >= 3 && spot <= 6)
-			target = 3;
-		else if (item == kLongGrinder && spot == 5)
-			target = 4;
-		break;
-	case kBasement:
-		if (spot == 1 || spot == 6 || (spot == 3 && (item == kGlove || item == kUrn) && flags[kUrnState] == 3))
-			action = 20;
-		else if (spot == 4 && strap)
-			action = kStrap;
-		else if (spot == 8 && item == kGlove)
-			target = 4;
-		else if (spot == 7 && item == kWoodenBox)
-			action = kUrn;
-		else if ((spot == 12 || spot == 13) && grinder) {
-			target = 12;
-			action = kGrinder;
-		} else if ((spot == 10 || (spot >= 16 && spot <= 18)) && (item == kCryptKey || item == kCarKey || item == kFile)) {
-			target = 10;
-			action = item == kFile ? kFile : kCryptKey;
-		}
-		break;
-	case kUrnChamber:
-		if (strap && (spot == 5 || spot == 8 || spot == 10)) {
-			target = spot == 8 ? 5 : spot;
-			action = kStrap;
-		} else if (item == kRibbon && (spot == 8 || spot == 11)) {
-			target = spot == 8 ? 5 : 10;
-		} else if ((strap || item == kRibbon) && (spot == 7 || spot == 9)) {
-			target = 7;
-			action = kRibbon;
-		} else if (grinder && (spot == 5 || spot == 11)) {
-			action = kGrinder;
-		}
-		break;
-	case kGallery:
-		if ((spot == 3 && item == kCryptKey) || (spot == 5 && item == kCarKey))
-			break;
-		if (spot == 6) {
-			if (item == kGlove && flags[kGloveState])
-				target = 10;
-			else if (item == kUrn && flags[kUrnState] == 2)
-				target = 9;
-			else if (item == kUrn)
-				target = 15;
-			else if (item == kGlove || item == kWoodenBox)
-				break;
-			else
-				target = 11;
-		} else if (spot == 7) {
-			if (item == kCarKey || item == kPhoto || item == kSunglasses || item == kLongGrinder)
-				break;
-			target = 13;
-		} else if (spot == 3) {
-			target = 16;
-		} else if (spot == 4 && flags[kRangBell] && !flags[kVisitedWorkshop] && !flags[kSeenCrack]) {
-			target = 14;
-		} else {
-			target = 12;
-		}
-		action = 20;
-		break;
-	case kChapel:
-		if (spot == 4 || spot == 5) {
-			target = 19;
-			action = 20;
-		} else if (spot == 8 && item == kCryptKey) {
-			target = 20;
-		} else if (spot == 11 && item == kManual) {
-			target = 20;
-			if (flags[kReadRegister] && !flags[kKnowsHolmgren])
-				action = 20;
-		}
-		break;
-	case kWorkshop:
-		if (spot == 2)
-			target = 20;
-		else if (spot == 3 && item == kUrn)
-			target = flags[kGloveState] == 2 ? 16 : 15;
-		else if (spot == 3 && item != kGlove)
-			target = 18;
-		else if (spot == 4 || spot == 7)
-			target = 17;
-		else if (spot == 9 && item != kGlove)
-			target = 19;
-		else if (spot == 10)
-			target = 21;
+void RunawayEngine::drawAgatha() {
+	const bool outside = _state.room == kCryptExterior;
+	const int chunk = outside ? 18 : 11;
+	uint frame = _npcFrame;
+	if (_animation == chunk)
+		frame = _frame;
+	else if (_animation == (outside ? 20 : 12)) {
+		// Agatha leans in as Gina holds up the manual.
+		if (outside)
+			frame = _frame < 9 ? 112 : 156 + _frame - 9;
 		else
-			break;
-		action = 20;
-		break;
-	case kGrave:
-		if (spot <= 3)
-			target = item == kCryptKey ? 9 : 8;
-		else if ((spot == 7 || spot == 8) && (item == kUrn || item == kTorch || item == kManual || item == kWoodenBox))
-			target = 10;
-		else
-			break;
-		action = 20;
-		break;
-	case kCemeteryEntrance:
-		switch (spot) {
-		case 1: target = 10; break;
-		case 2: target = 8; break;
-		case 3: target = 13; break;
-		case 4:
-		case 8: target = 9; break;
-		case 5: target = item == kGlove && !flags[kGloveState] ? 18 : 11; break;
-		case 7: target = item == kGlove && !flags[kGloveState] ? 16 : 12; break;
-		default: return _strings.caption(3, roomNumber(_state.room), spot, item);
-		}
-		action = 20;
-		break;
-	case kCrack:
-		if (spot == 2)
-			action = 1;
-		break;
-	default:
-		break;
+			frame = 250 + MAX<int>(0, (int)_frame - 10);
 	}
-	return _strings.caption(3, roomNumber(_state.room), target, action);
+	drawAnimation(chunk, frame + (_speaking && _npc ? mouthFrame() : 0));
+}
+
+void RunawayEngine::advanceAgatha() {
+	if (!_state.flags[kMetAgatha] || (_state.room == kCryptExterior) != (bool)_state.flags[kAgathaOutside])
+		return;
+
+	// Each search animation returns to one of two resting poses.
+	if (_state.room == kCryptExterior) {
+		switch (_npcFrame) {
+		case 0: _npcFrame = _random.getRandomBit() ? 1 : (_random.getRandomBit() ? 26 : 46); break;
+		case 24:
+		case 44: _npcFrame = 0; break;
+		case 49: _npcFrame = _random.getRandomBit() ? 50 : (_random.getRandomBit() ? 54 : 74); break;
+		case 52:
+		case 72:
+		case 92: _npcFrame = 0; break;
+		default: ++_npcFrame; break;
+		}
+	} else {
+		switch (_npcFrame) {
+		case 0: _npcFrame = _random.getRandomBit() ? 86 : 1; break;
+		case 16: _npcFrame = _random.getRandomBit() ? 72 : 17; break;
+		case 45:
+		case 124:
+			if (!_random.getRandomNumber(4))
+				_npcFrame = _npcFrame == 45 ? 56 : 130;
+			break;
+		case 70: _npcFrame = 16; break;
+		case 84:
+		case 143: _npcFrame = 0; break;
+		default: ++_npcFrame; break;
+		}
+	}
+}
+
+void RunawayEngine::turnAgatha(bool talking) {
+	if (_state.room == kCryptExterior) {
+		animate(18, talking ? 97 : 111, talking ? 111 : 97);
+		_npcFrame = talking ? 112 : 0;
+		return;
+	}
+	// The crypt has a different turn for each side of the sarcophagus.
+	if (talking)
+		_npcReverse = _npcFrame >= 16 && _npcFrame <= 70;
+	const uint first = _npcReverse ? 220 : 145;
+	animate(11, talking ? first : first + 28, talking ? first + 28 : first);
+	_npcFrame = talking ? 174 : (_npcReverse ? 16 : 0);
+}
+
+uint RunawayEngine::manualQuestion() const {
+	const byte *flags = _state.flags;
+	if (!flags[kAskedManual] && !flags[kAskedManualOutside])
+		return 16;
+	if (!flags[kKnowsHolmgren])
+		return 30;
+	if (flags[kAgathaOutside])
+		return flags[kAskedManual] ? 40 : 25;
+	return flags[kDiscussedHolmgren] ? 30 : 25;
+}
+
+void RunawayEngine::askAboutManual(bool usingItem) {
+	byte *flags = _state.flags;
+	const bool outside = _state.room == kCryptExterior;
+	if (flags[kTranslatedManual]) {
+		speak(14000);
+		return;
+	}
+	if (usingItem) {
+		if (outside)
+			walkTo(909, 1162, 1);
+		else
+			walkTo(477, 592, 7);
+		turnAgatha(true);
+		inventoryLine(92, manualQuestion());
+	}
+	const uint question = manualQuestion();
+	if (!outside && flags[kDiscussedHolmgren]) {
+		inventoryLine(93, 20, true);
+		if (usingItem)
+			turnAgatha(false);
+		return;
+	}
+	if (question == 16) {
+		const uint chunk = outside ? 20 : 12;
+		animate(chunk, 0, 14);
+		_animation = chunk;
+		_frame = 14;
+		inventoryLine(93, 16, true);
+		inventoryLine(92, 17);
+		inventoryLine(93, 17, true);
+		animate(chunk, 14, 0);
+		flags[outside ? kAskedManualOutside : kAskedManual] = 1;
+	}
+	if (question == 16 || question == 30)
+		inventoryLine(93, 18, true);
+	if (flags[kKnowsHolmgren]) {
+		if (question == 16)
+			inventoryLine(92, 25);
+		inventoryLine(93, question == 40 ? 40 : 25, true);
+		if (outside) {
+			enter(kGrave, kTranslateManual);
+			return;
+		}
+		flags[kDiscussedHolmgren] = 1;
+	}
+	if (!outside) {
+		inventoryLine(93, 19, true);
+		inventoryLine(93, 20, true);
+	}
+	if (usingItem)
+		turnAgatha(false);
+}
+
+void RunawayEngine::sayGoodbyeToAgatha() {
+	const uint variant = _random.getRandomBit();
+	say(98, variant);
+	say(99, variant, true);
+}
+
+void RunawayEngine::cableAction(Verb verb) {
+	const byte *flags = _state.flags;
+	if (verb == kLook) { // Inspect the cable.
+		const bool seen = flags[_state.room == kCrypt ? kTakenTorch : kSeenMachine];
+		const uint roll = _random.getRandomNumber(_state.room == kCryptExterior ? 69 : 99);
+		const bool first = roll < (_state.room == kCryptExterior ? 40U : 60U);
+		if (flags[kAgathaOutside])
+			inventoryLine(25, first ? 3 : 4);
+		else if (!flags[kAskedCable])
+			inventoryLine(25, 0);
+		else if (!seen || first)
+			inventoryLine(25, 1);
+		else if (_state.room == kBasement)
+			say(5, roll < 80 ? 0 : 1);
+		else
+			inventoryLine(25, 2);
+	} else if (_state.room == kCryptExterior && flags[kAskedCable] && flags[kOutsideCableAction]) {
+		// Try the cable outside the crypt.
+		if (!_random.getRandomNumber(2))
+			inventoryLine(72, 1);
+		else
+			speak(13000 + _random.getRandomNumber(2) * 10);
+	} else if (!flags[kAskedCable]) { // Try the cable before asking Agatha about it.
+		inventoryLine(72, 0);
+	} else if (_state.room == kCryptExterior) {
+		inventoryLine(72, 2);
+	} else if (flags[kCableAction] == 1) {
+		speak(13000 + _random.getRandomNumber(2) * 10);
+	} else {
+		inventoryLine(72, flags[kCableAction] ? flags[kCableAction] : 1);
+	}
 }
 
 void RunawayEngine::playChapter1Item(byte item, uint32 speech) {

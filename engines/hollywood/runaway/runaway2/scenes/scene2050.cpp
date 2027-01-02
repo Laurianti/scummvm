@@ -24,6 +24,25 @@
 namespace Hollywood {
 namespace Runaway2 {
 
+class Scene2050 final : public RunawayScene {
+public:
+	void enter(RunawayEngine &vm, uint entry) const override;
+	void advance(RunawayEngine &vm) const override;
+	void setupActor(const RunawayEngine &vm, RunawayActor::RenderParams &params, byte light) const override;
+	void draw(RunawayEngine &vm) const override;
+	uint animationFrameTime(const RunawayEngine &vm) const override;
+	void animationCues(RunawayEngine &vm, uint first, uint last) const override;
+	int actorHeight(const RunawayEngine &vm, Common::Point p) const override;
+	void adjustApproach(const RunawayEngine &vm, byte id, uint action, HotspotApproach &walk) const override;
+	const Hotspot *hotspot(const RunawayEngine &vm, byte id) const override;
+	Common::U32String hotspotName(const RunawayEngine &vm, byte id) const override;
+	byte resolveHotspot(const RunawayEngine &vm, byte id) const override;
+	bool canSkipExit(const RunawayEngine &vm, byte id) const override;
+	const char *actionCaption(const RunawayEngine &vm, byte id, bool use) const override;
+	const char *itemCaption(const RunawayEngine &vm, byte id) const override;
+	bool performAction(RunawayEngine &vm, uint action) const override;
+};
+
 namespace {
 
 const Hotspot kHotspots[] = {
@@ -48,25 +67,31 @@ const Hotspot kHotspots[] = {
 };
 
 const ItemAction kItems[] = {
-	{kSalmon, 15, 338, "COOK # IN THE @"},
-	{kStick, 15, 337, nullptr},
-	{kChopsticks, 15, 337, nullptr},
-	{kBambooMat, 15, 337, nullptr},
-	{kOilCan, 15, 337, nullptr},
-	{kFirewood, 5, 200, nullptr},
-	{kFirewood, 10, 335, nullptr},
-	{kFirewood, 15, 337, nullptr},
-	{kBottle, 3, 339, nullptr},
-	{kBottle, 8, 340, "LEAVE THE BOTTLE WHERE IT IS"},
-	{kClaw, 13, 336, nullptr},
-	{kStick, 13, 336, nullptr},
-	{kChainsaw, 13, 336, nullptr},
-	{kChopsticks, 13, 336, nullptr},
-	{kKnife, 13, 336, nullptr},
+	{kSalmon, 15, 338, "COOK # IN THE @"}, // Cook the salmon on the heater.
+	{kStick, 15, 337, nullptr}, // Fuel the heater with the hockey stick.
+	{kChopsticks, 15, 337, nullptr}, // Fuel the heater with the chopsticks.
+	{kBambooMat, 15, 337, nullptr}, // Fuel the heater with the bamboo mat.
+	{kOilCan, 15, 337, nullptr}, // Pour oil into the heater.
+	{kFirewood, 5, 200, nullptr}, // Put the firewood back.
+	{kFirewood, 10, 335, nullptr}, // Use the firewood on the boots.
+	{kFirewood, 15, 337, nullptr}, // Put firewood in the heater.
+	{kBottle, 3, 339, nullptr}, // Use the bottle on the guitar.
+	{kBottle, 8, 340, "LEAVE THE BOTTLE WHERE IT IS"}, // Put the bottle back with the others.
+	{kClaw, 13, 336, nullptr}, // Open the trunk with the bear claw.
+	{kStick, 13, 336, nullptr}, // Open the trunk with the hockey stick.
+	{kChainsaw, 13, 336, nullptr}, // Open the trunk with the chainsaw.
+	{kChopsticks, 13, 336, nullptr}, // Open the trunk with the chopsticks.
+	{kKnife, 13, 336, nullptr}, // Open the trunk with the knife.
 };
 
 const Response kResponses[] = {
-	{325, 25}, {329, 29}, {331, 31}, {333, 33}, {334, 34}, {337, 37}, {338, 38},
+	{325, 25}, // Look at the trunk.
+	{329, 29}, // Look at the heater.
+	{331, 31}, // Look at the cooking utensils.
+	{333, 33}, // Look at the firewood shovel.
+	{334, 34}, // Take the shovel.
+	{337, 37}, // Try to fuel the heater.
+	{338, 38}, // Cook the salmon on the heater.
 };
 
 void playGuitarTune(RunawayEngine &vm, uint sound) {
@@ -164,27 +189,211 @@ void playGuitar(RunawayEngine &vm, bool bottle) {
 	vm.setFlag(kPlayedGuitar, played + 1);
 }
 
-bool performAction(RunawayEngine &vm, uint action) {
+} // End of anonymous namespace
+
+static const Hotspot kRoofDoor = {"DOOR", {648, 469}, {720, 450}, 303, 304, 0, -1, 1, 4, "OPEN DOOR"};
+
+static const SceneGraphic kGraphics[] = {
+	{6, RoomGraphic::kAnimation}, {15, RoomGraphic::kMask}, {16, RoomGraphic::kPatch}, {17, RoomGraphic::kPatch},
+	{18, RoomGraphic::kPatch}, {19, RoomGraphic::kMask}, {20, RoomGraphic::kAnimation}, {24, RoomGraphic::kPatch},
+	{25, RoomGraphic::kPatch}, {26, RoomGraphic::kMask}, {29, RoomGraphic::kAnimation}, {31, RoomGraphic::kPatch}
+};
+
+static const Scene2050 kTowerCabinScene;
+
+const Room kScene2050 = {
+	kTowerCabin, 1024, 600, 32, {0, 0, 0, 0},
+	kHotspots, ARRAYSIZE(kHotspots), kItems, ARRAYSIZE(kItems), kResponses, ARRAYSIZE(kResponses),
+	nullptr, 0,
+	kGraphics, ARRAYSIZE(kGraphics), 101, 80, kTowerCabinScene
+};
+
+void Scene2050::enter(RunawayEngine &vm, uint entry) const {
+	vm._position = Common::Point(594, 452);
+	vm._facing = 7;
+	if (entry == 2051) {
+		vm._position = Common::Point(360, 563);
+		vm._facing = 3;
+		vm.animate(8, 0, 25);
+		if (!vm.flag(kEnteredTower)) {
+			vm.say(0);
+			vm.approach(594, 452, 7);
+			vm.say(0, 1);
+			vm.setFlag(kEnteredTower);
+		}
+	} else if (entry == 2052) {
+		static const byte steps[] = {3, 15, 16, 0, 0, 0, 0};
+		vm._position = Common::Point(648, 469);
+		vm._facing = 5;
+		vm._overlayFrame = 20;
+		vm._audio.playEffect(64);
+		vm._walk.startInPlace(vm._position, vm._facing, steps, ARRAYSIZE(steps));
+		vm.waitForWalk();
+	}
+}
+
+void Scene2050::advance(RunawayEngine &vm) const {
+	// The door closes on the room timer while Brian finishes his stride.
+	if (vm._overlayFrame)
+		vm._overlayFrame = (vm._overlayFrame + 1) % 27;
+}
+
+void Scene2050::setupActor(const RunawayEngine &, RunawayActor::RenderParams &params, byte light) const {
+	if (light)
+		memset(params.light, 70, 3);
+}
+
+void Scene2050::draw(RunawayEngine &vm) const {
+	const uint anim = vm._animation ? vm._animation : vm._heldAnimation;
+	const uint frame = vm._animation ? vm._animationFrame : vm._heldFrame;
+	const bool mat = vm.has(kBambooMat) || vm.flag(kDeliveredMat);
+	if (vm.flag(kTookSaw)) vm.drawGraphic(17);
+	if (vm.flag(kTookStick)) vm.drawGraphic(18);
+	const bool closing = anim == 6 || anim == 20;
+	uint door = vm._overlayFrame;
+	if (anim == 12)
+		door = frame > 9 ? frame - 9 : 0;
+	else if (closing)
+		door = frame;
+	else if (anim == 22 && frame > 20)
+		door = MIN<uint>(19, frame - 20);
+	vm.drawGraphic(mat ? 20 : 6, door);
+
+	if (anim == 27) {
+		// During tuning the guitar changes pose independently of Brian's hands.
+		uint guitar = frame + 2;
+		if (frame >= 257 && frame < 260) {
+			static const byte tuning[] = {20, 22, 21};
+			guitar = tuning[frame - 257];
+		} else if (frame >= 260) {
+			guitar = frame - 1;
+		} else if (vm._animationLast == 18 && frame >= 18 && frame <= 25) {
+			static const uint16 lowering[] = {23, 24, 25, 26, 27, 273, 273, 272};
+			guitar = lowering[frame - 18];
+		}
+		vm.drawGraphic(27, frame);
+		vm.drawGraphic(29, guitar);
+		if (frame <= (vm._reverseAnimation ? 12U : 13U))
+			vm.drawGraphic(24);
+	} else if (anim == 22 || closing) {
+		if (!closing)
+			vm.drawGraphic(22, frame);
+		vm.drawGraphic(29, 0);
+		if (anim == 22 && frame >= 34)
+			vm.drawGraphic(25);
+		vm.drawGraphic(24);
+	} else {
+		vm.drawGraphic(29, 1);
+		vm.drawGraphic(24);
+		vm.drawActor();
+	}
+	const bool ladder = anim == 8 || anim == 10;
+	if (!ladder)
+		vm.drawGraphic(31);
+	if (anim == 27 || anim == 22 || closing)
+		vm.drawGraphic(26);
+	// The trunk mask also restores the bottle shelf from the background.
+	vm.drawGraphic(19);
+	if (vm.flag(kTookBottle))
+		vm.drawGraphic(16);
+	if (!ladder)
+		vm.drawGraphic(15);
+}
+
+uint Scene2050::animationFrameTime(const RunawayEngine &vm) const {
+	if (vm._animation == 6 || vm._animation == 20)
+		return 40;
+	if (vm._animation == 27)
+		return 80;
+	return kAnimationFrameTime;
+}
+
+void Scene2050::animationCues(RunawayEngine &vm, uint first, uint last) const {
+	static const FootstepCue steps[] = {
+		{8, 4, 363, 0, {11, 23}},
+		{12, 4, 648, 0, {18, 26}},
+		{22, 4, -1, 0, {6, 21, 30, 35, 40}}
+	};
+	vm.playFootstepCues(steps, ARRAYSIZE(steps), first, last);
+
+	static const AnimationCue cues[] = {
+		{10, 9, 80, 1}, {12, 14, 62, 1},
+		{22, 20, 62, 1}
+	};
+	vm.playAnimationCues(cues, ARRAYSIZE(cues), first, last);
+}
+
+int Scene2050::actorHeight(const RunawayEngine &, Common::Point p) const {
+	return MIN(455, 340 + (p.y - 470) * 115 / 110);
+}
+
+void Scene2050::adjustApproach(const RunawayEngine &, byte, uint action, HotspotApproach &walk) const {
+	if (action == 339)
+		walk.mode = 1;
+}
+
+const Hotspot *Scene2050::hotspot(const RunawayEngine &vm, byte id) const {
+	if (id == 2 && !vm.flag(kVisitedRoof))
+		return &kRoofDoor;
+	return RunawayScene::hotspot(vm, id);
+}
+
+Common::U32String Scene2050::hotspotName(const RunawayEngine &vm, byte id) const {
+	if (id == 4 && vm.flag(kReadTowerSign))
+		return vm._strings.translate("ORIENTAL SIGN");
+	return RunawayScene::hotspotName(vm, id);
+}
+
+byte Scene2050::resolveHotspot(const RunawayEngine &vm, byte id) const {
+	if (id == 4 && (vm.has(kBambooMat) || vm.flag(kDeliveredMat))) return 2;
+	if (id == 6 && vm.flag(kTookStick)) return 0;
+	if (id == 7 && vm.flag(kTookSaw)) return 0;
+	if (id == 18) return vm.flag(kTookSaw) ? 15 : 7;
+	return RunawayScene::resolveHotspot(vm, id);
+}
+
+bool Scene2050::canSkipExit(const RunawayEngine &vm, byte id) const {
+	return id == 1 || (id == 2 && vm.flag(kVisitedRoof));
+}
+
+const char *Scene2050::actionCaption(const RunawayEngine &vm, byte id, bool use) const {
+	if (!use && id == 1)
+		return "LOOK DOWN";
+	if (use && id == 3 && vm.flag(kPlayedGuitar) == 1 && !vm.flag(kAskedGuitar))
+		return "TUNE THE GUITAR";
+	if (use && id == 8 && vm.flag(kTookBottle))
+		return "TAKE ANOTHER BOTTLE";
+	return nullptr;
+}
+
+const char *Scene2050::itemCaption(const RunawayEngine &vm, byte id) const {
+
+	if (id == 8 && vm._selected == kBottle && vm.flag(kSwitchedBottles))
+		return "LEAVE THE BOTTLE WITH THE OTHER BOTTLES";
+	return nullptr;
+}
+
+bool Scene2050::performAction(RunawayEngine &vm, uint action) const {
 	switch (action) {
-	case 301:
+	case 301: // Look down the ladder.
 		vm.say(1, vm.randomVariant(3));
 		break;
-	case 302:
+	case 302: // Climb down the ladder.
 		vm.approach(360, 563, 3);
 		vm.animate(10, 0, 31);
 		vm.goTo(2042);
 		break;
-	case 303:
+	case 303: // Look at the roof door.
 		vm.say(3, vm.flag(kVisitedRoof));
 		break;
-	case 304:
+	case 304: // Open the door or step outside.
 		if (!vm.flag(kVisitedRoof))
 			vm.say(4);
 		vm.approach(648, 469, 1);
 		vm.animate(12, 0, 28);
 		vm.goTo(2049);
 		break;
-	case 305:
+	case 305: // Look at the guitar.
 		if (!vm.flag(kSawGuitar)) {
 			vm.say(5);
 			vm.approach(594, 452, 7);
@@ -192,20 +401,21 @@ bool performAction(RunawayEngine &vm, uint action) {
 		}
 		vm.say(5, vm.flag(kPlayedGuitar) ? 2 + vm.randomVariant(2) : 1);
 		break;
-	case 306: case 339:
+	case 306: // Play or tune the guitar.
+	case 339: // Use the bottle on the guitar.
 		playGuitar(vm, action == 339);
 		break;
-	case 307:
+	case 307: // Read the sign on the door.
 		vm.say(7, vm.flag(kReadTowerSign));
 		vm.setFlag(kReadTowerSign);
 		break;
-	case 308:
+	case 308: // Take the sign.
 		vm.say(8, vm.flag(kAskedSushiRecipe));
 		vm.approach(648, 469, 1);
 		vm.reach(5, 2);
 		vm.receive(kBambooMat, 8, 2);
 		break;
-	case 309:
+	case 309: // Look at the firewood.
 		if (!vm.flag(kSawCabinWood)) {
 			vm.approach(465, 464, 0);
 			vm.moveHead(RunawayHeadMovement::kDown, 1);
@@ -213,7 +423,7 @@ bool performAction(RunawayEngine &vm, uint action) {
 		}
 		vm.say(9);
 		break;
-	case 310:
+	case 310: // Take some firewood.
 		if (vm.has(kFirewood)) {
 			vm.say(10, 1);
 		} else {
@@ -223,21 +433,21 @@ bool performAction(RunawayEngine &vm, uint action) {
 			vm.receive(kFirewood, 10, 3);
 		}
 		break;
-	case 311:
+	case 311: // Look at the hockey stick.
 		vm.say(11, vm.flag(kAskedStick) ? 2 : vm.flag(kSawStick));
 		vm.setFlag(kSawStick);
 		break;
-	case 312:
+	case 312: // Take the hockey stick.
 		vm.say(12);
 		vm.reach(5, 0);
 		vm.changeFlag(kTookStick);
 		vm.receive(kStick, 12, 1);
 		break;
-	case 313:
+	case 313: // Look at the chainsaw.
 		vm.say(13, vm.flag(kLookedAtSaw));
 		vm.setFlag(kLookedAtSaw);
 		break;
-	case 314:
+	case 314: // Take the chainsaw.
 		vm.say(14);
 		vm.say(14, 1);
 		vm.approach(385, 471, 7);
@@ -252,7 +462,8 @@ bool performAction(RunawayEngine &vm, uint action) {
 		vm.say(14, 4);
 		vm.hideItem();
 		break;
-	case 315: case 316:
+	case 315: // Look at the bottles.
+	case 316: // Take a bottle.
 		if (action == 316 && vm.flag(kTookBottle)) {
 			vm.say(16, 3);
 			break;
@@ -276,18 +487,21 @@ bool performAction(RunawayEngine &vm, uint action) {
 			vm.receive(kBottle, 16, 2, 3);
 		}
 		break;
-	case 319:
+	case 319: // Look at the boots.
 		vm.say(19, vm.flag(kSawBoots) ? 1 + vm.randomVariant(2) : 0);
 		vm.setFlag(kSawBoots);
 		break;
-	case 320:
+	case 320: // Take the boots.
 		vm.say(20, vm.flag(kTriedBoots));
 		vm.setFlag(kTriedBoots);
 		break;
-	case 321: case 322: case 336:
+	case 321: // Look at the bed.
+	case 322: // Use the bed.
+	case 336: // Try to force the trunk open.
 		vm.say(action - 300, vm.randomVariant(2));
 		break;
-	case 323: case 324:
+	case 323: // Read the book.
+	case 324: // Take the book.
 		if (!vm.flag(kReadBook)) {
 			if (vm.position() != kHotspots[12].approach) {
 				vm.say(23);
@@ -306,7 +520,7 @@ bool performAction(RunawayEngine &vm, uint action) {
 			vm.setFlag(kTriedBook);
 		}
 		break;
-	case 326:
+	case 326: // Open the trunk.
 		if (!vm.flag(kCheckedTrunk)) {
 			// The original checks the book's position for both inspections.
 			if (vm.position() != kHotspots[12].approach) {
@@ -320,15 +534,15 @@ bool performAction(RunawayEngine &vm, uint action) {
 			vm.say(26, 2);
 		}
 		break;
-	case 327:
+	case 327: // Look at the kettle.
 		vm.say(27, vm.flag(kSawKettle));
 		vm.setFlag(kSawKettle);
 		break;
-	case 328:
+	case 328: // Take the kettle.
 		vm.say(28, vm.flag(kTriedKettle) ? vm.randomVariant(2) : 0);
 		vm.setFlag(kTriedKettle);
 		break;
-	case 330:
+	case 330: // Warm Brian's hands at the heater.
 		if (vm.flag(kTriedHeater) < 2) {
 			vm.say(30, vm.flag(kTriedHeater));
 			vm.setFlag(kTriedHeater, vm.flag(kTriedHeater) + 1);
@@ -336,10 +550,10 @@ bool performAction(RunawayEngine &vm, uint action) {
 			vm.say(30, vm.randomVariant(2));
 		}
 		break;
-	case 332:
+	case 332: // Take the cooking utensils.
 		vm.say(32, !vm.flag(kAskedSushiRecipe) ? 1 : vm.flag(kAteSushi) ? 3 : 2);
 		break;
-	case 335:
+	case 335: // Use the firewood on the boots.
 		if (vm.flag(kAskedSushiRecipe)) {
 			vm.say(35, vm.has(kChopsticks) || vm.flag(kDeliveredSticks) ? 3 : 2);
 		} else {
@@ -347,93 +561,13 @@ bool performAction(RunawayEngine &vm, uint action) {
 			vm.setFlag(kTriedWoodOnBoots);
 		}
 		break;
-	case 340:
+	case 340: // Put the bottle back with the others.
 		vm.say(40, vm.flag(kSwitchedBottles) ? 1 + vm.randomVariant(2) : 0);
 		break;
 	default:
 		return false;
 	}
 	return true;
-}
-
-} // End of anonymous namespace
-
-const Hotspot kRoofDoor = {"DOOR", {648, 469}, {720, 450}, 303, 304, 0, -1, 1, 4, "OPEN DOOR"};
-
-const Room kScene2050 = {
-	kTowerCabin, 1024, 600, 32, {0, 0, 0, 0},
-	kHotspots, ARRAYSIZE(kHotspots), kItems, ARRAYSIZE(kItems), kResponses, ARRAYSIZE(kResponses),
-	nullptr, 0, performAction
-};
-
-void RunawayEngine::enterTowerCabin(uint entry) {
-	_position = Common::Point(594, 452);
-	_facing = 7;
-	if (entry == 2051) {
-		_position = Common::Point(360, 563);
-		_facing = 3;
-		animate(8, 0, 25);
-		if (!flag(kEnteredTower)) {
-			say(0);
-			approach(594, 452, 7);
-			say(0, 1);
-			setFlag(kEnteredTower);
-		}
-	} else if (entry == 2052) {
-		_position = Common::Point(648, 469);
-		_facing = 5;
-		effect(64);
-	}
-}
-
-void RunawayEngine::drawTowerCabin() {
-	const uint anim = _animation ? _animation : _heldAnimation;
-	const uint frame = _animation ? _animationFrame : _heldFrame;
-	const bool mat = has(kBambooMat) || flag(kDeliveredMat);
-	if (flag(kTookSaw)) drawGraphic(17);
-	if (flag(kTookStick)) drawGraphic(18);
-	if (flag(kTookBottle)) drawGraphic(16);
-	const bool closing = anim == 6 || anim == 20;
-	uint door = 0;
-	if (anim == 12 || closing)
-		door = MIN<uint>(26, frame);
-	else if (anim == 22 && frame > 20)
-		door = MIN<uint>(19, frame - 20);
-	drawGraphic(mat ? 20 : 6, door);
-
-	if (anim == 27) {
-		// During tuning the guitar changes pose independently of Brian's hands.
-		uint guitar = frame + 2;
-		if (frame >= 257 && frame < 260) {
-			static const byte tuning[] = {20, 22, 21};
-			guitar = tuning[frame - 257];
-		} else if (frame >= 260) {
-			guitar = frame - 1;
-		} else if (_animationLast == 18 && frame >= 18 && frame <= 25) {
-			static const uint16 lowering[] = {23, 24, 25, 26, 27, 273, 273, 272};
-			guitar = lowering[frame - 18];
-		}
-		drawGraphic(27, frame);
-		drawGraphic(29, guitar);
-		if (frame <= (_reverseAnimation ? 12U : 13U))
-			drawGraphic(24);
-	} else if (anim == 22 || closing) {
-		if (!closing)
-			drawGraphic(22, frame);
-		drawGraphic(29, 0);
-		if (anim == 22 && frame >= 34)
-			drawGraphic(25);
-		drawGraphic(24);
-	} else {
-		drawGraphic(29, 1);
-		drawGraphic(24);
-		drawActor();
-	}
-	if (anim != 8 && anim != 10) {
-		drawGraphic(31);
-		drawGraphic(flag(kTookBottle) ? 26 : 19);
-		drawGraphic(15);
-	}
 }
 
 } // End of namespace Runaway2

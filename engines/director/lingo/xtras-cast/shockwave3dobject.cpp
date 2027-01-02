@@ -24,6 +24,7 @@
 #include "director/castmember/bitmap.h"
 #include "director/lingo/xtras-cast/shockwave3devents.h"
 #include "director/lingo/xtras-cast/shockwave3dobject.h"
+#include "director/lingo/xtras-cast/shockwave3dxtra.h"
 
 namespace Director {
 
@@ -65,7 +66,7 @@ enum Shockwave3DObject::Prop : int {
 	kAttenuation, kColor, kLightSpecular, kSpotAngle, kSpotDecay, kLightType,
 	// Shaders
 	kAmbient, kBlend, kDiffuse, kEmissive, kFlat, kRenderStyle, kShininess, kSpecular,
-	kTransparent, kShaderType, kUseDiffuseWithTexture,
+	kTransparent, kShaderType, kUseDiffuseWithTexture, kMultiTexturing,
 	kDiffuseLightMap, kReflectionMap, kGlossMap, kSpecularLightMap,	// In the order of their layers
 	// Texture layers, each also with "List" added to the name
 	kTextureProp, kTextureMode, kTextureRepeat, kTextureTransform, kWrapTransform,
@@ -76,7 +77,7 @@ enum Shockwave3DObject::Prop : int {
 	kVertexList, kNormalList, kColorList, kTexCoordList, kFace, kMeshTextureLayer, kDeformedMesh,
 	kFaceVertices, kFaceNormals, kFaceColors, kFaceTexCoords, kFaceShader, kNeighbor,
 	// Particles
-	kLifetime, kGravity, kWind, kDrag, kParticleTexture, kTweenMode, kPaused, kFaceCamera, kUseUpVector, kUpVector,
+	kLifetime, kGravity, kWind, kDrag, kParticleTexture, kParticleBlend, kTweenMode, kPaused, kFaceCamera, kUseUpVector, kUpVector,
 	kEmitterProp, kColorRangeProp, kSizeRangeProp, kBlendRangeProp, kRangeStart, kRangeEnd,
 	kEmitterMode, kLoop, kNumParticles, kDirection, kRegion, kDistribution, kAngle, kPath, kPathStrength, kMinSpeed, kMaxSpeed,
 	// Motions
@@ -85,7 +86,8 @@ enum Shockwave3DObject::Prop : int {
 	kAutoBlend, kBlendFactor, kBlendTime, kCurrentLoopState, kCurrentTime, kLockTranslation, kPlayList,
 	kPlayRate, kPlaying, kPositionReset, kRootLock, kRotationReset, kScaleReset,
 	// Textures
-	kTextureType, kTextureMember, kTextureWidth, kTextureHeight, kCompressed, kNearFiltering, kQuality, kRenderFormat
+	kTextureType, kTextureMember, kTextureImage, kTextureWidth, kTextureHeight, kCompressed, kNearFiltering, kQuality, kRenderFormat,
+	kImageUpdated
 };
 
 struct Shockwave3DObject::PropProto {
@@ -131,6 +133,7 @@ struct Shockwave3DObject::ResourceProp {
 static const float kMaxSize = 1e30f;
 // More is accepted by Director, but it would only take all the memory
 static const float kMaxVertices = 200;
+static const int kMaxRenderedSize = 8192;	// Of textures
 static const int kMaxMeshSize = 1 << 20;
 
 #define TYPE(x) ((uint64)1 << Shockwave3DObject::x)
@@ -141,6 +144,7 @@ static const int kMaxMeshSize = 1 << 20;
 #define LODS (TYPE(kLod) | TYPE(kResourceLod))
 #define PLAYERS (TYPE(kKeyframePlayer) | TYPE(kBonesPlayer))
 #define RANGES (TYPE(kColorRange) | TYPE(kSizeRange) | TYPE(kBlendRange))
+#define DEFORMED (TYPE(kDeformMesh) | TYPE(kDeformFace))	// A face has the lists of its whole mesh
 
 const Shockwave3DObject::PropProto Shockwave3DObject::_props[] = {
 	{ ((1 << kListCount) - 1) | TYPE(kParticle) | TYPE(kMesh), "name",					kName, false },
@@ -218,6 +222,7 @@ const Shockwave3DObject::PropProto Shockwave3DObject::_props[] = {
 	{ TYPE(kShader),			"transparent",			kTransparent, false },
 	{ TYPE(kShader),			"type",					kShaderType, false },
 	{ TYPE(kShader),			"useDiffuseWithTexture", kUseDiffuseWithTexture, false },
+	{ TYPE(kShader),			"multiTexturing",		kMultiTexturing, false },
 	{ TYPE(kModelResource) | TYPE(kParticle) | TYPE(kMesh), "type",	kResourceType, false },
 	{ TYPE(kModel),				"meshDeform",			kMeshDeformProp, false },
 	{ TYPE(kModel),				"collision",			kCollisionProp, false },
@@ -252,13 +257,13 @@ const Shockwave3DObject::PropProto Shockwave3DObject::_props[] = {
 	{ TYPE(kMeshDeform),		"mesh",					kDeformedMesh, false },
 	{ TYPE(kDeformFace),		"neighbor",				kNeighbor, false },
 	{ TYPE(kMeshDeform),		"face",					kFace, false },
-	{ TYPE(kMesh) | TYPE(kDeformMesh), "vertexList",			kVertexList, false },
-	{ TYPE(kMesh) | TYPE(kDeformMesh), "normalList",			kNormalList, false },
-	{ TYPE(kMesh) | TYPE(kDeformMesh), "colorList",			kColorList, false },
-	{ TYPE(kMesh) | TYPE(kMeshLayer) | TYPE(kDeformMesh) | TYPE(kDeformLayer), "textureCoordinateList", kTexCoordList, false },
-	{ TYPE(kMesh) | TYPE(kMeshLayer) | TYPE(kDeformMesh) | TYPE(kDeformLayer), "texcoordList",	kTexCoordList, false },
+	{ TYPE(kMesh) | DEFORMED, "vertexList",			kVertexList, false },
+	{ TYPE(kMesh) | DEFORMED, "normalList",			kNormalList, false },
+	{ TYPE(kMesh) | DEFORMED, "colorList",			kColorList, false },
+	{ TYPE(kMesh) | TYPE(kMeshLayer) | DEFORMED | TYPE(kDeformLayer), "textureCoordinateList", kTexCoordList, false },
+	{ TYPE(kMesh) | TYPE(kMeshLayer) | DEFORMED | TYPE(kDeformLayer), "texcoordList",	kTexCoordList, false },
 	{ TYPE(kMesh) | TYPE(kDeformMesh), "face",					kFace, false },
-	{ TYPE(kMesh) | TYPE(kMeshFace) | TYPE(kDeformMesh), "textureLayer",	kMeshTextureLayer, false },
+	{ TYPE(kMesh) | TYPE(kMeshFace) | DEFORMED, "textureLayer",	kMeshTextureLayer, false },
 	{ TYPE(kMeshFace),			"vertices",				kFaceVertices, false },
 	{ TYPE(kMeshFace),			"normals",				kFaceNormals, false },
 	{ TYPE(kMeshFace),			"colors",				kFaceColors, false },
@@ -270,6 +275,7 @@ const Shockwave3DObject::PropProto Shockwave3DObject::_props[] = {
 	{ TYPE(kParticle),			"wind",					kWind, false },
 	{ TYPE(kParticle),			"drag",					kDrag, false },
 	{ TYPE(kParticle),			"texture",				kParticleTexture, false },
+	{ TYPE(kParticle),			"blendFunction",		kParticleBlend, false },	// D11.5
 	{ TYPE(kParticle),			"tweenMode",			kTweenMode, false },
 	{ TYPE(kParticle),			"paused",				kPaused, false },
 	{ TYPE(kParticle),			"faceCamera",			kFaceCamera, false },
@@ -294,10 +300,12 @@ const Shockwave3DObject::PropProto Shockwave3DObject::_props[] = {
 	{ TYPE(kEmitter),			"maxSpeed",				kMaxSpeed, false },
 	{ TYPE(kTexture),			"type",					kTextureType, false },
 	{ TYPE(kTexture),			"member",				kTextureMember, false },
+	{ TYPE(kTexture),			"image",				kTextureImage, false },
 	{ TYPE(kTexture),			"compressed",			kCompressed, false },
 	{ TYPE(kTexture),			"nearFiltering",		kNearFiltering, false },
 	{ TYPE(kTexture),			"quality",				kQuality, false },
 	{ TYPE(kTexture),			"renderFormat",			kRenderFormat, false },
+	{ TYPE(kTexture),			"updateRTImageOnRender", kImageUpdated, false },
 	{ TYPE(kTexture),			"width",				kTextureWidth, false },
 	{ TYPE(kTexture),			"height",				kTextureHeight, false },
 	{ TYPE(kMotion),			"duration",				kDuration, false },
@@ -475,7 +483,7 @@ Shockwave3DObject::Shockwave3DObject(const Common::SharedPtr<W3DWorld> &world, T
 }
 
 Shockwave3DObject::Shockwave3DObject(const Shockwave3DObject &src)
-		: ValueObject(src), _world(src._world), _type(src._type), _item(src._item), _index(src._index), _layer(src._layer), _face(src._face) {
+		: ValueObject(src), _world(src._world), _type(src._type), _item(src._item), _allShadersOf(src._allShadersOf), _index(src._index), _layer(src._layer), _face(src._face) {
 }
 
 Shockwave3DObject::Type Shockwave3DObject::findList(const Common::String &name) {
@@ -581,18 +589,16 @@ bool Shockwave3DObject::equals(const AbstractObject *obj) const {
 
 Common::Array<Common::String> Shockwave3DObject::getModifiers() const {
 	const W3DNode &model = node();
-	const Common::Array<Common::String> &added = model.addedModifiers;
-	auto isAdded = [&](const char *name) { return Common::find(added.begin(), added.end(), name) != added.end(); };
+	const W3DModelResource *resource = _world->getModelResource(model);
 	Common::Array<Common::String> result;
-	const int index = W3DWorld::find(_world->_modelResources, model.resource);
+	if (!resource)
+		return result;
 	// Director does not show it for the others
-	if (model.hasLod && index >= 0 && !_world->_modelResources[index]->isGenerated())
+	if (model.hasLod && !resource->isGenerated())
 		result.push_back("lod");
-	if (model.bonesPlayer.attached && !isAdded("bonesPlayer"))
-		result.push_back("bonesPlayer");
-	if (model.keyframePlayer.attached && !isAdded("keyframePlayer"))
-		result.push_back("keyframePlayer");
-	result.push_back(added);
+	for (auto &it : resource->modifiers)
+		if (it == "bonesPlayer" ? model.bonesPlayer.attached : it == "keyframePlayer" ? model.keyframePlayer.attached : it != "collision" || model.collision.attached)
+			result.push_back(it);
 	return result;
 }
 
@@ -617,6 +623,8 @@ bool Shockwave3DObject::isShaderProp(int prop, const Common::String &type) {
 		return type == "painter";
 	if (prop == kHatchRotation)
 		return type == "engraver";
+	if (prop == kMultiTexturing)
+		return g_director->getVersion() >= 1150;
 	return (prop != kBrightness && prop != kDensity) || type == "engraver" || type == "newsprint";
 }
 
@@ -629,14 +637,27 @@ const Shockwave3DObject::PropProto *Shockwave3DObject::findProp(const Common::St
 	for (const PropProto *p = _props; p->name; p++)
 		if ((p->types & ((uint64)1 << type)) && (type != kShader || isShaderProp(p->prop, static_cast<const W3DShader &>(*_item).type)) && (propName.equalsIgnoreCase(p->name) ||
 				(p->isLayer && propName.equalsIgnoreCase(Common::String(p->name) + "List"))))
-			return p;
+			return p->prop == kParticleBlend && g_director->getVersion() < 1150 ? nullptr : p;
 	return nullptr;
 }
 
 bool Shockwave3DObject::hasProp(const Common::String &propName) {
 	if (_type == kModelResource && toExtruder(*_item) && (propName.equalsIgnoreCase("displayFace") || propName.equalsIgnoreCase("bevelType")))
 		return true;
+	// Emitters have all properties. The unknown ones are 0 and setting them is ignored
+	if (_type == kEmitter)
+		return true;
 	return findProp(propName) || findResourceProp(propName) || (_type == kModelResource && findBoxSide(*_item, propName) >= 0);
+}
+
+static Datum getRenderedImage(W3DTexture &texture) {
+	if (!texture.lingoImage && texture.image) {
+		ImageObject *image = new ImageObject(*texture.image);
+		image->setAlpha(255);
+		image->setUseAlpha(texture.isRendered);
+		texture.lingoImage = Common::SharedPtr<Datum>(new Datum(image));
+	}
+	return texture.lingoImage ? *texture.lingoImage : Datum();
 }
 
 Datum Shockwave3DObject::getProp(const Common::String &propName) {
@@ -660,7 +681,7 @@ Datum Shockwave3DObject::getProp(const Common::String &propName) {
 
 	const PropProto *proto = findProp(propName);
 	if (!proto)
-		return Datum();
+		return _type == kEmitter ? Datum(0) : Datum();
 
 	const W3DWorld &w = *_world;
 	Datum list = makeList();
@@ -781,6 +802,7 @@ Datum Shockwave3DObject::getProp(const Common::String &propName) {
 	case kWind:
 	case kDrag:
 	case kParticleTexture:
+	case kParticleBlend:
 	case kTweenMode:
 	case kPaused:
 	case kFaceCamera:
@@ -873,7 +895,7 @@ Datum Shockwave3DObject::getProp(const Common::String &propName) {
 		g_lingo->lingoError("%s has no lod", asString().c_str());
 		return Datum();
 	case kMeshDeformProp:
-		if (node().hasMeshDeform)
+		if (getResource() && getResource()->hasMeshDeform)
 			return makeObject(kMeshDeform, _item);
 		g_lingo->lingoError("%s has no meshDeform", asString().c_str());
 		return Datum();
@@ -891,13 +913,13 @@ Datum Shockwave3DObject::getProp(const Common::String &propName) {
 	case kCollisionMode:
 		return makeSymbol(collisionModeNames[node().collision.mode]);
 	case kSubdivisionProp:
-		if (node().subdivision.attached)
+		if (getResource() && getResource()->subdivision.attached)
 			return makeObject(kSubdivision, _item);
 		g_lingo->lingoError("%s has no sds", asString().c_str());
 		return Datum();
 	case kInkerProp:
 	case kToonProp:
-		if (node().inker.attached && node().inker.isToon == (proto->prop == kToonProp))
+		if (getResource() && getResource()->inker.attached && getResource()->inker.isToon == (proto->prop == kToonProp))
 			return makeObject(proto->prop == kToonProp ? kToon : kInker, _item);
 		g_lingo->lingoError("%s has no %s", asString().c_str(), proto->name);
 		return Datum();
@@ -929,27 +951,40 @@ Datum Shockwave3DObject::getProp(const Common::String &propName) {
 		return getPlayerProp(proto->prop);
 
 	case kTextureType: {
-		static const char *const names[] = { "", "importedFromFile", "fromCastMember", "fromImageObject" };
+		static const char *const names[] = { "", "importedFromFile", "fromCastMember", "fromImageObject", "renderTexture" };
 		W3DTextureSource source = static_cast<const W3DTexture &>(*_item).source;
 		return source == kW3DTextureEmpty ? Datum() : makeSymbol(names[source]);
 	}
 	case kTextureMember: {
 		const W3DTexture &texture = static_cast<const W3DTexture &>(*_item);
-		return texture.source == kW3DTextureFromCastMember ? Datum(CastMemberID(texture.member, texture.castLib)) : Datum();
+		return texture.member ? Datum(CastMemberID(texture.member, texture.castLib)) : Datum();	// Also after an image was set
 	}
+	case kTextureImage:
+		if (static_cast<const W3DTexture &>(*_item).source == kW3DTextureRendered)
+			return getRenderedImage(static_cast<W3DTexture &>(*_item));
+		g_lingo->lingoError("Three parameters expected");
+		return Datum();
+	case kImageUpdated:
+		if (static_cast<const W3DTexture &>(*_item).source == kW3DTextureRendered)
+			return Datum((int)static_cast<const W3DTexture &>(*_item).isImageUpdated);
+		g_lingo->lingoError("Property not found");
+		return Datum();
 	case kCompressed:
-		return Datum((int)static_cast<const W3DTexture &>(*_item).compressed);
+		return Datum((int)(static_cast<const W3DTexture &>(*_item).source != kW3DTextureEmpty && static_cast<const W3DTexture &>(*_item).compressed));
 	case kNearFiltering:
-		return Datum((int)static_cast<const W3DTexture &>(*_item).nearFiltering);
+		return Datum((int)(static_cast<const W3DTexture &>(*_item).source != kW3DTextureEmpty && static_cast<const W3DTexture &>(*_item).nearFiltering));
 	case kQuality:
-		return makeSymbol(static_cast<const W3DTexture &>(*_item).quality.c_str());
+		return makeSymbol(static_cast<const W3DTexture &>(*_item).source == kW3DTextureEmpty ? "low" : static_cast<const W3DTexture &>(*_item).quality.c_str());
 	case kRenderFormat:
 		return makeSymbol(static_cast<const W3DTexture &>(*_item).renderFormat.c_str());
 	case kTextureWidth:
 	case kTextureHeight: {
+		const W3DTexture &texture = static_cast<const W3DTexture &>(*_item);
+		if (texture.image)	// Movies ask for it in each frame, don't copy the image for that
+			return Datum(MAX((proto->prop == kTextureWidth ? texture.image->w : texture.image->h) >> texture.scaledDown, 1));
 		bool hasAlpha;
 		int size = 0;
-		if (Graphics::Surface *image = static_cast<const W3DTexture &>(*_item).decode(hasAlpha)) {
+		if (Graphics::Surface *image = texture.decode(hasAlpha)) {
 			size = proto->prop == kTextureWidth ? image->w : image->h;
 			image->free();
 			delete image;
@@ -1002,6 +1037,8 @@ Datum Shockwave3DObject::getProp(const Common::String &propName) {
 		return getLayerProp(kTextureProp, proto->prop - kDiffuseLightMap + 1);
 	case kUseDiffuseWithTexture:
 		return Datum((int)shader.useDiffuseWithTexture);
+	case kMultiTexturing:
+		return Datum((int)shader.multiTexturing);
 	case kBlend:
 		return makeFloat(material ? material->opacity * 100 : 100);
 	case kShininess:
@@ -1170,9 +1207,14 @@ float *Shockwave3DObject::getParticleNumber(int prop, float &scale) const {
 }
 
 Datum Shockwave3DObject::getStyleProp(int prop) {
+	const W3DShader *shader = _type == kShader ? &static_cast<const W3DShader &>(*_item) : nullptr;
+	const W3DModelResource *resource = shader ? nullptr : getResource();
+	if (!shader && !resource) {	// The model has lost it
+		g_lingo->lingoError("Property not found");
+		return Datum();
+	}
 	if (prop >= kPaintStyle) {
-		const W3DShader *shader = _type == kShader ? &static_cast<const W3DShader &>(*_item) : nullptr;
-		const W3DPainter &painter = shader ? shader->painter : node().inker.painter;
+		const W3DPainter &painter = shader ? shader->painter : resource->inker.painter;
 		switch (prop) {
 		case kPaintStyle:
 			return makeSymbol(paintStyleNames[painter.style]);
@@ -1195,8 +1237,8 @@ Datum Shockwave3DObject::getStyleProp(int prop) {
 		}
 	}
 
-	const W3DSubdivision &subdivision = node().subdivision;
-	const W3DInker &inker = node().inker;
+	const W3DSubdivision &subdivision = resource->subdivision;
+	const W3DInker &inker = resource->inker;
 	switch (prop) {
 	case kSubdivided:
 		return Datum(subdivision.enabled);
@@ -1227,9 +1269,14 @@ Datum Shockwave3DObject::getStyleProp(int prop) {
 
 // Values which are out of range are ignored
 void Shockwave3DObject::setStyleProp(int prop, const Datum &value) {
-	W3DSubdivision *subdivision = _type == kSubdivision ? &node().subdivision : nullptr;
-	W3DInker *inker = _type == kInker || _type == kToon ? &node().inker : nullptr;
 	W3DShader *shader = _type == kShader ? &static_cast<W3DShader &>(*_item) : nullptr;
+	W3DModelResource *resource = shader ? nullptr : getResource();
+	if (!shader && !resource) {	// The model has lost it
+		g_lingo->lingoError("Property not found");
+		return;
+	}
+	W3DSubdivision *subdivision = _type == kSubdivision ? &resource->subdivision : nullptr;
+	W3DInker *inker = _type == kInker || _type == kToon ? &resource->inker : nullptr;
 	W3DPainter *painter = shader ? &shader->painter : inker ? &inker->painter : nullptr;
 
 	switch (prop) {
@@ -1350,6 +1397,8 @@ Datum Shockwave3DObject::getParticleProp(int prop) {
 	}
 	case kTweenMode:
 		return makeSymbol(tweenModeNames[p.tweenBySpeed]);
+	case kParticleBlend:
+		return makeSymbol(blendFunctionNames[p.blendFunction]);
 	case kEmitterMode:
 		return makeSymbol(emitterModeNames[p.isBurst]);
 	case kDistribution:
@@ -1426,6 +1475,10 @@ void Shockwave3DObject::setParticleProp(int prop, const Datum &value) {
 			p.texture = isNone ? Common::String() : texture->_item->name;
 		break;
 	}
+	case kParticleBlend:
+		if ((symbol = getSymbol(value, blendFunctionNames)) >= 0)
+			p.blendFunction = symbol;
+		break;
 	case kTweenMode:
 		if ((symbol = getSymbol(value, tweenModeNames)) >= 0)
 			p.tweenBySpeed = symbol;
@@ -1487,13 +1540,12 @@ void Shockwave3DObject::setParticleProp(int prop, const Datum &value) {
 	}
 }
 
-W3DModelResource *Shockwave3DObject::getDeformedResource() const {
-	const int index = W3DWorld::find(_world->_modelResources, node().resource);
-	return index >= 0 ? _world->_modelResources[index].get() : nullptr;
+W3DModelResource *Shockwave3DObject::getResource() const {
+	return _world->getModelResource(node());
 }
 
 W3DMesh *Shockwave3DObject::getDeformedMesh() const {
-	W3DModelResource *resource = getDeformedResource();
+	W3DModelResource *resource = getResource();
 	return resource && _index < resource->meshes.size() ? &resource->meshes[_index] : nullptr;
 }
 
@@ -1514,7 +1566,7 @@ Shockwave3DObject::MeshLists Shockwave3DObject::getMeshLists() const {
 // the number of the mesh, the face, its corner, and if both have the same side in front
 Datum Shockwave3DObject::getNeighbors(uint corner) const {
 	Datum list = makeList();
-	const W3DModelResource *resource = getDeformedResource();
+	const W3DModelResource *resource = getResource();
 	const W3DMesh *mesh = getDeformedMesh();
 	if (resource && resource->type == kW3DResourceFile)	// Director has none for them
 		return Datum();
@@ -1546,7 +1598,7 @@ Datum Shockwave3DObject::getNeighbors(uint corner) const {
 
 uint Shockwave3DObject::getMeshCount(int prop) const {
 	if (_type == kMeshDeform) {
-		const W3DModelResource *resource = getDeformedResource();
+		const W3DModelResource *resource = getResource();
 		if (!resource || prop == kDeformedMesh)
 			return resource ? resource->meshes.size() : 0;
 		uint count = 0;
@@ -1621,8 +1673,8 @@ void Shockwave3DObject::setMeshElement(int prop, uint index, const Datum &value)
 	Math::Vector4d color;
 	switch (prop) {
 	case kVertexList:
-		if (getVector(value, (*lists.positions)[index]) && _type == kDeformMesh && lists.positions == &getDeformedMesh()->positions)
-			getDeformedResource()->hasNewBounds = true;
+		if (getVector(value, (*lists.positions)[index]) && _type >= kDeformMesh && lists.positions == &getDeformedMesh()->positions)
+			getResource()->hasNewBounds = true;
 		break;
 	case kNormalList:
 		getVector(value, (*lists.normals)[index]);
@@ -1655,7 +1707,9 @@ bool Shockwave3DObject::getFaceVertices(Datum &list) const {
 Datum Shockwave3DObject::getMeshProp(int prop) {
 	Datum list = makeList();
 	if (_type >= kMeshDeform && (prop == kFace || prop == kMeshTextureLayer))
-		return _type == kDeformMesh ? getMeshElement(prop, 0) : Datum();
+		return _type == kMeshDeform ? Datum() : getMeshElement(prop, 0);
+	if (prop == kDeformedMesh)	// The first one, without an index
+		return getMeshElement(prop, 0);
 	if (prop < kFaceVertices) {
 		if (prop == kTexCoordList && _type < kMeshDeform && !getMeshCount(prop)) {
 			g_lingo->lingoError("Index out of range");
@@ -1789,6 +1843,13 @@ void Shockwave3DObject::removeOverlay(bool isBackdrop, uint index) {
 		list.remove_at(index - 1);
 }
 
+bool Shockwave3DObject::scaleDownTexture() {
+	if (_type != kTexture)
+		return false;
+	static_cast<W3DTexture &>(*_item).scaleDown();
+	return true;
+}
+
 bool Shockwave3DObject::buildMesh() {
 	if (_type != kModelResource || static_cast<W3DModelResource &>(*_item).type != kW3DResourceMesh)
 		return false;
@@ -1803,7 +1864,7 @@ bool Shockwave3DObject::registerScript(const Common::Array<Datum> &args) {
 }
 
 bool Shockwave3DObject::addMeshLayer() {
-	W3DMesh *mesh = _type == kDeformMesh || _type == kDeformLayer ? getDeformedMesh() : nullptr;
+	W3DMesh *mesh = _type >= kDeformMesh ? getDeformedMesh() : nullptr;
 	if (!mesh)
 		return false;
 	mesh->texCoords.push_back(Common::Array<Math::Vector2d>());
@@ -1819,6 +1880,19 @@ bool Shockwave3DObject::generateNormals(bool isSmooth) {
 }
 
 Datum Shockwave3DObject::getPropRef(const Common::String &propName) {
+	if (_type == kModel && propName.equalsIgnoreCase("shaderList")) {
+		// model.shaderList.blend is the one of the first shader, setting it changes all of them.
+		// shortcut: its ilk is #shader instead of #model
+		for (auto &it : node().shaders) {
+			const int index = W3DWorld::find(_world->_shaders, it);
+			if (index >= 0) {
+				Shockwave3DObject *shaders = new Shockwave3DObject(_world, kShader, _world->_shaders[index]);
+				shaders->_allShadersOf = sharedNode();
+				return Datum(shaders);
+			}
+		}
+	}
+
 	Datum d = getProp(propName);
 	if (const PropProto *proto = findProp(propName))
 		if (proto->types & (TYPE(kParticle) | TYPE(kEmitter)))
@@ -1870,6 +1944,20 @@ Datum Shockwave3DObject::getLayerProp(int prop, uint index) {
 	}
 }
 
+// VOID and 0 give no object. False for wrong values: other numbers and
+// objects are errors, texts and lists are ignored
+bool Shockwave3DObject::getReference(const Datum &value, uint64 types, const Shockwave3DObject *&obj) {
+	obj = toObject(value);
+	if (obj && (((uint64)1 << obj->_type) & types))
+		return true;
+	obj = nullptr;
+	if (value.type == VOID || ((value.type == INT || value.type == FLOAT) && value.asInt() == 0))
+		return true;
+	if (value.type == INT || value.type == FLOAT || value.type == OBJECT)
+		g_lingo->lingoError("Wrong type");
+	return false;
+}
+
 void Shockwave3DObject::setLayerProp(int prop, uint index, const Datum &value) {
 	if (index >= kTextureLayers) {
 		g_lingo->lingoError("Value out of range");
@@ -1881,10 +1969,8 @@ void Shockwave3DObject::setLayerProp(int prop, uint index, const Datum &value) {
 	float number;
 	switch (prop) {
 	case kTextureProp: {
-		const Shockwave3DObject *texture = toObject(value);
-		if (value.type != VOID && (!texture || texture->_type != kTexture))
-			g_lingo->lingoError("Wrong type");
-		else
+		const Shockwave3DObject *texture;
+		if (getReference(value, TYPE(kTexture), texture))
 			layer.texture = texture ? texture->_item->name : Common::String();
 		break;
 	}
@@ -1893,7 +1979,10 @@ void Shockwave3DObject::setLayerProp(int prop, uint index, const Datum &value) {
 			layer.mode = symbol;
 		break;
 	case kTextureRepeat:
-		layer.repeat = value.asInt() != 0;
+		if (value.type == ARRAY)
+			g_lingo->lingoError("Wrong type");
+		else
+			layer.repeat = value.asInt() != 0;
 		break;
 	case kTextureTransform:
 	case kWrapTransform:
@@ -1920,9 +2009,8 @@ void Shockwave3DObject::setLayerProp(int prop, uint index, const Datum &value) {
 // These use a certain layer, and set how it is drawn
 void Shockwave3DObject::setTextureMap(int prop, const Datum &value) {
 	const uint index = prop - kDiffuseLightMap + 1;
-	bool isRemoved = value.type == VOID || (value.type == INT && !value.u.i);
-	setLayerProp(kTextureProp, index, isRemoved ? Datum() : value);
-	if (isRemoved || !toObject(value))
+	setLayerProp(kTextureProp, index, value);
+	if (!toObject(value))
 		return;
 
 	W3DTextureLayer &layer = getLayer(index);
@@ -1950,7 +2038,23 @@ void Shockwave3DObject::setTextureMap(int prop, const Datum &value) {
 	}
 }
 
+Common::Array<Datum> Shockwave3DObject::getAllShaders() const {
+	Common::Array<Datum> shaders;
+	for (auto &it : _allShadersOf->shaders) {
+		const int index = W3DWorld::find(_world->_shaders, it);
+		if (index >= 0)
+			shaders.push_back(makeObject(kShader, _world->_shaders[index]));
+	}
+	return shaders;
+}
+
 void Shockwave3DObject::setPropElement(const Common::String &propName, const Datum &index, const Datum &value) {
+	if (_allShadersOf) {
+		for (auto &it : getAllShaders())
+			static_cast<Shockwave3DObject *>(it.u.obj)->setPropElement(propName, index, value);
+		return;
+	}
+
 	const PropProto *proto = findProp(propName);
 	int i = toIndex(index);
 	if (proto && proto->isLayer) {
@@ -1980,6 +2084,19 @@ void Shockwave3DObject::setPropElement(const Common::String &propName, const Dat
 	}
 }
 
+bool Shockwave3DObject::renderToTexture(Shockwave3DXtraCastMember &member, const W3DView &view, const Datum &texture) {
+	Shockwave3DObject *obj = texture.type == OBJECT ? dynamic_cast<Shockwave3DObject *>(texture.u.obj) : nullptr;
+	if (!obj || obj->_type != kTexture || static_cast<W3DTexture &>(*obj->_item).source != kW3DTextureRendered)
+		return false;
+
+	W3DTexture &result = static_cast<W3DTexture &>(*obj->_item);
+	const Datum oldImage = result.isImageUpdated ? Datum() : getRenderedImage(result);
+	member.renderToTexture(view, result);
+	if (!oldImage.isVoid())
+		result.lingoImage = Common::SharedPtr<Datum>(new Datum(oldImage));
+	return true;
+}
+
 // A cast member without an image is only a warning
 static Graphics::Surface *getMemberImage(const Datum &member) {
 	CastMember *castMember = member.isCastRef() ? g_director->getCurrentMovie()->getCastMember(*member.u.cast) : nullptr;
@@ -1992,7 +2109,8 @@ static Graphics::Surface *getMemberImage(const Datum &member) {
 	if (!image) {
 		// shortcut: only bitmaps and texts, the other types need their "image" property first
 		warning("Shockwave3DObject: Textures from member type %s are not supported", castType2str(castMember->_type));
-	} else if (castMember->_type == kCastBitmap) {
+	} else if (castMember->_type == kCastBitmap && !(static_cast<BitmapCastMember *>(castMember)->_bitsPerPixel == 32 &&
+			(static_cast<BitmapCastMember *>(castMember)->_updateFlags & BitmapCastMember::kFlagFollowAlpha))) {
 		// The unused bits of a bitmap are not its transparency
 		for (int y = 0; y < image->h; y++)
 			for (int x = 0; x < image->w; x++)
@@ -2001,10 +2119,10 @@ static Graphics::Surface *getMemberImage(const Datum &member) {
 	return image;
 }
 
-// Makes an image a texture, which has sizes of a power of two
+// Makes an image a texture, which has sizes of a power of two before D11.5
 static Graphics::Surface *makeTextureImage(Graphics::Surface *image) {
-	if (!image)
-		return nullptr;
+	if (!image || g_director->getVersion() >= 1150)
+		return image;
 
 	int size[2] = { image->w, image->h };
 	for (auto &it : size) {
@@ -2034,6 +2152,12 @@ static void setTextureMember(W3DTexture &texture, const Datum &member) {
 }
 
 void Shockwave3DObject::setProp(const Common::String &propName, const Datum &value, bool force) {
+	if (_allShadersOf) {
+		for (auto &it : getAllShaders())
+			it.u.obj->setProp(propName, value, force);
+		return;
+	}
+
 	if (_type == kModelResource) {
 		W3DModelResource &resource = static_cast<W3DModelResource &>(*_item);
 		const int side = findBoxSide(*_item, propName);
@@ -2103,9 +2227,8 @@ void Shockwave3DObject::setProp(const Common::String &propName, const Datum &val
 
 	if (proto->isLayer) {
 		const bool isAll = !propName.equalsIgnoreCase(proto->name);
-		const uint count = value.type == ARRAY ? MIN<uint>(kTextureLayers, value.u.farr->arr.size()) : (isAll ? kTextureLayers : 1);
-		for (uint i = 0; i < count; i++)
-			setLayerProp(proto->prop, i, value.type == ARRAY ? value.u.farr->arr[i] : value);
+		for (uint i = 0; i < (isAll ? kTextureLayers : 1) && !g_lingo->_abort; i++)
+			setLayerProp(proto->prop, i, value);
 		return;
 	}
 
@@ -2116,11 +2239,9 @@ void Shockwave3DObject::setProp(const Common::String &propName, const Datum &val
 	switch (proto->prop) {
 	// Nodes
 	case kParent: {
-		const Shockwave3DObject *parent = toObject(value);
-		if (value.type != VOID && (!parent || !parent->isNode())) {
-			g_lingo->lingoError("Wrong type");
+		const Shockwave3DObject *parent;
+		if (!getReference(value, NODES, parent))
 			return;
-		}
 		if (parent && _world->isAncestor(node(), parent->node())) {
 			g_lingo->lingoError("%s cannot be its own parent", asString().c_str());
 			return;
@@ -2156,11 +2277,9 @@ void Shockwave3DObject::setProp(const Common::String &propName, const Datum &val
 		return;
 	}
 	case kRootNode: {
-		const Shockwave3DObject *root = toObject(value);
-		if (value.type != VOID && (!root || !root->isNode())) {
-			g_lingo->lingoError("Wrong type");
+		const Shockwave3DObject *root;
+		if (!getReference(value, NODES, root))
 			return;
-		}
 		node().isWorldRoot = false;
 		node().rootNode.reset();
 		for (auto &it : _world->_nodes)
@@ -2177,11 +2296,9 @@ void Shockwave3DObject::setProp(const Common::String &propName, const Datum &val
 		node().debug = value.asInt() != 0;
 		return;
 	case kResource: {
-		const Shockwave3DObject *resource = toObject(value);
-		if (value.type != VOID && (!resource || resource->_type != kModelResource)) {
-			g_lingo->lingoError("Wrong type");
+		const Shockwave3DObject *resource;
+		if (!getReference(value, TYPE(kModelResource), resource))
 			return;
-		}
 		const Common::String name = resource ? resource->_item->name : Common::String();
 		if (name.equalsIgnoreCase(node().resource))
 			return;
@@ -2256,8 +2373,10 @@ void Shockwave3DObject::setProp(const Common::String &propName, const Datum &val
 		getFloat(value, node().orthoHeight);
 		return;
 	case kProjection:
-		if ((symbol = getSymbol(value, projectionNames)) >= 0)
-			node().orthographic = symbol;
+		if (value.type == SYMBOL)	// Any other name, too
+			node().orthographic = !value.u.s->equalsIgnoreCase(projectionNames[0]);
+		else
+			g_lingo->lingoError("Symbol expected");
 		return;
 	case kRect:
 		if (value.type == RECT) {
@@ -2324,6 +2443,12 @@ void Shockwave3DObject::setProp(const Common::String &propName, const Datum &val
 	case kNearFiltering:
 		static_cast<W3DTexture &>(*_item).nearFiltering = value.asInt() != 0;
 		return;
+	case kImageUpdated:
+		if (static_cast<const W3DTexture &>(*_item).source == kW3DTextureRendered)
+			static_cast<W3DTexture &>(*_item).isImageUpdated = value.asInt() != 0;
+		else
+			g_lingo->lingoError("Property not found");
+		return;
 	case kQuality:
 	case kRenderFormat:
 		if (value.type != SYMBOL)
@@ -2340,6 +2465,14 @@ void Shockwave3DObject::setProp(const Common::String &propName, const Datum &val
 			g_lingo->lingoError("Cast member expected");
 		else
 			setTextureMember(static_cast<W3DTexture &>(*_item), value);
+		return;
+	case kTextureImage:
+		if (const ImageObject *image = LingoValues::toImage(value)) {
+			W3DTexture &texture = static_cast<W3DTexture &>(*_item);
+			texture.setImage(texture.source == kW3DTextureRendered ? kW3DTextureRendered : kW3DTextureFromImage, makeTextureImage(image->getRGBImage()));
+		}
+		else
+			g_lingo->lingoError(value.isVoid() ? "Invalid parameter" : "Property not found");
 		return;
 
 	// Shaders
@@ -2361,6 +2494,12 @@ void Shockwave3DObject::setProp(const Common::String &propName, const Datum &val
 		return;
 	case kUseDiffuseWithTexture:
 		static_cast<W3DShader &>(*_item).useDiffuseWithTexture = value.asInt() != 0;
+		return;
+	case kMultiTexturing:
+		if (value.isNumeric() || value.isVoid())
+			static_cast<W3DShader &>(*_item).multiTexturing = value.isVoid() ? 0 : (byte)(int)round(value.asFloat());
+		else
+			g_lingo->lingoError("Integer expected");
 		return;
 	default:
 		break;
@@ -2557,11 +2696,19 @@ Datum Shockwave3DObject::create(const Common::SharedPtr<W3DWorld> &world, Type t
 	case kTexture: {
 		Common::SharedPtr<W3DTexture> texture(new W3DTexture());
 		if (args.size() > 1) {
-			static const char *const names[] = { "fromCastMember", "fromImageObject", nullptr };
+			static const char *const names[] = { "fromCastMember", "fromImageObject", "renderTexture", "cubemapTexture", nullptr };
 			const int textureType = getSymbol(args[1], names);
 			if (textureType < 0)
 				return Datum();
-			if (args.size() < 3) {
+			if (textureType >= 2 && g_director->getVersion() < 1150) {
+				g_lingo->lingoError("Value out of range");
+				return Datum();
+			}
+			if (textureType == 3) {
+				warning("STUB: Shockwave3DObject: Textures of the type #cubemapTexture");
+				return Datum();
+			}
+			if (args.size() < (textureType == 2 ? 4 : 3) || (args.size() > 3 && g_director->getVersion() < 1150)) {
 				g_lingo->lingoError("Wrong number of parameters");
 				return Datum();
 			}
@@ -2569,6 +2716,20 @@ Datum Shockwave3DObject::create(const Common::SharedPtr<W3DWorld> &world, Type t
 				setTextureMember(*texture, args[2]);
 				if (!texture->image && !args[2].isCastRef())
 					return Datum();
+			} else if (textureType == 2) {
+				if ((args[2].type != INT && args[2].type != FLOAT) || (args[3].type != INT && args[3].type != FLOAT)) {
+					g_lingo->lingoError("Integer expected");
+					return Datum();
+				}
+				const int width = args[2].asInt(), height = args[3].asInt();
+				if (width < 0 || height < 0 || width > kMaxRenderedSize || height > kMaxRenderedSize) {
+					g_lingo->lingoError("Image expected");
+					return Datum();
+				}
+				Graphics::Surface *image = new Graphics::Surface();
+				image->create(width, height, Graphics::PixelFormat::createFormatRGBA32());
+				image->fillRect(Common::Rect(width, height), 0xffffffff);
+				texture->setImage(kW3DTextureRendered, image);
 			} else {
 				const ImageObject *image = LingoValues::toImage(args[2]);
 				if (!image) {
@@ -3039,31 +3200,6 @@ static void m_removeLast(int nargs) {
 	g_lingo->pushVoid();
 }
 
-// The names are the ones which are shown in the property "modifier"
-static void updateModifierList(W3DNode &node, const Common::String &name, bool isAdd) {
-	static const char *const names[] = { "keyframePlayer", "bonesPlayer", "meshDeform", "collision", "sds", "inker", "toon", nullptr };
-	for (int i = 0; names[i]; i++) {
-		if (!name.equalsIgnoreCase(names[i]))
-			continue;
-		for (uint j = 0; j < node.addedModifiers.size(); j++)
-			if (node.addedModifiers[j] == names[i])
-				node.addedModifiers.remove_at(j--);
-		if (!isAdd)
-			continue;
-		// bonesPlayer is the first one if the model has bones, and keyframePlayer follows it
-		uint position = node.addedModifiers.size();
-		if (i == 0) {
-			position = 0;
-			for (uint j = 0; j < node.addedModifiers.size(); j++)
-				if (node.addedModifiers[j] == "bonesPlayer")
-					position = j + 1;
-		} else if (i == 1 && node.bonesPlayer.skeleton) {
-			position = 0;
-		}
-		node.addedModifiers.insert_at(position, names[i]);
-	}
-}
-
 // addModifier(#keyframePlayer, #bonesPlayer, #lod, #meshDeform, #collision, #sds, #inker or #toon), returns if the list of modifiers was changed
 template<bool isAdd>
 static void m_changeModifier(int nargs) {
@@ -3076,36 +3212,34 @@ static void m_changeModifier(int nargs) {
 
 	const bool isForBones = type.asString().equalsIgnoreCase("bonesPlayer");
 	W3DNode &node = getMe()->node();
-	if (isAdd && node.resource.empty()) {	// Director ignores it too
-		g_lingo->push(Datum(1));
+	W3DModelResource *resource = getMe()->world().getModelResource(node);
+	if (!resource) {	// Director ignores it too
+		g_lingo->push(Datum(isAdd || type.asString().equalsIgnoreCase("lod") ? 1 : 0));
 		return;
 	}
 	W3DMotionPlayer &player = isForBones ? node.bonesPlayer : node.keyframePlayer;
 	bool isChanged = false;
 	if (type.asString().equalsIgnoreCase("meshDeform")) {
-		isChanged = node.hasMeshDeform != isAdd;
-		node.hasMeshDeform = isAdd;
+		isChanged = resource->hasMeshDeform != isAdd;
+		resource->hasMeshDeform = isAdd;
 	} else if (type.asString().equalsIgnoreCase("collision")) {
 		isChanged = node.collision.attached != isAdd;
 		if (isChanged)
 			node.collision = W3DCollision();
 		node.collision.attached = isAdd;
 	} else if (type.asString().equalsIgnoreCase("sds")) {
-		const W3DWorld &world = getMe()->world();
-		const int resource = W3DWorld::find(world._modelResources, node.resource);
-		const bool canSubdivide = resource < 0 || world._modelResources[resource]->canSubdivide;
-		if (isAdd ? canSubdivide && !node.subdivision.attached && !node.inker.attached : node.subdivision.attached) {
-			node.subdivision = W3DSubdivision();
-			node.subdivision.attached = isAdd;
+		if (isAdd ? resource->canSubdivide && !resource->subdivision.attached && !resource->inker.attached : resource->subdivision.attached) {
+			resource->subdivision = W3DSubdivision();
+			resource->subdivision.attached = isAdd;
 			isChanged = true;
 		}
 	} else if (type.asString().equalsIgnoreCase("inker") || type.asString().equalsIgnoreCase("toon")) {
 		// Only one of them, and not together with sds
 		const bool isToon = type.asString().equalsIgnoreCase("toon");
-		if (isAdd ? !node.inker.attached && !node.subdivision.attached : node.inker.attached && node.inker.isToon == isToon) {
-			node.inker = W3DInker();
-			node.inker.attached = isAdd;
-			node.inker.isToon = isToon;
+		if (isAdd ? !resource->inker.attached && !resource->subdivision.attached : resource->inker.attached && resource->inker.isToon == isToon) {
+			resource->inker = W3DInker();
+			resource->inker.attached = isAdd;
+			resource->inker.isToon = isToon;
 			isChanged = true;
 		}
 	} else if (type.asString().equalsIgnoreCase("lod")) {
@@ -3122,8 +3256,10 @@ static void m_changeModifier(int nargs) {
 		getMe()->world().updateSkeleton(node);
 		isChanged = true;
 	}
-	if (isChanged)
-		updateModifierList(node, type.asString(), isAdd);
+	if (isAdd && isChanged)
+		resource->addModifier(type.asString());
+	else if (!isAdd && !resource->removeModifier(type.asString()))	// Another model with this resource has removed it
+		isChanged = false;
 	g_lingo->push(Datum((int)isChanged));
 }
 
@@ -3156,7 +3292,7 @@ static void m_addChild(int nargs) {
 }
 
 static void m_addToWorld(int nargs) {
-	if (checkNode())
+	if (checkNode() && !getMe()->world().isInWorld(getMe()->node()))
 		getMe()->world().setParent(getMe()->node(), "World");
 	g_lingo->pushVoid();
 }
@@ -3169,27 +3305,99 @@ static void m_removeFromWorld(int nargs) {
 
 // Finding models
 
-bool Shockwave3DObject::getPickOptions(const Common::Array<Datum> &args, uint first, uint &count, bool &isDetailed) {
+static bool getPickCount(const Datum &d, Shockwave3DObject::PickOptions &options) {
+	if (d.type != INT && d.type != FLOAT && !d.isVoid()) {
+		g_lingo->lingoError("Integer expected");
+		return false;
+	}
+	options.count = d.asInt();	// Negative numbers are for all
+	return true;
+}
+
+static bool getPickDetail(const Datum &d, Shockwave3DObject::PickOptions &options) {
 	static const char *const names[] = { "simple", "detailed", nullptr };
-	for (uint i = first; i < args.size(); i++) {
-		if (args[i].type == INT) {
-			count = MAX(0, args[i].asInt());
-		} else {
-			const int symbol = getSymbol(args[i], names);
-			if (symbol < 0)
+	const int symbol = getSymbol(d, names);
+	options.isDetailed = symbol == 1;
+	return symbol >= 0;
+}
+
+static bool getPickModels(const Datum &d, Shockwave3DObject::PickOptions &options) {
+	if (d.type != ARRAY) {
+		g_lingo->lingoError("Value out of range");
+		return false;
+	}
+	options.isLimited = true;
+	for (auto &it : d.u.farr->arr) {
+		const Shockwave3DObject *object = toObject(it);
+		if (!object) {
+			g_lingo->lingoError("Wrong type");
+			return false;
+		}
+		if (object->isNode())
+			options.models.push_back(object->sharedNode());
+	}
+	return true;
+}
+
+bool Shockwave3DObject::getPickOptions(const Common::Array<Datum> &args, uint first, PickOptions &options) {
+	const bool hasLists = g_director->getVersion() >= 1000;
+	const uint count = args.size() - first;
+	if (count > (hasLists ? 3 : 2)) {
+		g_lingo->lingoError("Wrong number of parameters");
+		return false;
+	}
+	if (count == 0)
+		return true;
+	const Datum &arg = args[first];
+	if (count > 1)
+		return getPickCount(arg, options) && getPickDetail(args[first + 1], options) && (count < 3 || getPickModels(args[first + 2], options));
+	if (arg.type == SYMBOL)
+		return getPickDetail(arg, options);
+	if (!hasLists || !(arg.type == PARRAY ? arg.u.parr->arr.size() : arg.type == ARRAY ? arg.u.farr->arr.size() : 0))
+		return getPickCount(arg, options);
+	if (arg.type == ARRAY)
+		return true;
+
+	for (auto &it : arg.u.parr->arr) {
+		const Common::String name = it.p.asString();
+		if (name.equalsIgnoreCase("maxNumberOfModels")) {
+			if (!getPickCount(it.v, options))
 				return false;
-			isDetailed = symbol;
+		} else if (name.equalsIgnoreCase("levelOfDetail")) {
+			if (!getPickDetail(it.v, options))
+				return false;
+		} else if (name.equalsIgnoreCase("modelList")) {
+			if (!getPickModels(it.v, options))
+				return false;
+		} else if (name.equalsIgnoreCase("maxDistance")) {
+			if (it.v.type != INT && it.v.type != FLOAT) {
+				g_lingo->lingoError("Floating point number expected");
+				return false;
+			}
+			options.maxDistance = it.v.asFloat();
 		}
 	}
 	return true;
 }
 
-Datum Shockwave3DObject::makePicks(const Common::SharedPtr<W3DWorld> &world, const Common::Array<W3DPick> &picks, uint count, bool isDetailed) {
+Datum Shockwave3DObject::makePicks(const Common::SharedPtr<W3DWorld> &world, const Common::Array<W3DPick> &picks, const PickOptions &options) {
 	Datum result = makeList();
-	for (uint i = 0; i < picks.size() && i < count; i++) {
-		const W3DPick &pick = picks[i];
+	Common::Array<W3DPick> found;
+	for (auto &pick : picks) {
+		if (options.maxDistance > 0 && pick.distance > options.maxDistance)
+			break;
+		if (!options.isLimited)
+			found.push_back(pick);
+		// A model which is in the list twice is found twice
+		for (auto &model : options.models)
+			if (model == pick.node)
+				found.push_back(pick);
+	}
+
+	for (uint i = 0; i < found.size() && i < options.count; i++) {
+		const W3DPick &pick = found[i];
 		const Datum model(new Shockwave3DObject(world, kModel, pick.node));
-		if (!isDetailed) {
+		if (!options.isDetailed) {
 			result.u.farr->arr.push_back(model);
 			continue;
 		}
@@ -3237,7 +3445,7 @@ static void m_modelUnderLoc(int nargs) {
 		return;
 	const Common::Point point = args[0].asPoint();
 	Common::Array<W3DPick> picks = getMe()->world().pick(getMe()->node(), point.x, point.y);
-	g_lingo->push(picks.empty() ? Datum() : Shockwave3DObject::getElement(Shockwave3DObject::makePicks(getMe()->getWorldPtr(), picks, 1, false), Datum(1)));
+	g_lingo->push(picks.empty() ? Datum() : Shockwave3DObject::getElement(Shockwave3DObject::makePicks(getMe()->getWorldPtr(), picks, Shockwave3DObject::PickOptions()), Datum(1)));
 }
 
 // camera.modelsUnderLoc(point(10, 20), 5, #detailed)
@@ -3246,10 +3454,9 @@ static void m_modelsUnderLoc(int nargs) {
 	if (!checkCamera(args, POINT))
 		return;
 	const Common::Point point = args[0].asPoint();
-	uint count = UINT_MAX;
-	bool isDetailed = false;
-	if (Shockwave3DObject::getPickOptions(args, 1, count, isDetailed))
-		g_lingo->push(Shockwave3DObject::makePicks(getMe()->getWorldPtr(), getMe()->world().pick(getMe()->node(), point.x, point.y), count, isDetailed));
+	Shockwave3DObject::PickOptions options;
+	if (Shockwave3DObject::getPickOptions(args, 1, options))
+		g_lingo->push(Shockwave3DObject::makePicks(getMe()->getWorldPtr(), getMe()->world().pick(getMe()->node(), point.x, point.y), options));
 	else
 		g_lingo->pushVoid();
 }
@@ -3321,6 +3528,12 @@ static void m_addLayer(int nargs) {
 	g_lingo->pushVoid();
 }
 
+static void m_scaleDown(int nargs) {
+	if (!getMe()->scaleDownTexture())
+		g_lingo->lingoError("scaleDown: Handler not defined for %s", getMe()->asString().c_str());
+	g_lingo->push(Datum(0));
+}
+
 // Director ignores arguments
 static void m_build(int nargs) {
 	g_lingo->dropStack(nargs);
@@ -3380,6 +3593,7 @@ static const MethodProto methods[] = {
 	{ "addModifier",		m_changeModifier<true>,						1, 1, 850 },
 	{ "addToWorld",			m_addToWorld,								0, 0, 850 },
 	{ "build",				m_build,									0, 9, 850 },
+	{ "scaleDown",			m_scaleDown,								0, 0, 850 },
 	{ "child",				m_child,									1, 1, 850 },
 	{ "clone",				m_clone<false>,								0, 1, 850 },
 	{ "cloneDeep",			m_clone<true>,								0, 1, 850 },
@@ -3393,8 +3607,8 @@ static const MethodProto methods[] = {
 	{ "map",				m_map,										0, 2, 850 },
 	{ "modelUnderLoc",		m_modelUnderLoc,							1, 1, 850 },
 	{ "modelUnderLocation",	m_modelUnderLoc,							1, 1, 850 },
-	{ "modelsUnderLoc",		m_modelsUnderLoc,							1, 3, 850 },
-	{ "modelsUnderLocation", m_modelsUnderLoc,							1, 3, 850 },
+	{ "modelsUnderLoc",		m_modelsUnderLoc,							1, 4, 850 },
+	{ "modelsUnderLocation", m_modelsUnderLoc,							1, 4, 850 },
 	{ "pause",				m_pause,									0, 0, 850 },
 	{ "play",				m_play<true>,								0, 6, 850 },
 	{ "playNext",			m_playNext,									0, 0, 850 },

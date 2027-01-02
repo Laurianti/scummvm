@@ -41,6 +41,10 @@ Cursor::Cursor() {
 	_cursorType = Graphics::kMacCursorArrow;
 
 	_usePalette = false;
+	_size = 16;
+	_interval = -1;
+	_frameTime = 0;
+	_frame = 0;
 }
 
 CursorRef Cursor::getRef() {
@@ -62,19 +66,11 @@ bool Cursor::operator==(const CursorRef &c) {
 
 void Cursor::readFromCast(Datum cursorCasts) {
 	if (cursorCasts.type != ARRAY || cursorCasts.u.farr->arr.size() < 1) {
-		// D6+: a bare cast member reference is accepted when it names a
-		// Cursor Asset Xtra member, e.g. `sprite.cursor = member "myCursor"`.
+		// D6+: a cast member of the Cursor Asset Xtra, e.g. `sprite.cursor = member "myCursor"`
 		if (g_director->getVersion() >= 600 && cursorCasts.type != ARRAY) {
 			CursorXtraCastMember *cursorXtra = dynamic_cast<CursorXtraCastMember *>(g_director->getCurrentMovie()->getCastMember(cursorCasts.asMemberID()));
-			CastMemberID imageId, maskId2;
-			if (cursorXtra && cursorXtra->getCursorInfo(imageId, maskId2)) {
-				Datum d;
-				d.type = ARRAY;
-				d.u.farr = new FArray;
-				d.u.farr->arr.push_back(Datum(imageId));
-				if (!maskId2.isNull())
-					d.u.farr->arr.push_back(Datum(maskId2));
-				readFromCast(d);
+			if (cursorXtra) {
+				readFromXtra(cursorXtra);
 				return;
 			}
 		}
@@ -175,6 +171,115 @@ void Cursor::readFromCast(Datum cursorCasts) {
 
 }
 
+// Each bitmap is a frame
+void Cursor::readFromXtra(CursorXtraCastMember *member) {
+	// The cursors of the Mac always have the same size
+	const int size = g_director->getPlatform() == Common::kPlatformWindows ? CLIP(member->_size, 1, 256) : 16;
+	const byte keyColor = 255;
+
+	Common::Array<Frame> frames;
+	for (auto &it : member->getMembers()) {
+		BitmapCastMember *bitmap = dynamic_cast<BitmapCastMember *>(g_director->getCurrentMovie()->getCastMember(it));
+		Graphics::Surface *image = bitmap ? bitmap->getRGBImage() : nullptr;
+		if (!image) {
+			warning("Cursor::readFromXtra: No bitmap for the cursor");
+			continue;
+		}
+		// Large pictures are made smaller, all are in the center
+		int w = image->w, h = image->h;
+		if (w > size || h > size) {
+			w = image->w >= image->h ? size : MAX(size * image->w / image->h, 1);
+			h = image->w >= image->h ? MAX(size * image->h / image->w, 1) : size;
+		}
+		const int left = (size - w) / 2, top = (size - h) / 2;
+
+		Frame frame;
+		frame.pixels.resize(size * size);
+		memset(frame.palette, 0xff, sizeof(frame.palette));
+		uint colors = 1;	// White
+		for (int y = 0; y < size; y++) {
+			for (int x = 0; x < size; x++) {
+				byte rgb[3] = { 0xff, 0xff, 0xff }, a;
+				if (x >= left && x < left + w && y >= top && y < top + h)
+					image->format.colorToARGB(image->getPixel((x - left) * image->w / w, (y - top) * image->h / h), a, rgb[0], rgb[1], rgb[2]);
+				uint color = 0;
+				if (member->_autoMask && (rgb[0] & rgb[1] & rgb[2]) == 0xff) {
+					color = keyColor;
+				} else {
+					while (color < colors && memcmp(&frame.palette[color * 3], rgb, 3))
+						color++;
+					if (color == colors && colors < keyColor)
+						memcpy(&frame.palette[colors++ * 3], rgb, 3);
+					color = MIN<uint>(color, keyColor - 1);
+				}
+				frame.pixels[y * size + x] = color;
+			}
+		}
+		image->free();
+		delete image;
+		frames.push_back(frame);
+	}
+	if (frames.empty())
+		return;
+
+	Datum id;
+	id.type = ARRAY;
+	id.u.farr = new FArray();
+	id.u.farr->arr.push_back(Datum(CastMemberID(member->getID(), member->getCast()->_castLibID).toMultiplex()));
+	// An animation goes on if a script sets the same cursor again
+	const bool isSame = _frames.size() == frames.size() && _interval == member->_interval && LC::eqData(_cursorResId, id).asInt();
+	const uint32 frameTime = _frameTime;
+	resetCursor(Graphics::kMacCursorCustom, true, id);
+	_usePalette = true;
+	_keyColor = keyColor;
+	_hotspotX = member->_hotspot.x;
+	_hotspotY = member->_hotspot.y;
+	_size = size;
+	_surface = new byte[size * size];
+	_frames = frames;
+	_interval = member->_interval;
+	showFrame(isSame ? _frame : 0);
+	if (isSame)
+		_frameTime = frameTime;
+}
+
+void Cursor::showFrame(uint frame) {
+	_frame = frame;
+	_frameTime = g_system->getMillis();
+	memcpy(_surface, _frames[frame].pixels.data(), _frames[frame].pixels.size());
+	memcpy(_palette, _frames[frame].palette, sizeof(_palette));
+}
+
+bool Cursor::animate() {
+	if (_frames.size() < 2 || _interval < 0 || g_system->getMillis() - _frameTime < (uint32)_interval)
+		return false;
+	showFrame((_frame + 1) % _frames.size());
+	return true;
+}
+
+// Of a library: with its own size and colors
+void Cursor::readFromCursor(const Graphics::Cursor &source, const Datum &resourceId) {
+	resetCursor(Graphics::kMacCursorCustom, true, resourceId);
+	_size = MAX(source.getWidth(), source.getHeight());
+	_usePalette = true;
+	_keyColor = source.getKeyColor();
+	_hotspotX = source.getHotspotX();
+	_hotspotY = source.getHotspotY();
+	_surface = new byte[_size * _size];
+	memset(_surface, _keyColor, _size * _size);
+	if (source.getMask()) {
+		_mask.resize(_size * _size);
+		Common::fill(_mask.begin(), _mask.end(), (byte)kCursorMaskTransparent);
+	}
+	for (int y = 0; y < source.getHeight(); y++) {
+		memcpy(_surface + y * _size, source.getSurface() + y * source.getWidth(), source.getWidth());
+		if (source.getMask())
+			memcpy(&_mask[y * _size], source.getMask() + y * source.getWidth(), source.getWidth());
+	}
+	if (source.getPalette())
+		memcpy(_palette + source.getPaletteStartIndex() * 3, source.getPalette(), MIN<uint>(source.getPaletteCount(), 256 - source.getPaletteStartIndex()) * 3);
+}
+
 void Cursor::readBuiltinType(Datum resourceId) {
 	if (resourceId.type == _cursorResId.type && resourceId.equalTo(_cursorResId))
 		return;
@@ -239,7 +344,7 @@ void Cursor::readFromResource(Datum resourceId) {
 		}
 
 		for (auto &it : g_director->_allOpenResFiles) {
-			readSuccessful = readFromArchive(g_director->_allSeenResFiles[it].get(), resourceId.asInt());
+			readSuccessful = readFromArchive(g_director->_allSeenResFiles[it].get(), resourceId.asInt()) || readFromResFork(it, resourceId.asInt());
 			if (readSuccessful)
 				break;
 		}
@@ -247,7 +352,8 @@ void Cursor::readFromResource(Datum resourceId) {
 		// Cursors can be located in the main archive, which may not
 		// be in _allOpenResFiles
 		if (!readSuccessful && g_director->getPlatform() == Common::kPlatformMacintosh) {
-			readSuccessful = readFromArchive(g_director->getMainArchive().get(), resourceId.asInt());
+			Archive *projector = g_director->getMainArchive().get();
+			readSuccessful = readFromArchive(projector, resourceId.asInt()) || readFromResFork(projector->getPathName(), resourceId.asInt());
 		}
 
 		// TODO: figure out where to read custom cursor in windows platform
@@ -277,16 +383,24 @@ void Cursor::readFromResource(Datum resourceId) {
 	}
 }
 
-bool Cursor::readFromArchive(Archive *archive, uint16 resourceId) {
+// Since Director 4 the movie is in the data fork, the file can still have resources
+bool Cursor::readFromResFork(const Common::Path &path, uint16 resourceId) {
+	if (g_director->getVersion() < 400 || g_director->getPlatform() != Common::kPlatformMacintosh)
+		return false;
+	MacArchive resFork;
+	return resFork.openFile(path) && readFromArchive(&resFork, resourceId);
+}
+
+bool Cursor::readFromArchive(Archive *archive, uint16 resourceId, uint32 type) {
 	bool readSuccessful = false;
 	Common::SeekableReadStreamEndian *cursorStream = nullptr;
-	if (archive->hasResource(MKTAG('C', 'U', 'R', 'S'), resourceId))
-		cursorStream = archive->getResource(MKTAG('C', 'U', 'R', 'S'), resourceId);
-
-	if (!cursorStream && archive->hasResource(MKTAG('C', 'R', 'S', 'R'), resourceId))
-		cursorStream = archive->getResource(MKTAG('C', 'R', 'S', 'R'), resourceId);
+	if (archive->hasResource(type, resourceId))
+		cursorStream = archive->getResource(type, resourceId);
 
 	if (cursorStream && readFromStream(*((Common::SeekableReadStream *)cursorStream), false, 0)) {
+		_size = 16;
+		_mask.clear();
+		_frames.clear();
 		_usePalette = true;
 		_keyColor = 0xff;
 		_cursorType = Graphics::kMacCursorCustom;
@@ -301,6 +415,9 @@ void Cursor::resetCursor(Graphics::MacCursorType type, bool shouldClear, Datum r
 	if (shouldClear)
 		clear();
 
+	_size = 16;
+	_mask.clear();
+	_frames.clear();
 	_cursorType = type;
 	if (_cursorType != Graphics::kMacCursorCustom)
 		_usePalette = false;

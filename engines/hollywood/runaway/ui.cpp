@@ -21,8 +21,8 @@
 
 #include "common/util.h"
 #include "graphics/cursorman.h"
-#include "hollywood/runaway/runaway1/font.h"
-#include "hollywood/runaway/runaway1/graphics.h"
+#include "hollywood/runaway/font.h"
+#include "hollywood/runaway/graphics.h"
 #include "hollywood/runaway/ui.h"
 
 namespace Hollywood {
@@ -75,6 +75,19 @@ void RunawayDialogueChoices::draw(Graphics::ManagedSurface &screen, const Runawa
 			y += _lineHeight;
 		}
 	}
+}
+
+Common::U32String formatRunawayActionCaption(const Common::U32String &pattern, const Common::U32String &item, const Common::U32String &target) {
+	Common::U32String text;
+	for (uint32 ch : pattern) {
+		if (ch == '#')
+			text += item;
+		else if (ch == '@')
+			text += target;
+		else
+			text += ch;
+	}
+	return text;
 }
 
 void drawRunawayCaption(Graphics::ManagedSurface &screen, const RunawayFont &font, const Common::U32String &text,

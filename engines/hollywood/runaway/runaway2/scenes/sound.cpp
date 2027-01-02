@@ -332,7 +332,7 @@ void RunawayAudio::playBackgroundSpeech(uint index) {
 		return;
 	}
 	if (_room->id == kHummers || _room->id == kSeaLock)
-		loadLipSync(index, _backgroundMouth);
+		loadBackgroundLipSync(index);
 	_backgroundSpeech.volume = 0;
 	const bool quiet = _room->id == kCrypt || _room->id == kBalcony || _room->id == kSeaLock;
 	play("DATAAA.000", index, Audio::Mixer::kSpeechSoundType, _backgroundSpeech.channel, quiet ? 153 : 255);
@@ -541,12 +541,11 @@ uint32 RunawayAudio::playSpeech(uint index) {
 		if (!_room || _room->id != voice.room)
 			continue;
 		const uint32 row = voice.room * 1000 + voice.row * 100;
-		const uint32 line = _ids[index] / 10;
+		const uint32 line = lineId(index) / 10;
 		if (line >= row + voice.first && line <= row + voice.last)
 			return playAt(_speech, "DATAAA.000", index, voice.x, voice.y, voice.z, 255, Audio::Mixer::kSpeechSoundType);
 	}
-	_speech.volume = 0;
-	return play("DATAAA.000", index, Audio::Mixer::kSpeechSoundType, _speech.channel, Audio::Mixer::kMaxChannelVolume);
+	return RunawaySoundBank::playSpeech(index);
 }
 
 void RunawayAudio::playInventoryEffect(uint index, byte volume) {
@@ -688,6 +687,8 @@ uint32 RunawayAudio::playEffect(uint index) {
 		{alaska, ARRAYSIZE(alaska)}, {yacht, ARRAYSIZE(yacht)}, {pirates, ARRAYSIZE(pirates)}
 	};
 
+	if (_room->id == kTowerRoof && (index == 62 || index == 64))
+		return playAt(index, 400, 0, 400, index == 62 ? 179 : 255);
 	if (_room->id == kTank && index == 61)
 		return playAt(index, _listener.x, _listener.y, 0, 230);
 	if (_room->id == kLaunch && (index == 97 || index == 98 || index == 100)) {

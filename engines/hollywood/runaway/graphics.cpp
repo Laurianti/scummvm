@@ -22,9 +22,114 @@
 #include "common/endian.h"
 #include "common/util.h"
 #include "hollywood/runaway/graphics.h"
-#include "hollywood/runaway/runaway1/graphics.h"
 
 namespace Hollywood {
+
+void createRunawayThumbnail(const Graphics::ManagedSurface &screen, Graphics::Surface &thumbnail) {
+	thumbnail.create(160, 100, screen.format);
+	for (int y = 0; y < thumbnail.h; ++y) {
+		uint16 *out = (uint16 *)thumbnail.getBasePtr(0, y);
+		for (int x = 0; x < thumbnail.w; ++x)
+			out[x] = *(const uint16 *)screen.getBasePtr(x * screen.w / thumbnail.w, kRunawayViewportTop + y * 600 / thumbnail.h);
+	}
+}
+
+bool decodeRunawaySurface(const Common::Array<byte> &pixels, int width, int height, Graphics::ManagedSurface &surface) {
+	if (width <= 0 || height <= 0 || pixels.size() != (uint64)width * height * 2)
+		return false;
+	surface.create(width, height, kRunawayRGB565);
+	for (int y = 0; y < height; ++y) {
+		uint16 *out = (uint16 *)surface.getBasePtr(0, y);
+		for (int x = 0; x < width; ++x)
+			out[x] = READ_LE_UINT16(pixels.data() + (y * width + x) * 2);
+	}
+	return true;
+}
+
+bool readRunawayIndexedChunk(Common::SeekableReadStream &file, uint headerSize, uint count, uint chunk, Common::Array<byte> &data) {
+	if (chunk >= count || !file.seek(headerSize + chunk * 4))
+		return false;
+	const uint32 offset = file.readUint32LE();
+	if (!file.seek(headerSize + (count + chunk) * 4))
+		return false;
+	const uint32 size = file.readUint32LE();
+	if (file.err() || !size || size > 16 * 1024 * 1024 || offset < headerSize + count * 8 ||
+			offset > file.size() || size > file.size() - offset || !file.seek(offset))
+		return false;
+	data.resize(size);
+	return file.read(data.data(), size) == size;
+}
+
+byte findRunawayLight(Common::Point position, int width, const Common::Array<byte> &mask, const Common::Array<byte> &maps) {
+	if (width <= 0 || mask.size() % width || maps.size() != 1536) {
+		return 0;
+	}
+	const int height = mask.size() / width;
+	if (position.x < 0 || position.x >= width || position.y < 0 || position.y >= height) {
+		return 0;
+	}
+	// Match the original fallback for gaps in the lighting map: search the
+	// column down/up, then the top row right/left.
+	for (int y = position.y; y < height; ++y) {
+		const byte light = maps[768 + mask[y * width + position.x]];
+		if (light) {
+			return light;
+		}
+	}
+	for (int y = position.y - 1; y >= 0; --y) {
+		const byte light = maps[768 + mask[y * width + position.x]];
+		if (light) {
+			return light;
+		}
+	}
+	for (int x = position.x + 1; x < width; ++x) {
+		const byte light = maps[768 + mask[x]];
+		if (light) {
+			return light;
+		}
+	}
+	for (int x = position.x - 1; x >= 0; --x) {
+		const byte light = maps[768 + mask[x]];
+		if (light) {
+			return light;
+		}
+	}
+	return 0;
+}
+
+void dimRunawayViewport(Graphics::ManagedSurface &screen, uint brightness, uint maximum) {
+	Graphics::Surface viewport = screen.getSubArea(Common::Rect(0, kRunawayViewportTop, screen.w, kRunawayViewportTop + kRunawayViewportHeight));
+	dimRunawaySurface(viewport, brightness, maximum);
+}
+
+void dimRunawaySurface(Graphics::Surface &surface, uint brightness, uint maximum) {
+	if (brightness >= maximum)
+		return;
+	for (int y = 0; y < surface.h; ++y) {
+		uint16 *pixels = (uint16 *)surface.getBasePtr(0, y);
+		for (int x = 0; x < surface.w; ++x) {
+			const uint16 p = pixels[x];
+			pixels[x] = (((p >> 11) * brightness / maximum) << 11) |
+				((((p >> 5) & 63) * brightness / maximum) << 5) | ((p & 31) * brightness / maximum);
+		}
+	}
+}
+
+void drawRunawayCreditsRoll(Graphics::ManagedSurface &screen, const Graphics::ManagedSurface &roll, uint first) {
+	screen.copyRectToSurface(roll, 312, kRunawayViewportTop, Common::Rect(0, first, 400, first + 600));
+	// Native 0x42c8d0 fades thirty rows at each end of the scrolling strip.
+	for (uint y = 0; y < 600; ++y) {
+		const uint level = MIN<uint>(30, MIN(y, 599 - y));
+		if (level == 30)
+			continue;
+		uint16 *pixels = (uint16 *)screen.getBasePtr(312, kRunawayViewportTop + y);
+		for (uint x = 0; x < 400; ++x) {
+			const uint16 p = pixels[x];
+			pixels[x] = (((p >> 11) * level / 30) << 11) |
+				((((p >> 5) & 63) * level / 30) << 5) | ((p & 31) * level / 30);
+		}
+	}
+}
 
 bool RoomGraphic::load(ChunkArchive &archive, uint chunk, Format format) {
 	Common::Array<byte> data;
@@ -98,7 +203,7 @@ bool RoomGraphic::loadWideFrame(Common::Array<byte> data, uint runs) {
 
 int RoomGraphic::spanStride(byte mode) const {
 	if (_format == kWideAnimation || _format == kWidePatch) {
-		static const int sizes[] = {2, 3, 0, 0, 1, 4};
+		static const int sizes[] = {2, 3, 0, 0, 1, 4, 3, 4, 0};
 		return mode < ARRAYSIZE(sizes) ? sizes[mode] : -1;
 	}
 	return mode < 2 ? (_format == kMask ? 0 : 2) + mode : -1;
@@ -173,13 +278,31 @@ bool RoomGraphic::covers(uint frame, int x, int y) const {
 	return false;
 }
 
+void RoomGraphic::getCoverageMask(uint frame, Common::Array<byte> &mask, uint width, uint height) const {
+	mask.resize(width * height);
+	memset(mask.data(), 0, mask.size());
+	if (_format != kAnimation || frame >= frameCount())
+		return;
+	uint at = _offsets[frame];
+	for (uint i = 0; i < _runs[frame]; ++i) {
+		const byte *span = &_data[at];
+		const uint x = READ_LE_UINT16(span), y = READ_LE_UINT16(span + 2);
+		if (x < width && y < height)
+			memset(mask.data() + y * width + x, 1, MIN<uint>(span[5], width - x));
+		at += 6 + span[5] * (2 + span[4]);
+	}
+}
+
+static bool isShadow(byte mode) {
+	return mode == 3 || mode == 4 || mode == 8;
+}
+
 // Player frames are composed before scaling. Keep the edges and the
 // projected shadow translucent until the finished actor is drawn.
-static void drawSpriteSpan(uint32 *dst, const Graphics::PixelFormat &format, const byte *src, uint count, byte mode) {
-	const Graphics::PixelFormat rgb565(2, 5, 6, 5, 0, 11, 5, 0, 0);
+static void drawSpriteSpan(uint32 *dst, const Graphics::PixelFormat &format, const byte *src, uint count, byte mode, byte opacity) {
 	for (uint i = 0; i < count; ++i, ++dst) {
-		if (mode == 3 || mode == 4) {
-			const byte shadow = mode == 3 ? 128 : *src++;
+		if (isShadow(mode)) {
+			const byte shadow = mode == 3 ? 128 : mode == 4 ? *src++ : 255;
 			if (!*dst) {
 				*dst = format.ARGBToColor(shadow, 0, 0, 0);
 			} else if (shadow) {
@@ -198,16 +321,30 @@ static void drawSpriteSpan(uint32 *dst, const Graphics::PixelFormat &format, con
 			}
 		} else if (mode == 0 || mode == 1) {
 			byte r, g, b;
-			rgb565.colorToRGB(READ_LE_UINT16(src), r, g, b);
+			kRunawayRGB565.colorToRGB(READ_LE_UINT16(src), r, g, b);
 			src += 2;
 			const byte alpha = mode == 0 ? 255 : *src++;
 			if (alpha)
 				*dst = format.ARGBToColor(alpha, r, g, b);
+		} else if (mode == 6 || mode == 7) {
+			// 24-bit colors are stored as blue, green, red and an optional straight alpha.
+			const byte alpha = (mode == 6 ? 255 : src[3]) * opacity / 255;
+			if (alpha == 255) {
+				*dst = format.ARGBToColor(alpha, src[2], src[1], src[0]);
+			} else if (alpha) {
+				byte under, r, g, b;
+				format.colorToARGB(*dst, under, r, g, b);
+				const uint top = alpha * 255, bottom = (255 - alpha) * under, total = top + bottom;
+				*dst = format.ARGBToColor((total + 127) / 255, (src[2] * top + r * bottom) / total,
+					(src[1] * top + g * bottom) / total, (src[0] * top + b * bottom) / total);
+			}
+			src += mode == 6 ? 3 : 4;
 		}
 	}
 }
 
-void RoomGraphic::draw(Graphics::ManagedSurface &surface, Common::Point origin, uint frame, const Graphics::ManagedSurface *background) const {
+void RoomGraphic::draw(Graphics::ManagedSurface &surface, Common::Point origin, uint frame, const Graphics::ManagedSurface *background,
+		Part part, byte opacity) const {
 	if (frame >= frameCount() || ((_format == kMask || _format == kGlass) && !background))
 		return;
 	uint at = _offsets[frame];
@@ -227,7 +364,9 @@ void RoomGraphic::draw(Graphics::ManagedSurface &surface, Common::Point origin, 
 			continue;
 		if (surface.format.bytesPerPixel == 4) {
 			assert(_format == kWideAnimation);
-			drawSpriteSpan((uint32 *)surface.getBasePtr(x + first, y), surface.format, pixels + first * stride, last - first, mode);
+			if (part != kWhole && isShadow(mode) != (part == kShadow))
+				continue;
+			drawSpriteSpan((uint32 *)surface.getBasePtr(x + first, y), surface.format, pixels + first * stride, last - first, mode, opacity);
 			continue;
 		}
 		const uint16 *room = nullptr;

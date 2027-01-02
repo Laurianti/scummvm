@@ -58,6 +58,7 @@ void c_within();
 Datum chunkRef(ChunkType type, int startChunk, int endChunk, const Datum &src);
 Datum lastChunk(ChunkType type, const Datum &src);
 Datum readChunkRef(const Datum &src);
+void checkChunkSource(const Datum &src);
 void c_of();
 void c_charToOfRef();
 void c_charToOf();
@@ -105,6 +106,7 @@ void c_objectpropassign();
 void c_whencode();
 void c_tell();
 void c_telldone();
+int compareOrder(const Datum &d1, const Datum &d2);
 Datum compareArrays(Datum (*compareFunc)(Datum, Datum), Datum d1, Datum d2, bool location = false, bool value = false);
 Datum eqData(Datum d1, Datum d2);
 Datum eqDataStrict(Datum d1, Datum d2);
@@ -126,6 +128,8 @@ void c_callfunc();
 
 void call(const Symbol &targetSym, int nargs, bool allowRetVal);
 void call(const Common::String &name, int nargs, bool allowRetVal);
+// A method of the object which is the first argument, false if it has none of this name
+bool callOwnMethod(const Common::String &name, int nargs, bool allowRetVal);
 
 void c_procret();
 void procret();
@@ -161,6 +165,9 @@ void cb_objectcall();
 void cb_objectfieldassign();
 void cb_objectfieldpush();
 void cb_objectfieldrefpush();
+void cb_coreobjectpush();
+void cb_newobject();
+void cb_construct(const Common::String &type, int count);
 void cb_varrefpush();
 void cb_theassign();
 void cb_theassign2();

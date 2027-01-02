@@ -56,6 +56,7 @@ public:
 	Cast *getCast() { return _cast; }
 	uint16 getID() { return _castId; }
 	CastMemberInfo *getInfo();
+	bool isWithoutFile();	// Made by new() in Director 7 and later, and still without a linked file
 
 	virtual void load();
 	virtual void unload();
@@ -66,9 +67,22 @@ public:
 	virtual bool isModified() { return _modified; }
 	// Drawn in front of the other sprites, whatever its channel is
 	virtual bool isDirectToStage() { return false; }
+	// Goes on while the movie waits for the next frame
+	virtual bool isPlayingInIdle() { return false; }
+	virtual void processMouseDown(Channel *channel) {}
+	// Comes before the scripts, they only get the event if this is true
+	virtual bool handleMouse(Channel *channel, const Common::Point &pos, bool isDown) { return true; }
+	// Tells if the mouse is on the sprite, for members which decide on their own
+	virtual bool getMouseTest(Channel *channel, const Common::Point &pos, bool &isInside) { return false; }
+	// Its sprites can be turned, skewed and flipped. Bitmaps always can
+	virtual bool canBeTurned() { return false; }
 	virtual bool needsReload() { return _needsReload; }
 	bool isChanged() const { return _isChanged; }
+	bool isField() const { return _type == kCastText || _type == kCastButton; }	// Has a text, a TextCastMember
 	void setModified(bool modified);
+	// Whether it has to be written anew when the movie is saved
+	bool isEdited() const { return _isChanged || _isEdited; }
+	void setEdited();
 	virtual Graphics::MacWidget *createWidget(Common::Rect &bbox, Channel *channel, SpriteType spriteType) { return nullptr; }
 	virtual void updateWidget(Graphics::MacWidget *widget, Channel *channel) {}
 	virtual void updateFromWidget(Graphics::MacWidget *widget, bool spriteEditable) {}
@@ -112,6 +126,7 @@ public:
 	// Return the registration offset, assuming a stretched width and height value.
 	// Offset is relative to the top-left corner of the widget.
 	virtual Common::Point getRegistrationOffset(int16 currentWidth, int16 currentHeight) { return Common::Point(0, 0); }
+	Common::Point scaleRegistrationOffset(int16 width, int16 height);
 
 	virtual CollisionTest isWithin(const Common::Rect &bbox, const Common::Point &pos, InkType ink) { return bbox.contains(pos) ? kCollisionYes : kCollisionNo; }
 
@@ -119,16 +134,20 @@ public:
 	// Three parts to a 'CASt' resource (header + _info_, _data_)
 	// The headers, are common, the _info_ writing is handled by the Cast class, so no worries there
 	// So, the only thing that differs is the _data_, for which we'll have separate implementations for each CastMember
-	uint32 writeCAStResource(Common::SeekableWriteStream *writeStream);
-	uint32 getCastInfoSize();
-	uint32 getCastResourceSize();
+	void writeCAStResource(Common::SeekableWriteStream *writeStream);
 	virtual void writeCastData(Common::SeekableWriteStream *writeStream);
-	virtual uint32 getCastDataSize();
-	// Whether writeCastData()/getCastDataSize() understand this member for
+	// Whether writeCastData() understands this member for
 	// the movie's version; members without a capable writer keep their
 	// original 'CASt' bytes when saving. New member types must opt in
 	// once their writer is implemented.
 	virtual bool canWriteCastData() { return false; }
+	// The media of a member are in chunks of their own. They are copied, unless they were changed.
+	virtual bool isMediaTag(uint32 tag) { return true; }
+	virtual bool isMediaChanged() { return false; }
+	virtual void writeMedia(Common::Array<SavedChunk> &media) {}
+	void keepCastData(const byte *data, uint32 size);
+	void copyMediaSource(const CastMember &source);
+	CastMember *copyMedia();
 
 	CastType _type;
 	// The cast type as stored on disk, which can differ from the in-memory
@@ -147,7 +166,10 @@ public:
 	uint32 _castDataSize;
 	uint8 _flags1;
 	// This index is the index that it appears in the original movie archive
-	int16 _index;
+	int32 _index;
+	// A copy of a member of another file: where its media are
+	Common::SharedPtr<Archive> _mediaArchive;
+	Common::Array<Resource> _mediaChildren;
 
 protected:
 	Cast *_cast;
@@ -160,6 +182,9 @@ protected:
 	bool _loaded;
 	bool _modified;
 	bool _isChanged;
+	bool _isEdited = false;
+	// Of the file, and what would be written for it. Some of it is not known.
+	Common::Array<byte> _fileCastData, _parsedCastData;
 	bool _needsReload;
 };
 
@@ -173,7 +198,6 @@ struct EditInfo {
 
 	EditInfo(): valid(false) {}
 	void read(Common::ReadStreamEndian *stream);
-	void write(Common::WriteStream *stream);
 
 	Common::String toString() {
 		return Common::String::format("rect: [%s] selStart: %d selEnd: %d version: %d rulerFlag: %d valid: %d",
@@ -181,7 +205,19 @@ struct EditInfo {
 	}
 };
 
+// Flags of the info of a member
+enum {
+	kCastInfoLinked = 0x01,
+	kCastInfoPurgeNever = 0x04,
+	kCastInfoPurgeLast = 0x08,
+	kCastInfoPurgeNext = 0x0c,
+	kCastInfoNotLooped = 0x10,
+	kCastInfoScriptChanged = 0x40	// Has to be compiled
+};
+
 struct CastMemberInfo {
+	static const uint32 kDefaultImageQuality = (uint32)kImageCompressionMovie << 24 | 80 << 16;
+
 	// Header
 	uint32 unk1;
 	uint32 unk2;
@@ -214,16 +250,22 @@ struct CastMemberInfo {
 	uint32 modifiedTime;		//        (removed on protecting)
 	Common::String modifiedBy;	//        (removed on protecting)
 	Common::String comments;	// 20     (removed on protecting, but could be retained)
-	uint32 imageQuality;		// 21
+	uint32 imageQuality;		// 21: the compression in the highest byte, the quality in the next one
+	Common::Array<Common::Array<byte> > entries;	// All of them, as they were in the file
+	Common::Array<byte> header;	// Its unknown end
+	bool isImported = false;	// Scripts see it as a part of the movie, although the file is still used
 
-	CastMemberInfo() : autoHilite(false), scriptId(0) {
+	CastMemberInfo() : flags(0), count(0), isExternal(false), autoHilite(false), scriptId(0) {
 		memset(xtraGuid, 0, 16);
 		memset(guid, 0, 16);
 		isExternal = false;
 		creationTime = 0;
 		modifiedTime = 0;
-		imageQuality = 0;
+		imageQuality = kDefaultImageQuality;
 	}
+
+	bool isLinked() const { return !fileName.empty() && !isImported; }
+	bool isUncompiled() const { return !scriptId && (flags & kCastInfoScriptChanged) && !script.empty(); }
 };
 
 } // End of namespace Director

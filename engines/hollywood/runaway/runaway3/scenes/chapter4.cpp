@@ -30,9 +30,13 @@ void RunawayEngine::startChapter4() {
 		// Direct starts in chapters 3 and 4 have no hospital inventory.
 		_state.items = {kChips, kFunnel, kFlower, kMachete, kMints, kPill, kBoard, kClips,
 			kKey, kWeight, kPlans, kFlashlight};
-		flags[kMetGabbo] = flags[kEnteredBedroom] = flags[kMetMarcelo] = flags[kCheckedPillow] = 1;
+		flags[kGabboState] = kMetGabbo;
+		flags[kBedroomState] = kEnteredBedroom;
+		flags[kRecreationState] = kSeenRecreation;
+		flags[kCheckedPillow] = 1;
+		flags[kMarceloState] = kMetMarcelo;
 		flags[kTriedHatch] = flags[kCutElastics] = flags[kMadeBraces] = flags[kGaveMint] = 1;
-		flags[kSeenRecreation] = flags[kSeenHollister] = flags[kSeenScales] = flags[kSeenPhotos] = 1;
+		flags[kSeenHollister] = flags[kSeenScales] = flags[kSeenPhotos] = 1;
 		flags[kCasinoUnlocked] = flags[kCasinoHatch] = flags[kOfferedBox] = flags[kOfferedBraces] = 1;
 		flags[kBoardState] = 3;
 		flags[kPingPongAction] = 2;
@@ -44,33 +48,26 @@ void RunawayEngine::startChapter4() {
 	flags[kHospitalPhase] = kPlanningEscape;
 	stopRoomAudio();
 	showChapterTitle(4);
-	enter(kGabbo, Common::Point(), 0);
-	playMovie("DATAVB30.000");
-	_gabboView = 2;
-	_npcFrame = 33;
-	_gabboDelay = 1;
-	for (uint i = 0; i <= 5; ++i) {
-		say(20, i);
-		say(21, i, true);
-		if (i == 1)
-			say(21, 29, true);
-	}
-	for (uint i = 6; i <= 12; ++i)
-		say(20, i);
-	say(21, 13, true);
-	say(21, 14, true);
-	if (!hasItem(kKurganBody))
-		_state.items.push_back(kKurganBody);
-	gabboDialogue();
+	enter(kGabbo, kChapterOpening);
 }
 
-void RunawayEngine::fanAction(Verb verb) {
-	if (verb == kLook) {
+void RunawayEngine::fanAction(Verb verb, byte item) {
+	if (item) {
+		// The original flower and plans actions play unrelated inventory rows 16 and 17.
+		if (_restoredContent && item == kFlower) // Use the flower on the fan.
+			inventoryLine(86, 0);
+		else if (_restoredContent && item == kPlans && _state.room == kKurgan) // Use the duct plans on the mortuary fan.
+			inventoryLine(87, 0);
+		else
+			refuse();
+		return;
+	}
+	if (verb == kLook) { // Inspect the ventilation fan.
 		const uint roll = _random.getRandomNumber(99);
 		inventoryLine(90, roll < 40 ? roll / 20 : 2 + (roll - 40) / 15);
 		return;
 	}
-	byte &action = _state.flags[kFanAction];
+	byte &action = _state.flags[kFanAction]; // Put a hand in the blades or stop the fan.
 	if (action < 2) {
 		inventoryLine(91, action);
 		++action;
@@ -106,11 +103,16 @@ void RunawayEngine::showKurgan(int step) {
 	// entries follow the movie's order, which differs from the voice rows.
 	static const byte variants[] = {4, 2, 3, 1, 0};
 	const bool ready = kurganReady(_state.flags);
-	if (!playMovieRange("DATAVB00.000", 3557, 3612))
+	// Only a manual examination has speech over the opening shot.
+	if (step < 0) {
+		const uint last = ready ? 56 : 55;
+		if (!playMovie("DATAVB00.000", 3557, ready ? 224100 : 1002000, last - 1, last))
+			return;
+	} else if (!playMovieRange("DATAVB00.000", 3557, 3612)) {
 		return;
+	}
 	_closeup.copyFrom(_screen);
 	if (ready && step < 0) {
-		inventoryLine(24, 10);
 		if (_state.flags[kHospitalPhase] == kPlanningEscape)
 			inventoryLine(24, 11);
 		else
@@ -163,7 +165,7 @@ void RunawayEngine::checkKurgan() {
 	playMovie("DATAVB24.000");
 	_state.flags[kHospitalPhase] = kMedicated;
 	_state.flags[kPingPongAction] = 1;
-	talkToPalmer();
+	enter(kPalmer);
 }
 
 void RunawayEngine::showHospitalHints() {

@@ -24,6 +24,20 @@
 namespace Hollywood {
 namespace Runaway2 {
 
+class Scene3200 final : public RunawayScene {
+public:
+	void enter(RunawayEngine &vm, uint entry) const override;
+	void advance(RunawayEngine &vm) const override;
+	void adjustCamera(RunawayEngine &vm) const override;
+	void draw(RunawayEngine &vm) const override;
+	void animationCues(RunawayEngine &vm, uint first, uint last) const override;
+	int actorHeight(const RunawayEngine &vm, Common::Point p) const override;
+	byte resolveHotspot(const RunawayEngine &vm, byte id) const override;
+	bool canSkipExit(const RunawayEngine &vm, byte id) const override { return id == 1 || id == 2; }
+	const char *actionCaption(const RunawayEngine &vm, byte id, bool use) const override;
+	bool performAction(RunawayEngine &vm, uint action) const override;
+};
+
 namespace {
 
 const Hotspot kHotspots[] = {
@@ -40,19 +54,21 @@ const Hotspot kHotspots[] = {
 };
 
 const ItemAction kItems[] = {
-	{kMetalDetector, 3, 319, nullptr},
-	{kAolani, 3, 326, "BURY AOLANI"},
-	{kTurtleShell, 3, 320, nullptr},
-	{kMetalDetector, 4, 321, nullptr},
-	{kAolani, 4, 326, "BURY AOLANI"},
-	{kTurtleShell, 4, 322, "DESECRATE @ WITH THE VALUABLE HELP OF #"},
-	{kMetalDetector, 5, 323, nullptr},
-	{kMetalDetector, 6, 323, nullptr},
-	{kMetalDetector, 7, 323, nullptr}
+	{kMetalDetector, 3, 319, nullptr}, // Search the graves with the metal detector.
+	{kAolani, 3, 326, "BURY AOLANI"}, // Bury Aolani among the graves.
+	{kTurtleShell, 3, 320, nullptr}, // Dig at the graves with the turtle shell.
+	{kMetalDetector, 4, 321, nullptr}, // Scan the grave of Kai's grandfather.
+	{kAolani, 4, 326, "BURY AOLANI"}, // Bury Aolani in the grave of Kai's grandfather.
+	{kTurtleShell, 4, 322, "DESECRATE @ WITH THE VALUABLE HELP OF #"}, // Dig up the grave of Kai's grandfather with the turtle shell.
+	{kMetalDetector, 5, 323, nullptr}, // Scan the giant tiki with the metal detector.
+	{kMetalDetector, 6, 323, nullptr}, // Scan the left head with the metal detector.
+	{kMetalDetector, 7, 323, nullptr} // Scan the right head with the metal detector.
 };
 
 const Response kResponses[] = {
-	{307, 7}, {321, 21}, {326, 26}
+	{307, 7}, // Look at the grave of Kai's grandfather.
+	{321, 21}, // Scan the grave of Kai's grandfather.
+	{326, 26} // Bury Aolani.
 };
 
 void searchGraves(RunawayEngine &vm) {
@@ -125,26 +141,151 @@ void digUpBook(RunawayEngine &vm) {
 	vm.goTo(3181);
 }
 
-bool performAction(RunawayEngine &vm, uint action) {
+} // End of anonymous namespace
+
+static const SceneGraphic kGraphics[] = {
+	{4, RoomGraphic::kPatch}, {5, RoomGraphic::kPatch}, {6, RoomGraphic::kPatch}, {7, RoomGraphic::kMask},
+	{8, RoomGraphic::kMask}, {9, RoomGraphic::kMask}, {10, RoomGraphic::kMask}, {11, RoomGraphic::kPatch},
+	{12, RoomGraphic::kPatch}, {13, RoomGraphic::kPatch}, {14, RoomGraphic::kPatch},
+	{15, RoomGraphic::kAnimation}, {17, RoomGraphic::kAnimation}, {19, RoomGraphic::kAnimation},
+	{21, RoomGraphic::kAnimation}, {23, RoomGraphic::kMask}, {24, RoomGraphic::kPatch}
+};
+
+static const Scene3200 kGravesScene;
+
+const Room kScene3200 = {
+	kGraves, 1852, 600, 25, {0, 0, 828, 0},
+	kHotspots, ARRAYSIZE(kHotspots), kItems, ARRAYSIZE(kItems), kResponses, ARRAYSIZE(kResponses),
+	nullptr, 0,
+	kGraphics, ARRAYSIZE(kGraphics), 101, 60, kGravesScene
+};
+
+void Scene3200::enter(RunawayEngine &vm, uint entry) const {
+	if (entry == 3201) {
+		vm._position = Common::Point(445, 353);
+		vm._facing = 5;
+		vm.approach(391, 395, 5);
+	} else if (!vm.flag(kVisitedGraves)) {
+		vm._position = Common::Point(0, 599);
+		vm._facing = 1;
+		vm.approach(201, 510, 1);
+		vm.say(0);
+		vm.say(0, 1);
+		vm.setFlag(kVisitedGraves);
+	} else {
+		vm._position = Common::Point(115, 580);
+		vm._facing = 1;
+		vm.approach(253, 510, 1);
+	}
+}
+
+void Scene3200::advance(RunawayEngine &vm) const {
+	// The verbs on the three carvings change independently every four seconds.
+	if (++vm._npcHold >= 67) {
+		vm._npcHold = 0;
+		vm._graveActions.lever = vm.randomVariant(2);
+		vm._graveActions.heads[0] = vm.randomVariant(5);
+		vm._graveActions.heads[1] = vm.randomVariant(5);
+	}
+}
+
+void Scene3200::adjustCamera(RunawayEngine &vm) const {
+	// Centering Brian on the last grave would put the vine over the detector animation.
+	vm._camera = Common::Point(CLIP<int>(vm._position.x - 300, 0, 1252) * vm._room->cameraLimits.right / 1252, 0);
+}
+
+void Scene3200::draw(RunawayEngine &vm) const {
+	const byte zone = vm.walkZone(vm._position);
+	if (vm.flag(kDugGrave))
+		vm.drawGraphic(24);
+	if (vm._position.y >= 418)
+		vm.drawGraphic(11);
+	if (vm._position.y >= 458)
+		vm.drawGraphic(12);
+	if (vm._position.y >= 444) {
+		vm.drawGraphic(13);
+		vm.drawGraphic(14);
+	}
+	vm.drawActor();
+	if (vm._position.y < 418)
+		vm.drawGraphic(11);
+	if (vm._position.y < 458)
+		vm.drawGraphic(12);
+	if (vm._position.y < 444) {
+		vm.drawGraphic(13);
+		vm.drawGraphic(14);
+	}
+	if (zone == 1)
+		vm.drawGraphic(23);
+	if (zone == 2 || zone == 11)
+		vm.drawGraphic(7);
+	if (zone == 10 || (zone == 14 && vm._position.y <= 508))
+		vm.drawGraphic(8);
+	if (zone == 18 || (zone == 17 && vm._position.y <= 453))
+		vm.drawGraphic(9);
+	if ((zone == 3 || zone == 4 || zone == 5 || zone == 8) && vm._position.y < 483)
+		vm.drawGraphic(10);
+	vm.drawGraphic(4, 0, 60 - vm._camera.x / 5);
+	vm.drawGraphic(6, 0, 624 - vm._camera.x / 2);
+	vm.drawGraphic(5, 0, 828 - vm._camera.x);
+}
+
+void Scene3200::animationCues(RunawayEngine &vm, uint first, uint last) const {
+	static const AnimationCue cues[] = {
+		{15, 74, 166, 1}, {17, 74, 166, 1}, {19, 74, 167, 1},
+		{21, 88, 145, 1}
+	};
+	vm.playAnimationCues(cues, ARRAYSIZE(cues), first, last);
+}
+
+int Scene3200::actorHeight(const RunawayEngine &, Common::Point p) const {
+	if (p.y <= 400 && p.x > 650)
+		return 145 + (p.y - 400) * 35 / 13;
+	return 145 + (p.y - 400) * 255 / 199;
+}
+
+byte Scene3200::resolveHotspot(const RunawayEngine &vm, byte id) const {
+	if (id == 4 && !vm.flag(kFoundGrave))
+		return 3;
+	return RunawayScene::resolveHotspot(vm, id);
+}
+
+const char *Scene3200::actionCaption(const RunawayEngine &vm, byte id, bool use) const {
+	if (!use && (id == 8 || id == 9))
+		return "LOOK TOWARDS THE JUNGLE";
+	if (use && id == 5 && vm._graveActions.lever)
+		return "MOVE THE LEVER ON THE TIKI";
+	if (use && (id == 6 || id == 7)) {
+		static const char *const verbs[] = {
+			"MOVE THE HEAD", "KICK THE HEAD", "ROLL THE HEAD", "PLAY SOCCER WITH THE HEAD", "TAKE THE HEAD"
+		};
+		return verbs[vm._graveActions.heads[id - 6]];
+	}
+	return nullptr;
+}
+
+bool Scene3200::performAction(RunawayEngine &vm, uint action) const {
 	switch (action) {
-	case 301:
+	case 301: // Look at the path.
 		vm.say(1);
 		if (!vm.flag(kSawGravePath) || !vm.randomVariant(5))
 			vm.say(1, 1);
 		vm.setFlag(kSawGravePath);
 		break;
-	case 302:
+	case 302: // Return to the highway.
 		vm.approach(61, 539, 0xff);
 		vm.goTo(3160);
 		break;
-	case 303: vm.say(3, vm.randomVariant(2)); break;
-	case 304:
+	case 303: // Look at the hut.
+		vm.say(3, vm.randomVariant(2));
+		break;
+	case 304: // Enter the hut.
 		if (!vm.flag(kVisitedHut) && !vm.flag(kKaiInHut))
 			vm.say(4);
 		vm.approach(445, 353, 0);
 		vm.goTo(3180);
 		break;
-	case 305:
+	case 305: // Inspect the graves.
 		if (!vm.flag(kSawGraves)) {
 			vm.say(5);
 			vm.say(5, 1);
@@ -153,7 +294,7 @@ bool performAction(RunawayEngine &vm, uint action) {
 			vm.say(5, vm.flag(kHeardAboutBurial) ? 2 + vm.randomVariant(2) : 0);
 		}
 		break;
-	case 306:
+	case 306: // Disturb the graves.
 		if (!vm.flag(kHeardAboutBurial)) {
 			vm.say(6, vm.flag(kTriedGraves) ? vm.randomVariant(2) : 0);
 			vm.setFlag(kTriedGraves, 1);
@@ -164,16 +305,22 @@ bool performAction(RunawayEngine &vm, uint action) {
 			vm.setFlag(kTriedGraves, 2);
 		}
 		break;
-	case 308: vm.say(8, vm.randomVariant(2)); break;
-	case 309: vm.say(9, vm.randomVariant(2)); break;
-	case 310:
+	case 308: // Dig up the grave of Kai's grandfather.
+		vm.say(8, vm.randomVariant(2));
+		break;
+	case 309: // Inspect the giant tiki.
+		vm.say(9, vm.randomVariant(2));
+		break;
+	case 310: // Move the giant tiki or its lever.
 		if (vm.graveActions().lever)
 			vm.say(10);
 		else
 			vm.sayGlobal(6);
 		break;
-	case 311: vm.say(11, vm.randomVariant(5) ? vm.randomVariant(2) : 2); break;
-	case 313:
+	case 311: // Look at the left head.
+		vm.say(11, vm.randomVariant(5) ? vm.randomVariant(2) : 2);
+		break;
+	case 313: // Look at the right head.
 		if (!vm.randomVariant(5))
 			vm.say(11, 2);
 		else if (vm.randomVariant(2))
@@ -181,7 +328,8 @@ bool performAction(RunawayEngine &vm, uint action) {
 		else
 			vm.say(13);
 		break;
-	case 312: case 314:
+	case 312: // Move or take the left head.
+	case 314: // Move or take the right head.
 		switch (vm.graveActions().heads[action == 312 ? 0 : 1]) {
 		case 0: vm.sayGlobal(12); break;
 		case 1: vm.say(12); break;
@@ -191,16 +339,27 @@ bool performAction(RunawayEngine &vm, uint action) {
 		default: break;
 		}
 		break;
-	case 315: vm.say(15, vm.randomVariant(2)); break;
-	case 316: case 318:
+	case 315: // Look into the jungle on the left.
+		vm.say(15, vm.randomVariant(2));
+		break;
+	case 316: // Enter the jungle on the left.
+	case 318: // Enter the jungle on the right.
 		vm.say(16, vm.flag(kTriedJungle) ? vm.randomVariant(2) : 0);
 		vm.setFlag(kTriedJungle);
 		break;
-	case 317: vm.say(17); break;
-	case 319: searchGraves(vm); break;
-	case 320: vm.say(20, vm.flag(kFoundGrave) ? 2 : vm.flag(kHeardAboutBurial)); break;
-	case 322: digUpBook(vm); break;
-	case 323:
+	case 317: // Look into the jungle on the right.
+		vm.say(17);
+		break;
+	case 319: // Search the graves with the metal detector.
+		searchGraves(vm);
+		break;
+	case 320: // Dig at the graves with the turtle shell.
+		vm.say(20, vm.flag(kFoundGrave) ? 2 : vm.flag(kHeardAboutBurial));
+		break;
+	case 322: // Dig up the grave of Kai's grandfather with the turtle shell.
+		digUpBook(vm);
+		break;
+	case 323: // Scan the giant tiki or a head with the metal detector.
 		if (vm.flag(kAskedGrimarium) && !vm.flag(kFoundGrave))
 			vm.say(23);
 		else
@@ -209,69 +368,6 @@ bool performAction(RunawayEngine &vm, uint action) {
 	default: return false;
 	}
 	return true;
-}
-
-} // End of anonymous namespace
-
-const Room kScene3200 = {
-	kGraves, 1852, 600, 25, {0, 0, 828, 0},
-	kHotspots, ARRAYSIZE(kHotspots), kItems, ARRAYSIZE(kItems), kResponses, ARRAYSIZE(kResponses),
-	nullptr, 0, performAction
-};
-
-void RunawayEngine::enterGraves(uint entry) {
-	if (entry == 3201) {
-		_position = Common::Point(445, 353);
-		_facing = 5;
-		approach(391, 395, 5);
-	} else if (!flag(kVisitedGraves)) {
-		_position = Common::Point(0, 599);
-		_facing = 1;
-		approach(201, 510, 1);
-		say(0);
-		say(0, 1);
-		setFlag(kVisitedGraves);
-	} else {
-		_position = Common::Point(115, 580);
-		_facing = 1;
-		approach(253, 510, 1);
-	}
-}
-
-void RunawayEngine::drawGraves() {
-	const byte zone = walkZone(_position);
-	if (flag(kDugGrave))
-		drawGraphic(24);
-	if (_position.y >= 418)
-		drawGraphic(11);
-	if (_position.y >= 458)
-		drawGraphic(12);
-	if (_position.y >= 444) {
-		drawGraphic(13);
-		drawGraphic(14);
-	}
-	drawActor();
-	if (_position.y < 418)
-		drawGraphic(11);
-	if (_position.y < 458)
-		drawGraphic(12);
-	if (_position.y < 444) {
-		drawGraphic(13);
-		drawGraphic(14);
-	}
-	if (zone == 1)
-		drawGraphic(23);
-	if (zone == 2 || zone == 11)
-		drawGraphic(7);
-	if (zone == 10 || (zone == 14 && _position.y <= 508))
-		drawGraphic(8);
-	if (zone == 18 || (zone == 17 && _position.y <= 453))
-		drawGraphic(9);
-	if ((zone == 3 || zone == 4 || zone == 5 || zone == 8) && _position.y < 483)
-		drawGraphic(10);
-	drawGraphic(4, 0, 60 - _camera.x / 5);
-	drawGraphic(6, 0, 624 - _camera.x / 2);
-	drawGraphic(5, 0, 828 - _camera.x);
 }
 
 } // End of namespace Runaway2

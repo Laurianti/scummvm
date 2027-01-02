@@ -27,8 +27,7 @@
 #include "common/substream.h"
 #include "common/system.h"
 #include "graphics/cursorman.h"
-#include "hollywood/runaway/runaway1/presentation.h"
-#include "hollywood/runaway/runaway1/video.h"
+#include "hollywood/runaway/graphics.h"
 #include "hollywood/runaway/runaway2/cutscene.h"
 #include "hollywood/runaway/video.h"
 
@@ -292,8 +291,8 @@ bool RunawayEngine::playMovie(uint index) {
 	while (!shouldQuit() && !skipped && !decoder.endOfVideo()) {
 		Common::Event event;
 		while (_eventMan->pollEvent(event)) {
-			if ((event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && (event.customType == kSkip || event.customType == kCancelAction)) ||
-					event.type == Common::EVENT_RBUTTONDOWN) {
+			const RunawayAction action = inputAction(event);
+			if (action == kRightClick || action == kSkip || action == kCancelAction) {
 				skipped = true;
 				break;
 			}
@@ -358,13 +357,12 @@ bool RunawayEngine::playMovie(uint index) {
 bool RunawayEngine::skipPresentation(bool allowSkipLine) {
 	Common::Event event;
 	while (_eventMan->pollEvent(event)) {
-		if (allowSkipLine && _speechIndex >= 0 && event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kSkip) {
+		const RunawayAction action = inputAction(event);
+		if (allowSkipLine && _speechIndex >= 0 && action == kSkip) {
 			advanceSpeech();
 			continue;
 		}
-		if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_RBUTTONDOWN ||
-				(event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
-				(event.customType == kCancelAction || event.customType == kSkip || event.customType == kPauseMenu)))
+		if (isSkipInput(action) || action == kPauseMenu)
 			return true;
 	}
 	return shouldQuit();
@@ -435,7 +433,7 @@ bool RunawayEngine::playCredits() {
 			nextBeat += shown < ARRAYSIZE(beats) ? beats[shown] : 1000;
 		}
 		_screen.clear();
-		RunawayCredits::drawRoll(_screen, roll, scroll);
+		drawRunawayCreditsRoll(_screen, roll, scroll);
 		for (uint i = 0; firstTrack && i < MIN(2U, shown); ++i)
 			portraits.draw(_screen, positions[i], frames[i]);
 		present(_screen);
@@ -454,7 +452,7 @@ bool RunawayEngine::playPreviously() {
 		{{256, 269, 285, 326}, 3}, {{337, 351, 362}, 3}, {{376, 387, 400}, 3},
 		{{415, 430, 482}, 2}, {{491, 504, 518, 531, 542, 555, 569, 584, 596, 609}, 15}
 	};
-	RunawayVideo video;
+	RunawayVideoClip video;
 	if (!video.load("DATAVT00.000") || video.frameCount() < 609)
 		return false;
 	const Common::Rect view(0, kRunawayViewportTop, kRunawayScreenWidth, kRunawayViewportTop + kRunawayViewportHeight);

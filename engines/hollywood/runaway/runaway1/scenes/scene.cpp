@@ -26,11 +26,11 @@
 #include "common/util.h"
 #include "engines/achievements.h"
 #include "hollywood/debug.h"
-#include "hollywood/runaway/runaway1/navigation.h"
 #include "hollywood/runaway/runaway1/saveload.h"
 #include "hollywood/runaway/runaway1/scenes/scene.h"
 #include "hollywood/runaway/runaway1/scenes/scene_data.h"
-#include "hollywood/runaway/runaway1/strings.h"
+#include "hollywood/runaway/strings.h"
+#include "hollywood/runaway/ui.h"
 
 namespace Hollywood {
 
@@ -109,8 +109,7 @@ bool RunawayRoomScene::load(uint16 entryScene) {
 	if (!room)
 		return false;
 	_entryScene = entryScene;
-	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
-	_screen.create(kRunawayScreenWidth, kRunawayScreenHeight, format);
+	_screen.create(kRunawayScreenWidth, kRunawayScreenHeight, kRunawayRGB565);
 	return enterRoom(room->number, room->entry, initialActorFacing());
 }
 
@@ -309,7 +308,7 @@ bool RunawayRoomScene::enterRoom(uint16 number, Common::Point position, byte fac
 	}
 	if (_game != kRunawayMuseumDemo ? !_actor.loadChapter(number < 4000 ? 1 : number < 5000 ? 2 : number < 6000 ? 3 : 4,
 			_game == kRunawayFullGame && usesAlternateActor()) :
-			!_actor.load(usesAlternateActor() ? RunawayActor::kMuseumInterior : RunawayActor::kMuseumHall))
+			!_actor.load(usesAlternateActor() ? RoadActor::kMuseumInterior : RoadActor::kMuseumHall))
 		return false;
 	_position = position;
 	_walkPath.reset(position);
@@ -431,7 +430,7 @@ Common::U32String RunawayRoomScene::actionCaption(byte id, RunawayVerb verb, byt
 		const bool look = verb == kVerbLook && !isWalkHotspot(id);
 		const Common::U32String pattern = _strings.sceneActionCaption(_room, id, item, look, actionCaptionVariant(id, look, item));
 		if (!pattern.empty()) {
-			return RunawayStrings::formatActionCaption(pattern, _inventory.name(item), name);
+			return formatRunawayActionCaption(pattern, _inventory.name(item), name);
 		}
 	}
 	if (item)

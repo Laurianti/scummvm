@@ -22,7 +22,7 @@
 #include "common/events.h"
 #include "common/system.h"
 #include "graphics/cursorman.h"
-#include "hollywood/runaway/runaway1/graphics.h"
+#include "hollywood/runaway/graphics.h"
 #include "hollywood/runaway/runaway3/engine.h"
 
 namespace Hollywood {
@@ -138,6 +138,21 @@ void RunawayEngine::showAlmanac() {
 	};
 	Common::File file;
 	Common::Array<byte> buttons, data;
+	if (_demo) {
+		// The demo's three panels and all its controls are a single still.
+		if (!file.open("RESOURCE.000") || !readRunawayIndexedChunk(file, 24, 319, 40, data) ||
+				!decodeRunawaySurface(data, kWidth, kHeight, _screen)) {
+			fail("Cannot load the Runaway 3 demo almanac");
+			return;
+		}
+		setCursorTile(0);
+		CursorMan.showMouse(true);
+		present(_screen);
+		while (running() && !poll(false))
+			_system->delayMillis(10);
+		return;
+	}
+
 	RoomGraphic left, right, numbers, play, pictures;
 	auto load = [&](uint chunk, RoomGraphic &graphic) {
 		return readRunawayIndexedChunk(file, 24, 319, chunk, data) && graphic.loadPackedAnimation(Common::move(data), true);
@@ -177,15 +192,14 @@ void RunawayEngine::showAlmanac() {
 		byte hit = 0;
 		bool close = false;
 		while (_eventMan->pollEvent(event)) {
-			if (event.type == Common::EVENT_MOUSEMOVE)
+			const RunawayAction action = inputAction(event);
+			if (action == kMouseMove)
 				_mouse = event.mouse;
-			if (event.type == Common::EVENT_RBUTTONDOWN ||
-					(event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START &&
-					 (event.customType == kCancelAction || event.customType == kShowAlmanac))) {
+			if (action == kRightClick || action == kCancelAction || action == kShowAlmanac) {
 				close = true;
 				break;
 			}
-			if (event.type == Common::EVENT_LBUTTONDOWN) {
+			if (action == kLeftClick) {
 				_mouse = event.mouse;
 				hit = button(_mouse);
 				close = _mouse.y < 24 && !hit;

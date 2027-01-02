@@ -110,6 +110,8 @@ static const LingoV4Bytecode lingoV4[] = {
 	{ 0x67, LC::cb_call,		"bN" }, // D5+ objcall
 	{ 0x6d, LC::cb_chunkvarrefpush, "b" },
 	{ 0x70, LC::cb_objectfieldrefpush, "bN" },
+	{ 0x72, LC::cb_coreobjectpush, "bN" }, // D10+
+	{ 0x73, LC::cb_newobject,	"bN" }, // D10+
 
 	{ 0x81, LC::c_intpush,		"W" },
 	{ 0x82, LC::c_argcnoretpush,"w" },
@@ -148,6 +150,8 @@ static const LingoV4Bytecode lingoV4[] = {
 	{ 0xa7, LC::cb_call,		"wN" }, // D5+ objcall
 	{ 0xae, LC::c_intpush,		"W" },
 	{ 0xb0, LC::cb_objectfieldrefpush, "wN" },
+	{ 0xb2, LC::cb_coreobjectpush, "wN" }, // D10+
+	{ 0xb3, LC::cb_newobject,	"wN" }, // D10+
 
 	{ 0xef, LC::c_intpush,		"L" },
 	{ 0xf1, LC::c_floatpush,	"F" },
@@ -266,10 +270,10 @@ static const LingoV4TheEntity lingoV4TheEntity[] = {
 	{ 0x07, 0x22, kTheTimer,			kTheNOField,		true, kTEANOArgs },
 	{ 0x07, 0x23, kThePreLoadRAM,		kTheNOField,		true, kTEANOArgs },
 	{ 0x07, 0x24, kTheVideoForWindowsPresent, kTheNOField,	true, kTEANOArgs }, // D5
-	// netPresent
-	// safePlayer
-	// soundKeepDevice
-	// soundMixMedia
+	{ 0x07, 0x25, kTheNetPresent,		kTheNOField,		false, kTEANOArgs }, // D6
+	{ 0x07, 0x26, kTheSafePlayer,		kTheNOField,		true, kTEANOArgs }, // D6
+	{ 0x07, 0x27, kTheSoundKeepDevice,	kTheNOField,		true, kTEANOArgs }, // D6
+	{ 0x07, 0x28, kTheSoundMixMedia,	kTheNOField,		true, kTEANOArgs }, // D7
 
 	{ 0x08, 0x01, kThePerFrameHook,		kTheNOField,		true, kTEANOArgs },
 	{ 0x08, 0x02, kTheCastMembers,		kTheNumber,			false, kTEANOArgs },
@@ -402,10 +406,10 @@ Datum Lingo::findVarV4(int varType, const Datum &id, bool isScaledInD7) {
 		break;
 	case 6: // field
 		if (g_director->getVersion() < 500) {
-			res = id.asMemberID();
+			res = id.asMemberID(kCastText);
 		} else {
 			Datum member = g_lingo->pop();
-			res = g_lingo->toCastMemberID(member, id);
+			res = g_lingo->toCastMemberID(member, id, kCastText);
 		}
 		res.type = FIELDREF;
 		break;
@@ -451,9 +455,9 @@ void LC::cb_chunkvarrefpush() {
 }
 
 void LC::cb_hilite() {
-	Datum fieldID = g_lingo->pop().asMemberID();
-	fieldID.type = FIELDREF;
-	Datum chunkRef = readChunkRef(fieldID);
+	Datum fieldID = g_lingo->pop();
+	Datum fieldRef = g_lingo->findVarV4(6, fieldID);
+	Datum chunkRef = readChunkRef(fieldRef);
 	g_lingo->push(chunkRef);
 	LC::c_hilite();
 }
@@ -619,6 +623,42 @@ void LC::cb_objectfieldrefpush() {
 	Common::String fieldName = g_lingo->readString();
 	Datum object = g_lingo->pop();
 	g_lingo->getObjectProp(object, fieldName, true);
+}
+
+void LC::cb_coreobjectpush() {
+	const Common::String name = g_lingo->readString();
+	if (CoreObject::isCoreObject(name)) {
+		g_lingo->push(new CoreObject(name));
+		return;
+	}
+	warning("STUB: cb_coreobjectpush: Unknown object %s", name.c_str());
+	g_lingo->pushVoid();
+}
+
+// new script("name", args): the arguments of both the script and its "new"
+void LC::cb_newobject() {
+	const Common::String type = g_lingo->readString();
+	const Datum nargs = g_lingo->pop();
+	cb_construct(type, nargs.u.i);
+}
+
+// new TYPE(arguments): the first argument is the one of TYPE, all others go to new()
+void LC::cb_construct(const Common::String &type, int count) {
+	// Constructors create what is missing in every execution style
+	Movie *movie = g_director->getCurrentMovie();
+	const bool style10 = movie->_executionStyle10;
+	movie->_executionStyle10 = false;
+	if ((type.equalsIgnoreCase("script") || type.equalsIgnoreCase("xtra") || type.equalsIgnoreCase("timeout")) && count > 0) {
+		g_lingo->push(g_lingo->peek(count - 1));
+		LC::call(g_lingo->_builtinFuncs[type], 1, true);
+		movie->_executionStyle10 = style10;
+		const Datum source = g_lingo->pop();
+		g_lingo->_state->stack[g_lingo->_state->stack.size() - count] = source;
+		LC::call("new", count, true);
+		return;
+	}
+	LC::call(type, count, true);
+	movie->_executionStyle10 = style10;
 }
 
 void LC::cb_objectfieldpush() {
@@ -789,7 +829,7 @@ void LC::cb_v4theentitypush() {
 					// For "the member", D5 and above have a lib ID followed by a member ID
 					// Pre-resolve them here.
 					Datum member = g_lingo->pop();
-					CastMemberID resolved = g_lingo->toCastMemberID(member, id);
+					CastMemberID resolved = g_lingo->toCastMemberID(member, id, entity == kTheField ? kCastText : kCastTypeAny);
 					id = Datum(resolved);
 				}
 				debugC(3, kDebugLingoExec, "cb_v4theentitypush: calling getTheEntity(%s, %s, %s)", g_lingo->entity2str(entity), id.asString(true).c_str(), g_lingo->field2str(field));
@@ -835,6 +875,7 @@ void LC::cb_v4theentitypush() {
 					chunkType = kChunkItem;
 					break;
 				}
+				checkChunkSource(stringArg);
 				Datum chunkRef = LC::lastChunk(chunkType, stringArg);
 				switch (field) {
 				case kTheLast:
@@ -855,8 +896,8 @@ void LC::cb_v4theentitypush() {
 			break;
 		case kTEAChunk:
 			{
-				Datum fieldRef = g_lingo->pop().asMemberID();
-				fieldRef.type = FIELDREF;
+				Datum fieldID = g_lingo->pop();
+				Datum fieldRef = g_lingo->findVarV4(6, fieldID);
 				Datum chunkRef = readChunkRef(fieldRef);
 				result = g_lingo->getTheEntity(entity, chunkRef, field);
 			}
@@ -950,7 +991,7 @@ void LC::cb_v4theentityassign() {
 				// For "the member", D5 and above have a lib ID followed by a member ID
 				// Pre-resolve them here.
 				Datum member = g_lingo->pop();
-				CastMemberID resolved = g_lingo->toCastMemberID(member, id);
+				CastMemberID resolved = g_lingo->toCastMemberID(member, id, entity == kTheField ? kCastText : kCastTypeAny);
 				id = Datum(resolved);
 			}
 			debugC(3, kDebugLingoExec, "cb_v4theentityassign: calling setTheEntity(%s, %s, %s, %s)", g_lingo->entity2str(entity), id.asString(true).c_str(), g_lingo->field2str(field), value.asString(true).c_str());
@@ -1011,15 +1052,8 @@ void LC::cb_v4theentityassign() {
 		break;
 	case kTEAChunk:
 		{
-			Datum fieldRef;
-			if (g_director->getVersion() < 500) {
-				fieldRef = g_lingo->pop().asMemberID();
-			} else {
-				Datum castLib = g_lingo->pop();
-				Datum fieldID = g_lingo->pop();
-				fieldRef = Datum(CastMemberID(fieldID.asInt(), castLib.asInt()));
-			}
-			fieldRef.type = FIELDREF;
+			Datum fieldID = g_lingo->pop();
+			Datum fieldRef = g_lingo->findVarV4(6, fieldID);
 			Datum chunkRef = readChunkRef(fieldRef);
 			g_lingo->setTheEntity(entity, chunkRef, field, value);
 		}
@@ -1085,10 +1119,15 @@ ScriptContext *LingoCompiler::compileLingoV4(Common::SeekableReadStreamEndian &s
 	debugC(1, kDebugCompile, "unused: %d funcsGlobal: %d varsGlobal: %d unk3: %d", (scriptFlags & kScriptFlagUnused) != 0, (scriptFlags & kScriptFlagFuncsGlobal) != 0, (scriptFlags & kScriptFlagVarsGlobal) != 0, (scriptFlags & kScriptFlagUnk3) != 0);
 	debugC(1, kDebugCompile, "factoryDef: %d unk5: %d unk6: %d unk7: %d", (scriptFlags & kScriptFlagFactoryDef) != 0, (scriptFlags & kScriptFlagUnk5) != 0, (scriptFlags & kScriptFlagUnk6) != 0, (scriptFlags & kScriptFlagUnk7) != 0);
 	debugC(1, kDebugCompile, "hasFactory: %d eventScript: %d eventScript2: %d unkB: %d", (scriptFlags & kScriptFlagHasFactory) != 0, (scriptFlags & kScriptFlagEventScript) != 0, (scriptFlags & kScriptFlagEventScript2) != 0, (scriptFlags & kScriptFlagUnkB) != 0);
-	debugC(1, kDebugCompile, "unkC: %d unkD: %d unkE: %d unkF: %d", (scriptFlags & kScriptFlagUnkC) != 0, (scriptFlags & kScriptFlagUnkD) != 0, (scriptFlags & kScriptFlagUnkE) != 0, (scriptFlags & kScriptFlagUnkF) != 0);
+	debugC(1, kDebugCompile, "unkC: %d unkD: %d javaScript: %d unkF: %d", (scriptFlags & kScriptFlagUnkC) != 0, (scriptFlags & kScriptFlagUnkD) != 0, (scriptFlags & kScriptFlagJavaScript) != 0, (scriptFlags & kScriptFlagUnkF) != 0);
 
 	if (scriptFlags & kScriptFlagUnused) {
 		warning("Script %d is unused", scriptId);
+		return nullptr;
+	}
+
+	if (version >= kFileVer1000 && (scriptFlags & kScriptFlagJavaScript)) {
+		warning("STUB: Script %d is written in JavaScript, skipping", scriptId);
 		return nullptr;
 	}
 
@@ -1397,7 +1436,7 @@ ScriptContext *LingoCompiler::compileLingoV4(Common::SeekableReadStreamEndian &s
 		if (startOffset < codeStoreOffset) {
 			warning("Function %d start offset is out of bounds!", i);
 			continue;
-		} else if (startOffset + length >= codeStoreOffset + codeStoreSize) {
+		} else if (startOffset + length > codeStoreOffset + codeStoreSize) {
 			warning("Function %d end offset is out of bounds", i);
 			continue;
 		}
@@ -1407,11 +1446,11 @@ ScriptContext *LingoCompiler::compileLingoV4(Common::SeekableReadStreamEndian &s
 		Common::HashMap<uint16, uint16> argMap;
 		if (argOffset < codeStoreOffset) {
 			warning("Function %d argument names start offset is out of bounds!", i);
-		} else if (argOffset + argCount*2 >= codeStoreOffset + codeStoreSize) {
+		} else if (argOffset + argCount*2 > codeStoreOffset + codeStoreSize) {
 			warning("Function %d argument names end offset is out of bounds!", i);
 		} else {
 			debugC(5, kDebugLoading, "Function %d argument list:", i);
-			uint16 namePointer = argOffset - codeStoreOffset;
+			uint32 namePointer = argOffset - codeStoreOffset;
 			for (int j = 0; j < argCount; j++) {
 				int16 index = READ_BE_INT16(&codeStore[namePointer]);
 				namePointer += 2;
@@ -1445,11 +1484,11 @@ ScriptContext *LingoCompiler::compileLingoV4(Common::SeekableReadStreamEndian &s
 		Common::HashMap<uint16, uint16> varMap;
 		if (varOffset < codeStoreOffset) {
 			warning("Function %d variable names start offset is out of bounds!", i);
-		} else if (varOffset + varCount*2 >= codeStoreOffset + codeStoreSize) {
+		} else if (varOffset + varCount*2 > codeStoreOffset + codeStoreSize) {
 			warning("Function %d variable names end offset is out of bounds!", i);
 		} else {
 			debugC(5, kDebugLoading, "Function %d variable list:", i);
-			uint16 namePointer = varOffset - codeStoreOffset;
+			uint32 namePointer = varOffset - codeStoreOffset;
 			for (int j = 0; j < varCount; j++) {
 				int16 index = READ_BE_INT16(&codeStore[namePointer]);
 				namePointer += 2;
@@ -1759,13 +1798,10 @@ ScriptContext *LingoCompiler::compileLingoV4(Common::SeekableReadStreamEndian &s
 
 	if (!_assemblyContext->isFactory()) {
 		// Register this context's functions with the containing archive.
-		if (scriptType == kScoreScript || scriptType == kMovieScript) {
-			for (auto &it : _assemblyContext->_functionHandlers) {
-				if (!_assemblyArchive->functionHandlers.contains(it._key)) {
-					_assemblyArchive->functionHandlers[it._key] = it._value;
-				}
-			}
-		}
+		if (scriptType == kScoreScript || scriptType == kMovieScript)
+			_assemblyArchive->addFunctionHandlers(_assemblyContext);
+		if (scriptType == kScoreScript && version >= kFileVer600)
+			_assemblyContext->defineGenericHandlers();
 	}
 
 	if (!skipdump && ConfMan.getBool("dump_scripts")) {
